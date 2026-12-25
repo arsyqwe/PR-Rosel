@@ -48,7 +48,7 @@ steering wheel.
 `car_twin/environment.py`: air density, wind, road grip, sloped road plane,
 bumps (ISO 8608 random roads or any height function).
 
-Simplifications: small roll and pitch angles, linear geometry curves, one temperature
+Simplifications: small roll and pitch angles, linear geometry curves, two temperatures
 per tire, drag at CG height, rear-wheel drive. The driver aids read true speed and sideslip.
 
 ### Validation: `cars/c63s_coupe_c205.json`
@@ -60,11 +60,11 @@ Three grip values were fitted to three road-test figures (0.98 g lateral, 34.4 m
 |---|---|---|
 | 0-200 km/h | 12.82 s | 12.8 s (auto motor und sport) |
 | 100-200 km/h | 8.72 s | 8.7 s (same test) |
-| 0-60 mph | 3.50 s | 3.8 s (Car and Driver); known deviation, see below |
+| 0-60 mph | 3.49 s | 3.8 s (Car and Driver); known deviation, see below |
 | 0-100 mph | 8.28 s | 8.3 s (same test) |
-| 0-150 mph | 19.41 s | 19.6 s (same test) |
+| 0-150 mph | 19.43 s | 19.6 s (same test) |
 | quarter mile | 11.78 s at 121 mph | 12.0 s at 121 mph (same test) |
-| 70-0 mph | 43.5 m | 46.0 m (same test; the two magazines differ by 5%) |
+| 70-0 mph | 43.6 m | 46.0 m (same test; the two magazines differ by 5%) |
 
 0-60 mph is 8% too quick. The model changes from 2nd to 3rd gear at exactly 60 mph, so a shift 0.04 s earlier
 or later moves this figure by 0.13 s; at 58 and 62 mph the change of tire shape made no difference.
@@ -88,7 +88,7 @@ How much the estimates matter: 48 versions of the car with the uncertain values 
 | 100-0 km/h | 34.4 m | 33.0 - 36.0 m |
 | max lateral | 0.98 g | 0.94 - 1.02 g |
 | roll | 3.2 deg/g | 2.6 - 3.9 deg/g |
-| lateral g, same steering step at 100 km/h | 0.39 g | 0.31 - 0.54 g |
+| lateral g, same steering step at 100 km/h | 0.39 g | 0.31 - 0.55 g |
 | yaw response time (90%) | 0.26 s | 0.21 - 0.41 s |
 | yaw overshoot | 5% | 0 - 11% |
 
@@ -96,12 +96,16 @@ Straight-line results are solid; steering response needs driving data from a rea
 
 **Temperatures.** Tire warm-up is fitted to a measured 235/40 R19 road tire (Chalmers University, 2024,
 `tire_warmup.py`): warming on a drum at 80 km/h and cooling at standstill. Checked on data left out of the fit,
-the same tire on a car at constant speed: 44.8 degC against 42.7 measured at 80 km/h, 46.9 against 46.6 at 105 km/h.
+the same tire on a car at constant speed: 44.8 degC against 42.7 measured at 80 km/h, 47.9 against 46.6 at 105 km/h.
 Cold tires also roll up to 44% harder, as measured. Engine oil has a thermostat and stays inside the 78 - 100 degC
 that W205 C 63 owners report on the road; before, it cooled to 34 degC at a steady 120 km/h.
-Known weakness: in a rough lap of full throttle, hard braking and cornering repeated without a break, the tires settle near
-125 degC. That looks too hot (Michelin quotes 70 - 105 degC for its Cup track tire). The share of sliding heat that enters
-the tire is a guess, and one temperature stands for both tread and air. Oil warm-up after a cold start is too slow.
+Each tire has two temperatures: a thin surface that sets the grip, and the body that sets the pressure. The surface heats
+by about 13 K in a five second corner and cools again on the straight, while the body moves by 1 K; a published track test
+shows the same pattern (Vehicles 2024, 6, 1637). Surface mass, heat flow to the body and the share of sliding heat are
+scaled from a Formula One tire model that was fitted to track data (W. J. West, University of Pretoria).
+Known weakness: in a made-up lap at over 200 kW mean power the front tires settle near 100 degC and the rear near 120 degC,
+or 110 - 135 degC if every stop is a full one. Michelin quotes 70 - 105 degC for its Cup track tire, so this is probably still
+too hot. No temperature log of a real C 63 S was found. Oil warm-up after a cold start is too slow.
 
 **Cornering, checked against real driving.** Stanford's Revs database has logs of a 1963 Corvette
 Grand Sport driven at the limit. `car_twin/identify.py` fits tire grip and stiffness, centre of gravity
@@ -154,7 +158,7 @@ tires say nothing about modern road tires, so none of their values were taken ov
 shape of a ContiSportContact 225/45 R17 instead, measured on dry asphalt up to 95% braking slip and 20 degrees of slip
 angle (`road_tire_shape.py`): `C` 1.49 and `slip_stiffness_x` 1.31. A winter tire from the same test gives 1.50 and
 1.23. Its own grip was fitted again to the same three road tests. Leaving a corner in second gear without driver
-aids, the car now slides 5 degrees at 70% throttle and spins after 1.2 s at full throttle. It is still another
+aids, the car now slides 5 degrees at 70% throttle and spins after 1.3 s at full throttle. It is still another
 tire than the one on the C 63 S, and no slide of a real C 63 S was available to check against.
 
 ![Corvette replay](output/corvette_replay.png)

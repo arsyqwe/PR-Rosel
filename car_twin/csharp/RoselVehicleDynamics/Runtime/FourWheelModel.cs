@@ -12,7 +12,7 @@ namespace Rosel.VehicleDynamics
         // State vector layout
         public const int X = 0, Y = 1, PSI = 2, VX = 3, VY = 4, R = 5, Z = 6, PHI = 7, THETA = 8,
             DZ = 9, DPHI = 10, DTHETA = 11, W = 12, SX = 16, SY = 20, T_TIRE = 24, T_OIL = 28,
-            BZ = 29, ZU = 33, DZU = 37, StateCount = 41;
+            BZ = 29, ZU = 33, DZU = 37, T_SURF = 41, StateCount = 45;
 
         const double VLow = 2.5, KvLow = 3000.0, BrakeWindup = 0.02, RadToRpm = 60.0 / (2.0 * Math.PI);
         const double G = VehicleParams.G;
@@ -79,7 +79,7 @@ namespace Rosel.VehicleDynamics
             for (int i = 0; i < 4; i++)
             {
                 s[W + i] = v / Tires[i].radius;
-                s[T_TIRE + i] = tireTemp ?? Tires[i].T_opt;
+                s[T_TIRE + i] = s[T_SURF + i] = tireTemp ?? Tires[i].T_opt;
             }
             s[T_OIL] = oilTemp;
             if (FixedGear == null) Gear = BestGear(v);
@@ -255,8 +255,8 @@ namespace Rosel.VehicleDynamics
                     sx += kv * slideX / t.slip_stiffness_x;
                     sy += kv * slideY;
                 }
-                double T = s[T_TIRE + i], lean = side * camber[i];
-                double grip = t.ThermalGrip(T) * env.road_grip * Math.Max(0.5, 1.0 - t.camber_loss * lean * lean);
+                double T = s[T_TIRE + i], surface = s[T_SURF + i], lean = side * camber[i];
+                double grip = t.ThermalGrip(surface, T) * env.road_grip * Math.Max(0.5, 1.0 - t.camber_loss * lean * lean);
                 t.SlipForce(sx, sy + t.camber_thrust * lean, Fz[i], grip, out double fx, out double fy);
 
                 double bx = fx * ca - fy * sa, by = fx * sa + fy * ca;
@@ -277,8 +277,10 @@ namespace Rosel.VehicleDynamics
                 loadTorque[i] = fx * t.radius + mRoll + mBrake;
 
                 double qSlip = Math.Max(0.0, fx * slideX + fy * slideY);
-                double cooling = (t.cool_base + t.cool_speed * Math.Abs(vx)) * (T - env.T_air);
-                d[T_TIRE + i] = (t.slip_heat_fraction * qSlip + mRoll * w - cooling) / t.heat_capacity;
+                double cooling = (t.cool_base + t.cool_speed * Math.Abs(vx)) * (surface - env.T_air);
+                double inward = t.surface_to_body * (surface - T);
+                d[T_SURF + i] = (t.slip_heat_fraction * qSlip - cooling - inward) / t.surface_capacity;
+                d[T_TIRE + i] = (mRoll * w + inward) / t.heat_capacity;
 
                 o.Fx[i] = fx;
                 o.Fy[i] = fy;
