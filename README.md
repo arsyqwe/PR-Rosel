@@ -59,7 +59,7 @@ Three grip values were fitted to three road-test figures (0.98 g lateral, 34.4 m
 |---|---|---|
 | 0-200 km/h | 12.82 s | 12.8 s (auto motor und sport) |
 | 100-200 km/h | 8.72 s | 8.7 s (same test) |
-| 0-60 mph | 3.49 s | 3.8 s (Car and Driver); known deviation, see below |
+| 0-60 mph | 3.50 s | 3.8 s (Car and Driver); known deviation, see below |
 | 0-100 mph | 8.28 s | 8.3 s (same test) |
 | 0-150 mph | 19.41 s | 19.6 s (same test) |
 | quarter mile | 11.78 s at 121 mph | 12.0 s at 121 mph (same test) |
@@ -73,20 +73,23 @@ Inertia and CG height come from the measured ratios of 104 passenger cars in NHT
 coupe. Not found in any public source, so still estimates: springs, dampers,
 suspension geometry, clamp forces and most tire coefficients. The shape of the tire curve is measured, but
 on another road tire (see below).
+The springs follow the closest rival: owners of the BMW M4 (F82) report its factory spring rates, and the C 63 S
+gets the same ride frequencies (about 1.4 Hz in front, 1.7 Hz at the rear). That replaced a guess of 1.8 and 2.0 Hz.
+Roll stiffness and its split between front and rear are still guesses, and the split matters most for power slides.
 
 How much the estimates matter: 48 versions of the car with the uncertain values varied
 (springs and roll stiffness 25%, dampers 40%, tire stiffness 20%, ...; ranges are judgement).
 
 | | Car file | 90% of versions |
 |---|---|---|
-| 0-100 km/h | 4.10 s | 3.98 - 4.33 s |
-| 0-200 km/h | 12.8 s | 12.5 - 13.3 s |
-| 100-0 km/h | 34.4 m | 33.5 - 36.2 m |
-| max lateral | 0.98 g | 0.94 - 1.02 g |
-| roll | 3.2 deg/g | 2.6 - 3.4 deg/g |
-| lateral g, same steering step at 100 km/h | 0.39 g | 0.30 - 0.53 g |
-| yaw response time (90%) | 0.26 s | 0.21 - 0.37 s |
-| yaw overshoot | 5% | 1 - 9% |
+| 0-100 km/h | 4.10 s | 3.91 - 4.28 s |
+| 0-200 km/h | 12.8 s | 12.4 - 13.2 s |
+| 100-0 km/h | 34.4 m | 33.0 - 36.0 m |
+| max lateral | 0.98 g | 0.94 - 1.03 g |
+| roll | 3.2 deg/g | 2.6 - 3.9 deg/g |
+| lateral g, same steering step at 100 km/h | 0.39 g | 0.31 - 0.54 g |
+| yaw response time (90%) | 0.26 s | 0.21 - 0.41 s |
+| yaw overshoot | 5% | 0 - 11% |
 
 Straight-line results are solid; steering response needs driving data from a real car.
 
