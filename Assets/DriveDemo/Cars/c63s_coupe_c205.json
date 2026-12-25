@@ -1,8 +1,8 @@
 {
   "_comment": "Mercedes-AMG C 63 S COUPE Edition 1 (C205, M177 4.0 V8 biturbo, RWD). Mix of published data and ESTIMATES; see _published and _estimated.",
   "_published": "wheelbase, steering ratio, gear ratios, final drive, 510 PS @ 5500-6250 rpm, 700 Nm from 1750 rpm, tires 255/35 R19 and 285/30 R20 (auto motor und sport data sheet, 05/2016); torque plateau to 4500 rpm and redline 7000 rpm (Mercedes US press data); tracks 1636/1592 mm (Motor1.com, agrees with the 64.4/62.7 in of Mercedes US; the 1588/1570 mm in the ams sheet do not fit the AMG body); 54.7% front weight (measured, auto motor und sport); weight 1806 kg (freenet.de); height 1402 mm (Motor1.com); drag coefficient 0.33 (automobile-catalog.com)",
-  "_estimated": "ClA, roll_stiff_front, torque below 1750 and above 6250 rpm, launch_rpm, drivetrain_eff, brakes, max_steer_deg, and the tire coefficients except grip level, radius and relax_length_y. No public measurement was found for these",
-  "_calibration": "Three grip values fitted to three road tests of the coupe: front mu0 to 0.98 g on the skidpad (Car and Driver), front mu_x_scale to 34.4 m from 100 km/h, rear mu_x_scale to 4.1 s 0-100 km/h (auto motor und sport). Rear mu0 = front + 8% is an ESTIMATE for the wider tire. The rear driving grip (1.44) is high for a road tire: it probably also absorbs launch effects the model leaves out. All other times in tests/test_measured.py are checks, not fitted.",
+  "_estimated": "ClA, roll_stiff_front, torque below 1750 and above 6250 rpm, launch_rpm, drivetrain_eff, brakes, max_steer_deg, and the tire coefficients except grip level, C, slip_stiffness_x, radius and relax_length_y. No public measurement was found for these",
+  "_calibration": "Three grip values fitted to three road tests of the coupe: front mu0 to 0.98 g on the skidpad (Car and Driver), front mu_x_scale to 34.4 m from 100 km/h, rear mu_x_scale to 4.1 s 0-100 km/h (auto motor und sport). Rear mu0 = front + 8% is an ESTIMATE for the wider tire. The rear driving grip (1.42) is high for a road tire: it probably also absorbs launch effects the model leaves out. All other times in tests/test_measured.py are checks, not fitted.",
 
   "name": "Mercedes-AMG C 63 S Coupe (C205)",
   "mass": 1881.0,
@@ -61,10 +61,11 @@
   "diff_lock": 0.3,
   "CyA": 2.5,
 
-  "tire_front": {"B": 12.0, "C": 1.4, "E": 0.2, "mu0": 1.114, "mu_x_scale": 0.994, "mu_load_sens": -0.1, "Fz0": 4600.0, "radius": 0.326,
+  "_tire_shape_note": "C and slip_stiffness_x are from ANOTHER tire: a ContiSportContact 225/45 R17 measured on dry asphalt up to 95% braking slip and 20 deg slip angle (Svendenius, Lund University TFRT-7616, 2007; examples/road_tire_shape.py). B stays an ESTIMATE, set to the same cornering stiffness as before",
+  "tire_front": {"B": 11.26, "C": 1.49, "E": 0.2, "mu0": 1.115, "mu_x_scale": 1.001, "slip_stiffness_x": 1.31, "mu_load_sens": -0.1, "Fz0": 4600.0, "radius": 0.326,
                  "vertical_stiffness": 300000.0, "relax_length_y": 0.56, "trail": 0.035, "camber_thrust": 0.08, "camber_loss": 2.0,
                  "T_opt": 75.0, "grip_loss_temp": 0.10, "p_cold": 240.0, "p_opt": 300.0, "grip_loss_press": 0.03},
-  "tire_rear":  {"B": 12.0, "C": 1.4, "E": 0.2, "mu0": 1.204, "mu_x_scale": 1.198, "mu_load_sens": -0.1, "Fz0": 4600.0, "radius": 0.335,
+  "tire_rear":  {"B": 11.26, "C": 1.49, "E": 0.2, "mu0": 1.205, "mu_x_scale": 1.178, "slip_stiffness_x": 1.31, "mu_load_sens": -0.1, "Fz0": 4600.0, "radius": 0.335,
                  "vertical_stiffness": 300000.0, "relax_length_y": 0.56, "trail": 0.035, "camber_thrust": 0.08, "camber_loss": 2.0,
                  "T_opt": 75.0, "grip_loss_temp": 0.10, "p_cold": 240.0, "p_opt": 300.0, "grip_loss_press": 0.03}
 }
