@@ -23,7 +23,7 @@ CAR = VehicleParams.from_json(ROOT / "cars" / "c63s_coupe_c205.json")
 SCALED = dict(spring_front=.25, spring_rear=.25, roll_stiffness=.25, damper_front=.4, damper_rear=.4,
               yaw_inertia=.10, roll_inertia=.12, cg_height=.05, CdA=.06, crr=.10, drivetrain_eff=.03,
               bump_steer_front=1.0, bump_steer_rear=1.0, roll_centre_front=.5, roll_centre_rear=.5)
-TIRE_SCALED = dict(B=.20, mu0=.02, mu_x_scale=.04, relax_length_y=.25)
+TIRE_SCALED = dict(B=.20, C=.05, slip_stiffness_x=.10, mu0=.02, mu_x_scale=.04, relax_length_y=.25)
 RESULTS = ("0-100 km/h (s)", "0-200 km/h (s)", "100-0 km/h (m)", "lateral g, 0.02 rad steer at 100 km/h",
            "roll (deg/g)", "yaw rate 90% rise time (ms)", "yaw rate overshoot (%)", "max lateral (g)")
 
