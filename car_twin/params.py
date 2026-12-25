@@ -90,6 +90,9 @@ class VehicleParams:
     oil_heat_capacity: float = 40000.0  # oil + metal it heats (J/K)
     oil_cool_base: float = 40.0    # (W/K)
     oil_cool_speed: float = 4.4    # ram-air cooling (W/K per m/s)
+    oil_thermostat: float = 85.0   # the cooler starts to open here (degC)
+    oil_thermostat_range: float = 20.0  # and is fully open this much higher (K)
+    oil_leak: float = 0.05         # share of the cooling that is left with the cooler closed
     oil_limit: float = 130.0       # engine torque is reduced above this (degC)
 
     # Derived geometry

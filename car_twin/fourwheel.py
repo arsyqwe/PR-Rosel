@@ -247,7 +247,7 @@ class FourWheelModel:
             if axle == 0:
                 Mz_front += Mz_tire - p.mechanical_trail * fy
 
-            M_roll = p.crr * Fz[i] * t.radius * math.tanh(wR / 0.1)
+            M_roll = p.crr * t.rolling_factor(T) * Fz[i] * t.radius * math.tanh(wR / 0.1)
             # Brake friction with stiction (bristle model): the pads wind up by z, then slide
             z = s[BZ + i] / BRAKE_WINDUP
             dz = (w - abs(w) * z) * min(1.0, 10.0 / max(abs(w), 1e-9))
@@ -304,7 +304,8 @@ class FourWheelModel:
             d[DZU + i] = (Fz[i] - up[i]) / self.mu[i] - g_z
 
         # --- Oil ---------------------------------------------------------------------------
-        cooling = (p.oil_cool_base + p.oil_cool_speed * abs(vx)) * (s[T_OIL] - env.T_air)
+        cooler = max(p.oil_leak, min(1.0, (s[T_OIL] - p.oil_thermostat) / p.oil_thermostat_range))
+        cooling = cooler * (p.oil_cool_base + p.oil_cool_speed * abs(vx)) * (s[T_OIL] - env.T_air)
         d[T_OIL] = (p.oil_heat_fraction * P_engine - cooling) / p.oil_heat_capacity
 
         info = {"ax": ax, "ay": ay, "beta": math.atan2(vy, max(vx, 0.5)),

@@ -268,7 +268,7 @@ namespace Rosel.VehicleDynamics
                 mz += WheelX[i] * by - WheelY[i] * bx + mzTire;
                 if (axle == 0) mzFront += mzTire - p.mechanical_trail * fy;
 
-                double mRoll = p.crr * Fz[i] * t.radius * Math.Tanh(wR / 0.1);
+                double mRoll = p.crr * t.RollingFactor(T) * Fz[i] * t.radius * Math.Tanh(wR / 0.1);
                 double z = s[BZ + i] / BrakeWindup;
                 double dz = (w - Math.Abs(w) * z) * Math.Min(1.0, 10.0 / Math.Max(Math.Abs(w), 1e-9));
                 d[BZ + i] = dz;
@@ -334,7 +334,8 @@ namespace Rosel.VehicleDynamics
             d[DTHETA] = (mAero - gz * mBody - pitchM - p.cg_height * fxSum) / p.pitch_inertia;
 
             // Oil
-            double oilCooling = (p.oil_cool_base + p.oil_cool_speed * Math.Abs(vx)) * (s[T_OIL] - env.T_air);
+            double cooler = Math.Max(p.oil_leak, Math.Min(1.0, (s[T_OIL] - p.oil_thermostat) / p.oil_thermostat_range));
+            double oilCooling = cooler * (p.oil_cool_base + p.oil_cool_speed * Math.Abs(vx)) * (s[T_OIL] - env.T_air);
             d[T_OIL] = (p.oil_heat_fraction * power - oilCooling) / p.oil_heat_capacity;
 
             o.ax = ax;

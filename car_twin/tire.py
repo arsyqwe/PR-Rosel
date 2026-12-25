@@ -41,6 +41,7 @@ class TireParams:
     slip_heat_fraction: float = 0.5  # share of sliding power heating the tire (rest: road)
     cool_base: float = 10.0        # cooling at standstill (W/K)
     cool_speed: float = 1.2        # extra cooling per m/s (W/K per m/s)
+    roll_temp: float = 0.0         # rolling resistance gained per K below 45 degC (1/K)
 
     def mu(self, Fz: float) -> float:
         """Load sensitivity: a tire gets *relatively* less grippy as load rises.
@@ -59,6 +60,11 @@ class TireParams:
     def pneumatic_trail(self, slip: float) -> float:
         """Distance (m) the side force acts behind the wheel centre; fades as the tire slides."""
         return self.trail / math.sqrt(1.0 + (self.B * slip) ** 2)
+
+    def rolling_factor(self, T: float) -> float:
+        """Rolling resistance relative to the warm tire. Held constant outside 24..45 degC,
+        the range it was measured in (examples/tire_warmup.py)."""
+        return math.exp(self.roll_temp * (45.0 - min(max(T, 24.0), 45.0)))
 
     def thermal_grip(self, T: float) -> float:
         """Grip multiplier (0.5..1) from compound temperature and pressure."""

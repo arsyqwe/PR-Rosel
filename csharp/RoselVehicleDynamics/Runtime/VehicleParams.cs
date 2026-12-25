@@ -43,6 +43,7 @@ namespace Rosel.VehicleDynamics
         public double T_air = 20.0;
         public double oil_heat_fraction = 0.10, oil_heat_capacity = 40000.0;
         public double oil_cool_base = 40.0, oil_cool_speed = 4.4, oil_limit = 130.0;
+        public double oil_thermostat = 85.0, oil_thermostat_range = 20.0, oil_leak = 0.05;
 
         /// <summary>Distance CG to front axle (m).</summary>
         public double a => wheelbase * (1.0 - weight_front);
