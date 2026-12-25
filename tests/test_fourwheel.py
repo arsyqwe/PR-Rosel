@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from car_twin import Environment, VehicleParams, FourWheelModel, simulate, G  # noqa: E402
-from car_twin.fourwheel import SX, T_OIL, T_TIRE, VX, W, WHEELS  # noqa: E402
+from car_twin.fourwheel import SX, T_OIL, T_SURF, T_TIRE, VX, W, WHEELS  # noqa: E402
 from car_twin.tire import lateral_force, slip_force  # noqa: E402
 
 CARS = [VehicleParams.from_json(ROOT / "cars" / f) for f in ("c63s_w205.json", "example_fs_car.json")]
@@ -138,7 +138,7 @@ def test_locked_wheels():
     F = 0.0
     for i, w in enumerate(WHEELS):
         t = m.tires[i]
-        F += t.mu_x_scale * lateral_force(1.0, r["Fz_" + w][499], t) * t.thermal_grip(r["T_" + w][499])
+        F += t.mu_x_scale * lateral_force(1.0, r["Fz_" + w][499], t) * t.thermal_grip(r["Ts_" + w][499], r["T_" + w][499])
     close(p.mass * r["ax"][499] + r["F_drag"][499], -F, 0.01, "locked braking force (N)")
     grip = p.mass * G * 1.1
     assert abs(p.mass * r["ay"][-1]) < 0.15 * grip
@@ -253,11 +253,16 @@ def test_tire_pressure_and_temperature():
     d, _ = m.derivatives(s, (0, 0, 0))
     heat = C63.crr * m.Fz0[0] * 30.0
     cool = (t.cool_base + t.cool_speed * 30.0) * (60.0 - C63.T_air)
-    close(d[T_TIRE], (heat - cool) / t.heat_capacity, 1e-6, "tire heating (K/s)")
+    close(d[T_TIRE], heat / t.heat_capacity, 1e-6, "flexing heats the body (K/s)")
+    close(d[T_SURF], -cool / t.surface_capacity, 1e-6, "air cools the surface (K/s)")
+    s[T_SURF] = 80.0  # a hot surface passes heat on; none may get lost on the way
+    d, _ = m.derivatives(s, (0, 0, 0))
+    total = d[T_TIRE] * t.heat_capacity + d[T_SURF] * t.surface_capacity
+    close(total, heat - (t.cool_base + t.cool_speed * 30.0) * (80.0 - C63.T_air), 1e-6, "heat balance (W)")
     # Sliding heats the driven tires more than the free-rolling ones
     m = FourWheelModel(C63)
     r = m.simulate(lambda t, s: (0, 1, 0), m.initial_state(0, T_tire=40.0), 3.0)
-    assert r["T_RL"][-1] > r["T_FL"][-1] + 1
+    assert r["Ts_RL"][-1] > r["Ts_FL"][-1] + 1
 
 
 def test_oil_temperature_and_ram_air_cooling():
@@ -294,7 +299,13 @@ def test_tire_warm_up_matches_a_measured_tire():
     m = FourWheelModel(car, env=Environment(T_air=23.0), gear=0)
 
     def rate(T, kmh):
-        return m.derivatives(m.initial_state(kmh / 3.6, T_tire=T), (0, 0, 0))[0][T_TIRE]
+        """Heating of the body once the thin surface has settled (its rate is linear in its temperature)."""
+        s = m.initial_state(kmh / 3.6, T_tire=T)
+        a = m.derivatives(s, (0, 0, 0))[0][T_SURF]
+        s[T_SURF] += 1.0
+        b = m.derivatives(s, (0, 0, 0))[0][T_SURF]
+        s[T_SURF] += a / (a - b) - 1.0
+        return m.derivatives(s, (0, 0, 0))[0][T_TIRE]
 
     # Drum at 80 km/h: 29.5 to 34.0 degC in 100 s, 38.8 to 40.5 degC in 100 s
     close(rate(31.8, 80), 0.045, 0.10, "warming at 32 degC (K/s)")
@@ -302,6 +313,18 @@ def test_tire_warm_up_matches_a_measured_tire():
     # On a car at constant speed the tire settled at 42.7 and 46.6 degC: not used in the fit
     for kmh, T in ((80, 42.7), (105, 46.6)):
         assert rate(T - 3, kmh) > 0 > rate(T + 3, kmh), f"{kmh} km/h"
+
+
+def test_corner_heats_the_surface_long_before_the_body():
+    """On a track car the surface swings by 15 to 25 K from corner to corner, while the inner liner
+    drifts by a few K per km (Stefanelli et al., Vehicles 2024, 6, 1637-1647, figure 9)."""
+    m = FourWheelModel(COUPE, gear=3)
+    r = m.simulate(speed_hold(25.0, lambda t: 0.055 * min(t, 1.0) if t < 5 else 0.0), m.initial_state(25.0, T_tire=65.0), 11.0)
+    surface, body = r["Ts_FR"], r["T_FR"]
+    print(f"   surface {surface[0]:.0f} -> {surface[5000]:.0f} -> {surface[-1]:.0f} degC, body {body[0]:.0f} -> {body[-1]:.0f}")
+    assert 8 < surface[5000] - surface[0] < 40      # heats up in the corner ...
+    assert surface[-1] < surface[5000] - 5          # ... and cools down on the straight
+    assert abs(body[-1] - body[0]) < 3
 
 
 if __name__ == "__main__":

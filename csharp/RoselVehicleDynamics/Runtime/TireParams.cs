@@ -24,10 +24,12 @@ namespace Rosel.VehicleDynamics
         public double p_cold = 240.0;             // kPa gauge at 20 degC
         public double p_opt = 300.0;              // kPa gauge, hot
         public double grip_loss_press;            // fraction lost 50 kPa away from p_opt
-        public double heat_capacity = 18000.0;    // J/K
-        public double slip_heat_fraction = 0.5;
-        public double cool_base = 10.0;           // W/K
-        public double cool_speed = 1.2;           // W/K per m/s
+        public double heat_capacity = 14400.0;    // J/K, tire body
+        public double surface_capacity = 780.0;   // J/K
+        public double surface_to_body = 113.0;    // W/K
+        public double slip_heat_fraction = 0.61;
+        public double cool_base = 14.4;           // W/K, surface to air and road
+        public double cool_speed = 1.44;          // W/K per m/s
         public double roll_temp;                  // 1/K, rolling resistance gained below 45 degC
 
         const double AtmosphereKPa = 101.325;
@@ -44,10 +46,10 @@ namespace Rosel.VehicleDynamics
         /// <summary>Rolling resistance relative to the warm tire, measured from 24 to 45 degC.</summary>
         public double RollingFactor(double T) => Math.Exp(roll_temp * (45.0 - Math.Min(Math.Max(T, 24.0), 45.0)));
 
-        /// <summary>Grip multiplier (0.5..1) from temperature and pressure.</summary>
-        public double ThermalGrip(double T)
+        /// <summary>Grip multiplier (0.5..1): the surface temperature sets the rubber, the body temperature the pressure.</summary>
+        public double ThermalGrip(double surface, double body)
         {
-            double a = (T - T_opt) / 50.0, b = (Pressure(T) - p_opt) / 50.0;
+            double a = (surface - T_opt) / 50.0, b = (Pressure(body) - p_opt) / 50.0;
             double gT = 1.0 - grip_loss_temp * a * a, gP = 1.0 - grip_loss_press * b * b;
             return Math.Max(0.5, Math.Max(0.0, gT) * Math.Max(0.0, gP));
         }

@@ -1,7 +1,7 @@
 """Four-wheel vehicle model with wheel spin, suspension, drivetrain and heat.
 
 Degrees of freedom (14): body in 6 directions, vertical motion of each wheel, spin of
-each wheel. On top of that: slip build-up per tire (relaxation length), one temperature
+each wheel. On top of that: slip build-up per tire (relaxation length), two temperatures
 per tire, one oil temperature and the brake wind-up (stiction).
 
 Axes (ISO 8855): x forward, y left, z up. Roll > 0: right side down. Pitch > 0: nose down.
@@ -24,8 +24,8 @@ from .tire import slip_force
 
 # State vector layout
 X, Y, PSI, VX, VY, R, Z, PHI, THETA, DZ, DPHI, DTHETA = range(12)
-W, SX, SY, T_TIRE, T_OIL, BZ, ZU, DZU = 12, 16, 20, 24, 28, 29, 33, 37   # first index of each block
-N_STATES = 41
+W, SX, SY, T_TIRE, T_OIL, BZ, ZU, DZU, T_SURF = 12, 16, 20, 24, 28, 29, 33, 37, 41   # first index of each block
+N_STATES = 45
 WHEELS = ("FL", "FR", "RL", "RR")
 
 V_LOW = 2.5      # m/s, below this the tire gets extra damping (it is a pure spring at rest)
@@ -83,7 +83,7 @@ class FourWheelModel:
         s[VX] = v
         for i, t in enumerate(self.tires):
             s[W + i] = v / t.radius
-            s[T_TIRE + i] = t.T_opt if T_tire is None else T_tire
+            s[T_TIRE + i] = s[T_SURF + i] = t.T_opt if T_tire is None else T_tire
         s[T_OIL] = T_oil
         if self.fixed_gear is None:
             self.gear = self._best_gear(v)
@@ -231,9 +231,9 @@ class FourWheelModel:
             if V < V_LOW and Fz[i] > 0.0:
                 kv = KV_LOW * 0.5 * (1.0 + math.cos(math.pi * V / V_LOW)) / t.cornering_stiffness(Fz[i])
                 sx, sy = sx + kv * slide_x / t.slip_stiffness_x, sy + kv * slide_y
-            T = s[T_TIRE + i]
+            T, T_surf = s[T_TIRE + i], s[T_SURF + i]
             lean = side * camber[i]                          # + = top towards +y
-            grip = t.thermal_grip(T) * env.road_grip * max(0.5, 1.0 - t.camber_loss * lean * lean)
+            grip = t.thermal_grip(T_surf, T) * env.road_grip * max(0.5, 1.0 - t.camber_loss * lean * lean)
             fx, fy = slip_force(sx, sy + t.camber_thrust * lean, Fz[i], t, grip)
             Fxw[i], Fyw[i] = fx, fy
 
@@ -259,8 +259,10 @@ class FourWheelModel:
             q_slip, q_roll = max(0.0, fx * slide_x + fy * slide_y), M_roll * w
             P_slip += fx * slide_x + fy * slide_y - Mz_tire * r
             P_roll += q_roll
-            cooling = (t.cool_base + t.cool_speed * abs(vx)) * (T - env.T_air)
-            d[T_TIRE + i] = (t.slip_heat_fraction * q_slip + q_roll - cooling) / t.heat_capacity
+            cooling = (t.cool_base + t.cool_speed * abs(vx)) * (T_surf - env.T_air)
+            inward = t.surface_to_body * (T_surf - T)
+            d[T_SURF + i] = (t.slip_heat_fraction * q_slip - cooling - inward) / t.surface_capacity
+            d[T_TIRE + i] = (q_roll + inward) / t.heat_capacity
 
         # Sideways link forces: load the outer wheel, unload the inner one
         for axle in (0, 1):
@@ -325,7 +327,7 @@ class FourWheelModel:
         """Fixed-step RK4. driver(t, state) -> (steer_rad, throttle, brake); held for one step."""
         names = ["X", "Y", "psi", "vx", "vy", "r", "z", "phi", "theta", "dz", "dphi", "dtheta"]
         names += [f"{k}_{w}" for k in ("w", "sx", "sy", "T") for w in WHEELS] + ["T_oil"]
-        names += [f"{k}_{w}" for k in ("brake_windup", "zu", "dzu") for w in WHEELS]
+        names += [f"{k}_{w}" for k in ("brake_windup", "zu", "dzu", "Ts") for w in WHEELS]
         s = np.array(state0, dtype=float)
         states, log = [], {k: [] for k in ("t", "steer", "throttle", "brake")}
         for n in range(int(round(t_end / dt)) + 1):

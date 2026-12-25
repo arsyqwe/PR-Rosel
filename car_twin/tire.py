@@ -37,10 +37,14 @@ class TireParams:
     p_cold: float = 240.0          # gauge pressure at 20 degC (kPa)
     p_opt: float = 300.0           # best hot gauge pressure (kPa)
     grip_loss_press: float = 0.0   # fraction of grip lost 50 kPa away from p_opt
-    heat_capacity: float = 18000.0  # of the heated part of the tire (J/K)
-    slip_heat_fraction: float = 0.5  # share of sliding power heating the tire (rest: road)
-    cool_base: float = 10.0        # cooling at standstill (W/K)
-    cool_speed: float = 1.2        # extra cooling per m/s (W/K per m/s)
+    # Two temperatures: a thin surface (sets the grip) and the body with the air inside (sets the
+    # pressure). Values: a 235/40 R19 road tire, see examples/tire_warmup.py.
+    heat_capacity: float = 14400.0  # of the body (J/K)
+    surface_capacity: float = 780.0  # of the surface (J/K)
+    surface_to_body: float = 113.0  # heat flow between the two (W/K)
+    slip_heat_fraction: float = 0.61  # share of sliding power heating the surface (rest: road)
+    cool_base: float = 14.4        # surface cooling at standstill (W/K)
+    cool_speed: float = 1.44       # extra cooling per m/s (W/K per m/s)
     roll_temp: float = 0.0         # rolling resistance gained per K below 45 degC (1/K)
 
     def mu(self, Fz: float) -> float:
@@ -66,10 +70,10 @@ class TireParams:
         the range it was measured in (examples/tire_warmup.py)."""
         return math.exp(self.roll_temp * (45.0 - min(max(T, 24.0), 45.0)))
 
-    def thermal_grip(self, T: float) -> float:
-        """Grip multiplier (0.5..1) from compound temperature and pressure."""
+    def thermal_grip(self, T: float, T_body: float = None) -> float:
+        """Grip multiplier (0.5..1) from surface temperature and pressure (T_body; None = T)."""
         g_T = 1.0 - self.grip_loss_temp * ((T - self.T_opt) / 50.0) ** 2
-        g_p = 1.0 - self.grip_loss_press * ((self.pressure(T) - self.p_opt) / 50.0) ** 2
+        g_p = 1.0 - self.grip_loss_press * ((self.pressure(T if T_body is None else T_body) - self.p_opt) / 50.0) ** 2
         return max(0.5, max(0.0, g_T) * max(0.0, g_p))
 
 
