@@ -252,7 +252,7 @@ namespace Rosel.VehicleDynamics
                 if (V < VLow && Fz[i] > 0.0)
                 {
                     double kv = KvLow * 0.5 * (1.0 + Math.Cos(Math.PI * V / VLow)) / t.CorneringStiffness(Fz[i]);
-                    sx += kv * slideX;
+                    sx += kv * slideX / t.slip_stiffness_x;
                     sy += kv * slideY;
                 }
                 double T = s[T_TIRE + i], lean = side * camber[i];

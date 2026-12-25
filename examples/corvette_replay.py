@@ -3,7 +3,7 @@
 Run:  py examples/corvette_replay.py          (L1-L3: Laguna Seca, another track, never used for fitting)
       py examples/corvette_replay.py 3 5      (Palm Beach, not used for fitting)
       py examples/corvette_replay.py 1 2 4    (Palm Beach, used for fitting)
-Needs the logs (py examples/get_corvette_data.py), scipy and matplotlib. Takes about 8 minutes.
+Needs the logs (py examples/get_corvette_data.py), scipy and matplotlib. Takes about 4 minutes.
 """
 import os
 import sys
@@ -21,7 +21,7 @@ from car_twin.revs import load, lowpass  # noqa: E402
 LOGS = {str(i + 1): f for i, f in enumerate(sorted((ROOT / "data" / "corvette_1963").glob("*.mat")))}
 LOGS |= {f"L{i + 1}": f for i, f in enumerate(sorted((ROOT / "data" / "corvette_laguna_seca_2013").glob("*.mat")))}
 CAR = VehicleParams.from_json(ROOT / "cars" / "corvette_grand_sport_1963.json")
-OFFSETS = dict(offset_front=0.0004, offset_rear=-0.0002)   # rad, from the fit
+OFFSETS = dict(offset_front=0.0012, offset_rear=-0.0008)   # rad, from the fit
 ASSIST = 0.15   # virtual driver: 0.15 deg of steering per deg/s of yaw rate error
 
 

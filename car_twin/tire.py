@@ -23,6 +23,8 @@ class TireParams:
 
     # --- Used by the four-wheel model only ---
     mu_x_scale: float = 1.0        # braking/driving grip relative to cornering grip
+    slip_stiffness_x: float = 1.0  # braking/driving slip counts this much more than cornering slip;
+                                   # above 1 if B includes the flex of steering and suspension
     vertical_stiffness: float = None  # (N/m)
     trail: float = 0.0             # pneumatic trail at zero slip (m): self-aligning torque
     camber_thrust: float = 0.0     # lateral slip equivalent to 1 rad of lean (-)
@@ -97,6 +99,7 @@ def slip_force(sx: float, sy: float, Fz: float, p: TireParams, grip: float = 1.0
     the slip direction (stretched by mu_x_scale lengthwise, giving a friction ellipse).
     Grip drops past the peak, so wheelspin or a locked wheel costs traction and steering.
     """
+    sx *= p.slip_stiffness_x
     s = math.hypot(sx, sy)
     if Fz <= 0.0 or s < 1e-12:
         return 0.0, 0.0

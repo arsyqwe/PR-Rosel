@@ -230,7 +230,7 @@ class FourWheelModel:
             sx, sy = s[SX + i], s[SY + i]
             if V < V_LOW and Fz[i] > 0.0:
                 kv = KV_LOW * 0.5 * (1.0 + math.cos(math.pi * V / V_LOW)) / t.cornering_stiffness(Fz[i])
-                sx, sy = sx + kv * slide_x, sy + kv * slide_y
+                sx, sy = sx + kv * slide_x / t.slip_stiffness_x, sy + kv * slide_y
             T = s[T_TIRE + i]
             lean = side * camber[i]                          # + = top towards +y
             grip = t.thermal_grip(T) * env.road_grip * max(0.5, 1.0 - t.camber_loss * lean * lean)

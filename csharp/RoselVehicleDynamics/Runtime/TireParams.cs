@@ -16,6 +16,7 @@ namespace Rosel.VehicleDynamics
         public double camber_thrust;              // lateral slip equivalent to 1 rad of lean
         public double camber_loss;                // grip lost per rad^2 of lean
         public double mu_x_scale = 1.0;           // braking/driving grip relative to cornering
+        public double slip_stiffness_x = 1.0;     // weight of braking/driving slip against cornering slip
         public double relax_length = 0.3;         // m, lengthwise
         public double relax_length_y = 0.3;       // m, cornering
         public double T_opt = 80.0;               // degC
@@ -58,6 +59,7 @@ namespace Rosel.VehicleDynamics
         /// <summary>Combined slip: one curve at the total slip, force along the slip direction.</summary>
         public void SlipForce(double sx, double sy, double Fz, double grip, out double fx, out double fy)
         {
+            sx *= slip_stiffness_x;
             double s = Math.Sqrt(sx * sx + sy * sy);
             if (Fz <= 0.0 || s < 1e-12) { fx = fy = 0.0; return; }
             double F = MagicFormula(s, Fz) * grip;
