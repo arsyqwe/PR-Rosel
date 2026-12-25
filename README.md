@@ -20,6 +20,7 @@ py examples/get_corvette_data.py   # real track logs of a 1963 Corvette Grand Sp
 py examples/corvette_fit.py        # find its tire values from three runs
 py examples/corvette_replay.py     # drive the model with the inputs of laps at Laguna Seca (4 min)
 py examples/uncertainty_c63s.py    # how much the estimated values matter (2 min)
+py examples/road_tire_shape.py     # tire curve shape from a published road tire measurement
 py examples/acceleration.py        # FS acceleration event (75 m)
 py examples/step_steer.py          # transient handling response
 ```
@@ -56,31 +57,35 @@ Three grip values were fitted to three road-test figures (0.98 g lateral, 34.4 m
 
 | | Model | Measured |
 |---|---|---|
-| 0-200 km/h | 12.90 s | 12.8 s (auto motor und sport) |
-| 100-200 km/h | 8.80 s | 8.7 s (same test) |
-| 0-60 mph | 3.62 s | 3.8 s (Car and Driver) |
-| 0-100 mph | 8.32 s | 8.3 s (same test) |
-| 0-150 mph | 19.54 s | 19.6 s (same test) |
-| quarter mile | 11.78 s at 120 mph | 12.0 s at 121 mph (same test) |
+| 0-200 km/h | 12.82 s | 12.8 s (auto motor und sport) |
+| 100-200 km/h | 8.72 s | 8.7 s (same test) |
+| 0-60 mph | 3.49 s | 3.8 s (Car and Driver); known deviation, see below |
+| 0-100 mph | 8.28 s | 8.3 s (same test) |
+| 0-150 mph | 19.41 s | 19.6 s (same test) |
+| quarter mile | 11.78 s at 121 mph | 12.0 s at 121 mph (same test) |
 | 70-0 mph | 43.5 m | 46.0 m (same test; the two magazines differ by 5%) |
+
+0-60 mph is 8% too quick. The model changes from 2nd to 3rd gear at exactly 60 mph, so a shift 0.04 s earlier
+or later moves this figure by 0.13 s; at 58 and 62 mph the change of tire shape made no difference.
 
 Inertia and CG height come from the measured ratios of 104 passenger cars in NHTSA's database
 (SAE 1999-01-1336). Rolling resistance and tire radius come from EPA road-load data for the C 63
 coupe. Not found in any public source, so still estimates: springs, dampers,
-suspension geometry, clamp forces and most tire coefficients.
+suspension geometry, clamp forces and most tire coefficients. The shape of the tire curve is measured, but
+on another road tire (see below).
 
 How much the estimates matter: 48 versions of the car with the uncertain values varied
 (springs and roll stiffness 25%, dampers 40%, tire stiffness 20%, ...; ranges are judgement).
 
 | | Car file | 90% of versions |
 |---|---|---|
-| 0-100 km/h | 4.10 s | 3.95 - 4.31 s |
-| 0-200 km/h | 12.9 s | 12.5 - 13.4 s |
-| 100-0 km/h | 34.4 m | 33.0 - 36.0 m |
+| 0-100 km/h | 4.10 s | 3.98 - 4.33 s |
+| 0-200 km/h | 12.8 s | 12.5 - 13.3 s |
+| 100-0 km/h | 34.4 m | 33.5 - 36.2 m |
 | max lateral | 0.98 g | 0.94 - 1.02 g |
-| roll | 3.2 deg/g | 2.6 - 3.8 deg/g |
-| lateral g, same steering step at 100 km/h | 0.39 g | 0.32 - 0.52 g |
-| yaw response time (90%) | 0.26 s | 0.21 - 0.36 s |
+| roll | 3.2 deg/g | 2.6 - 3.4 deg/g |
+| lateral g, same steering step at 100 km/h | 0.39 g | 0.30 - 0.53 g |
+| yaw response time (90%) | 0.26 s | 0.21 - 0.37 s |
 | yaw overshoot | 5% | 1 - 9% |
 
 Straight-line results are solid; steering response needs driving data from a real car.
@@ -131,12 +136,13 @@ pieces of L2 and 7 of 48 of L3 still end in a spin. The suspension sensors show 
 poorly known from single runs (0.20 to 0.49 m; all three together give 0.41 m). These logs are not fully fresh:
 earlier versions were checked against them too.
 
-**What this means for the C 63 S.** The shared physics is better supported, but Corvette tire values say
-nothing about modern road tires, so the C 63 S values are unchanged. To see how much it matters, tire shape
-(1.0 to 1.6), driving stiffness (1 to 1.36) and differential lock (0.3 to 0.6) were varied one at a time, with
-grip rescaled each time to keep 0.98 g and 4.10 s. Leaving a corner in second gear without driver aids, all versions agree
-within 1.6 degrees of sideslip up to 70% throttle. At full throttle they do not: with shape 1.0 the car
-slides to 22 degrees, with the others it spins after 1.2 to 1.6 s. Drifting the C 63 S is therefore an estimate.
+**What this means for the C 63 S.** The shared physics is better supported, but the Corvette's vintage racing
+tires say nothing about modern road tires, so none of their values were taken over. The C 63 S uses the curve
+shape of a ContiSportContact 225/45 R17 instead, measured on dry asphalt up to 95% braking slip and 20 degrees of slip
+angle (`road_tire_shape.py`): `C` 1.49 and `slip_stiffness_x` 1.31. A winter tire from the same test gives 1.50 and
+1.23. Its own grip was fitted again to the same three road tests. Leaving a corner in second gear without driver
+aids, the car now slides 5 degrees at 70% throttle and spins after 1.2 s at full throttle. It is still another
+tire than the one on the C 63 S, and no slide of a real C 63 S was available to check against.
 
 ![Corvette replay](output/corvette_replay.png)
 
