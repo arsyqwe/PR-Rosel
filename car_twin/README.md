@@ -16,6 +16,9 @@ py tests/test_suspension.py        # bumps, geometry, steering torque
 py tests/test_measured.py          # C 63 S Coupe against road tests
 py tests/test_csharp.py            # C# port against this model (needs the .NET SDK)
 py examples/benchmark_c63s.py      # C 63 S against published figures
+py examples/get_corvette_data.py   # real track logs of a 1963 Corvette Grand Sport (540 MB)
+py examples/corvette_fit.py        # find its tire values from three runs
+py examples/corvette_replay.py     # drive the model with the inputs of two other runs (3 min)
 py examples/uncertainty_c63s.py    # how much the estimated values matter (2 min)
 py examples/acceleration.py        # FS acceleration event (75 m)
 py examples/step_steer.py          # transient handling response
@@ -81,6 +84,30 @@ How much the estimates matter: 48 versions of the car with the uncertain values 
 | yaw overshoot | 5% | 1 - 9% |
 
 Straight-line results are solid; steering response needs driving data from a real car.
+
+**Cornering, checked against real driving.** Stanford's Revs database has logs of a 1963 Corvette
+Grand Sport at up to 1.2 g. `car_twin/identify.py` fits tire grip and stiffness, yaw inertia and
+roll values to runs 1, 2 and 4; runs 3 and 5 were kept for the check.
+
+| Runs 3 and 5 (not used for fitting) | Run 3 | Run 5 |
+|---|---|---|
+| Tire forces from measured slip angles: lateral acceleration explained | 98.9% | 99.2% |
+| Full simulation, small steering help: yaw rate explained * | 98.4% | 98.1% |
+| Full simulation, small steering help: lateral acceleration explained * | 97.7% | 97.2% |
+| Pieces that end in a spin the real car did not have, with help | 8 of 23 | 15 of 24 |
+| The same with recorded steering only | 15 of 23 | 18 of 24 |
+
+\* only pieces without a spin, which include many easy straights; the help is 0.24 deg rms on top of 2.2 deg of recorded steering.
+
+What this shows: the tire model carries over to laps it has not seen. The full simulation does not yet
+hold the car at the limit reliably. Above 0.97 g the fitted grip is about 2% low, and recorded
+steering cannot catch a slide. Sideslip is the weakest signal (15-59% explained). These numbers are
+for the Corvette; they support the physics, not the estimated C 63 S values.
+
+![Corvette replay](output/corvette_replay.png)
+
+Data: J. C. Kegelman and J. C. Gerdes, *2013 Targa 66*, Revs Vehicle Dynamics Database, Stanford
+Digital Repository, https://purl.stanford.edu/yf219gg2055 (ODC-By 1.0).
 
 **Validated: straight-line acceleration.** Not validated for lack of measurements:
 cornering behaviour below and at the limit, suspension motion, temperatures. The car file
