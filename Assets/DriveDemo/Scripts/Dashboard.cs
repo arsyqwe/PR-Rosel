@@ -60,9 +60,9 @@ namespace Rosel.VehicleDynamics.DriveDemo
             for (int i = 0; i < 4; i++)
             {
                 TireParams t = sim.Model.Tires[i];
-                double T = sim.State[FourWheelModel.T_TIRE + i];
+                double T = sim.State[FourWheelModel.T_SURF + i], body = sim.State[FourWheelModel.T_TIRE + i];
                 b.AppendFormat("\n{0}<pos=30%>{1:0}°C<pos=52%>{2:0.0} bar<pos=78%>%{3:0}", WheelNames[i], T,
-                    t.Pressure(T) / 100.0, 100.0 * t.ThermalGrip(T));
+                    t.Pressure(body) / 100.0, 100.0 * t.ThermalGrip(T, body));
             }
             return b;
         }
