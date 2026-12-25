@@ -88,42 +88,55 @@ Straight-line results are solid; steering response needs driving data from a rea
 **Cornering, checked against real driving.** Stanford's Revs database has logs of a 1963 Corvette
 Grand Sport driven at the limit. `car_twin/identify.py` fits tire grip and stiffness, centre of gravity
 height, yaw inertia and roll values to three runs at Palm Beach (1, 2 and 4). It uses the measured slip
-of each rear wheel, taken from the wheel sensor pulses. Everything below was not used for fitting;
-Laguna Seca is a different, hilly track.
+of each rear wheel, taken from the wheel sensor pulses. Laguna Seca is a different, hilly track. No value was
+fitted to the runs below, but L1 was used to find out what the model did wrong. Runs 3, 5, L2 and L3 were only
+simulated after all values were frozen.
 
 Tire forces from measured slip (`corvette_fit.py`, axle loads from measured vertical acceleration):
 
 | | Lateral acceleration explained | Grip above 0.97 g, model / measured |
 |---|---|---|
-| Palm Beach, runs 3 and 5 | 98.8%, 99.0% | 95.9%, 96.7% |
-| Laguna Seca, L1, L2, L3 | 97.1%, 96.1%, 97.7% | 99.3%, 99.8%, 102.0% |
+| Palm Beach, runs 3 and 5 | 98.8%, 99.1% | 96.4%, 97.2% |
+| Laguna Seca, L1, L2, L3 | 97.0%, 96.0%, 97.5% | 100.3%, 101.4%, 103.1% |
 
 Full 14-DOF simulation (`corvette_replay.py`) with recorded steering plus small corrections by a virtual
 driver (0.2-0.3 deg rms on top of 2-2.5 deg):
 
-| | Run 3 | Run 5 | L1 | L2 | L3 |
+| | Run 3 | Run 5 | L1 (development) | L2 | L3 |
 |---|---|---|---|---|---|
-| Yaw rate explained * | 99.3% | 99.0% | 98.8% | 97.6% | 98.3% |
-| Lateral acceleration explained * | 99.3% | 99.3% | 98.5% | 97.6% | 98.0% |
-| Body roll explained * | 95.0% | 94.5% | 91.6% | 91.8% | 93.4% |
-| Sideslip explained * | 81.1% | 80.2% | 79.0% | 65.9% | 69.8% |
-| Pieces ending in a spin the real car did not have | 0 of 23 | 1 of 24 | 7 of 25 | 19 of 58 | 9 of 48 |
-| The same before the wheel slip was used | 5 | 13 | 10 | 30 | 17 |
+| Yaw rate explained * | 99.5% | 99.3% | 98.7% | 98.4% | 98.8% |
+| Lateral acceleration explained * | 99.3% | 99.1% | 98.3% | 97.6% | 98.3% |
+| Body roll explained * | 95.6% | 94.4% | 93.2% | 92.6% | 94.4% |
+| Sideslip explained * | 83.0% | 80.4% | 79.0% | 73.2% | 74.2% |
+| Pieces ending in a spin the real car did not have | 0 of 23 | 0 of 24 | 0 of 25 | 1 of 58 | 0 of 48 |
+| The same in the previous version | 0 | 1 | 7 | 19 | 9 |
 
 \* only pieces without a spin, which include easy straights. More pieces now survive, so the first four
 rows cover harder driving than earlier versions of this table.
 
-What fixed half of the spins: the simulated rear tires were too soft under power, so they span up when
-leaving corners. The wheel sensors show that braking and driving stiffness is about 1.5 times the cornering
-stiffness in the fit (`slip_stiffness_x`; the cornering value includes steering and suspension flex), and that the tires roll
-4-5% larger than listed. In a simulated test the fitting tool now finds grip, stiffness, inertia and centre of
-gravity height within 5%.
+What fixed the spins:
 
-**Open problem:** 36 of 178 pieces still end in a spin, most of them at Laguna Seca, and sideslip is the
-weakest signal. Body roll is 0.6-2.4 points worse than before on all five runs. These logs are no longer fully fresh:
-earlier versions were checked against them too. No car value was fitted to any of them.
-The C 63 S does not use `slip_stiffness_x` yet (no measurement for it), so all this supports the physics, not
-the estimated C 63 S values.
+- **Grip past the peak.** The model lost grip once a tire slipped more than about 10%. The measured rear grip
+  still rises up to 17% slip, the highest in the logs. Tire shape `C` is now 1.0, chosen by comparing four
+  curve shapes. Where the real grip drops is unknown, so bigger slides may be too forgiving. The front tires
+  use the same shape, which is an assumption.
+- **Differential.** Under power both rear wheels turn at almost one speed. On the overrun the locking torque is 0.30
+  of the axle torque (`diff_lock_coast`).
+- **Engine braking.** The virtual driver now counts it before using the brakes.
+- Before that: rear tires that were too soft under power (`slip_stiffness_x`) and rolled 4-5% larger than listed.
+
+**Still open:** sideslip is the weakest signal. With recorded steering only, without the virtual driver, 18 of 58
+pieces of L2 and 7 of 48 of L3 still end in a spin. The suspension sensors show aerodynamic lift at the front
+(about 0.7 m^2 of lift area), which is not in the model because the rear is unclear. Centre of gravity height is
+poorly known from single runs (0.20 to 0.49 m; all three together give 0.41 m). These logs are not fully fresh:
+earlier versions were checked against them too.
+
+**What this means for the C 63 S.** The shared physics is better supported, but Corvette tire values say
+nothing about modern road tires, so the C 63 S values are unchanged. To see how much it matters, tire shape
+(1.0 to 1.6), driving stiffness (1 to 1.36) and differential lock (0.3 to 0.6) were varied one at a time, with
+grip rescaled each time to keep 0.98 g and 4.10 s. Leaving a corner in second gear without driver aids, all versions agree
+within 1.6 degrees of sideslip up to 70% throttle. At full throttle they do not: with shape 1.0 the car
+slides to 22 degrees, with the others it spins after 1.2 to 1.6 s. Drifting the C 63 S is therefore an estimate.
 
 ![Corvette replay](output/corvette_replay.png)
 

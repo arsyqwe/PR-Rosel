@@ -21,6 +21,8 @@ namespace Rosel.VehicleDynamics
         public double[] torque_curve_rpm, torque_curve_nm, gear_ratios;
         public double redline_rpm = double.NaN, final_drive = double.NaN, drivetrain_eff = double.NaN;
         public double launch_rpm, reverse_ratio = 3.0, engine_inertia, engine_drag_nm, shift_time, diff_lock;
+        public double diff_lock_coast = -1.0;     // when the engine brakes the car; -1 = like diff_lock
+        public double diff_slip_speed = 3.0;      // rad/s between the wheels that calls up most of the lock
 
         public double max_brake_force = double.NaN, brake_bias_front = double.NaN, max_steer_deg = double.NaN;
 

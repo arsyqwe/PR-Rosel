@@ -81,6 +81,8 @@ class VehicleParams:
     engine_drag_nm: float = 0.0    # engine braking torque at closed throttle (Nm)
     shift_time: float = 0.0        # drive torque interruption per shift (s)
     diff_lock: float = 0.0         # limited-slip: max locking torque / axle torque (0 = open)
+    diff_lock_coast: float = -1.0  # same when the engine brakes the car; -1 = like diff_lock
+    diff_slip_speed: float = 3.0   # wheel speed difference that calls up most of it (rad/s)
 
     CyA: float = 0.0               # side force coefficient * area, per rad of airflow angle (m^2)
     T_air: float = 20.0            # (degC), when no Environment is given

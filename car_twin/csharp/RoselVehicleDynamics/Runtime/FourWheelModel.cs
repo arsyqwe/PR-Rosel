@@ -297,7 +297,9 @@ namespace Rosel.VehicleDynamics
             d[W] = -loadTorque[0] / Jw;
             d[W + 1] = -loadTorque[1] / Jw;
             Engine((wl + wr) / 2, throttle, s[T_OIL], out double tAxle, out double jEng, out double rpm, out double power);
-            double tLock = p.diff_lock * Math.Abs(tAxle) * Math.Tanh((wl - wr) / 3.0);
+            bool driving = Gear < 0 ? tAxle <= 0.0 : tAxle >= 0.0;
+            double locking = driving || p.diff_lock_coast < 0.0 ? p.diff_lock : p.diff_lock_coast;
+            double tLock = locking * Math.Abs(tAxle) * Math.Tanh((wl - wr) / p.diff_slip_speed);
             double mean = (tAxle - loadTorque[2] - loadTorque[3]) / (2 * Jw + jEng);
             double halfDiff = (loadTorque[3] - loadTorque[2] - tLock) / (2 * Jw);
             d[W + 2] = mean + halfDiff;

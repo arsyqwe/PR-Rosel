@@ -76,7 +76,8 @@ def axle_forces(d, p, q):
         # The model divides by the faster of the two speeds; so does this
         rim, ground = d["w_" + wheel] * radius, d["vx"] - y * d["r"]
         sx = q["slip_x_rear"] * (rim - ground) / np.maximum(rim, ground)
-        sy = d["alpha_r"] + q["offset_rear"] - q["cg_height"] * d["roll_slip_r"]
+        # In a turn the inner wheel is slower, so the same sideways motion is more slip
+        sy = (d["alpha_r"] + q["offset_rear"] - q["cg_height"] * d["roll_slip_r"]) * d["vx"] / np.maximum(rim, ground)
         s = np.hypot(sx, sy) + 1e-9
         F = lateral_force_array(s, Fz, q["B_rear"], t.C, t.E, q["mu_rear"], t.mu_load_sens, t.Fz0)
         push = q["mu_x_rear"] * F * sx / s
@@ -87,7 +88,8 @@ def axle_forces(d, p, q):
     Fx_f = np.where(d["brake"] > 0.01, np.minimum(d["Fx"] - Fx_r, 0.0), 0.0)
     shift = roll * p.roll_stiff_front / p.track_front
     alpha = d["alpha_f"] + q["offset_front"] - q["cg_height"] * d["roll_slip_f"]
-    left, right = (lateral_force_array(alpha, Fz_f / 2 + side * shift, q["B_front"], t.C, t.E,
+    slower = lambda side: d["vx"] / (d["vx"] + side * p.track_front / 2 * d["r"])
+    left, right = (lateral_force_array(alpha * slower(side), Fz_f / 2 + side * shift, q["B_front"], t.C, t.E,
                                        q["mu_front"], t.mu_load_sens, t.Fz0) for side in (-1, 1))
     used = Fx_f / (t.mu_x_scale * q["mu_front"] * np.maximum(Fz_f, 1.0))
     left_over = np.sqrt(np.clip(1 - used ** 2, 0.05, 1))

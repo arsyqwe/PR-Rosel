@@ -169,6 +169,25 @@ def test_gearbox_upshifts_despite_wheelspin():
     assert np.sum(r["rpm"] > C63.redline_rpm) * 1e-3 < 0.05
 
 
+def test_differential_locks_on_power_and_opens_on_overrun():
+    """A locker: rear wheels turn at one speed under power, freely when the engine brakes."""
+    base = dataclasses.replace(C63, diff_lock=1.0, diff_slip_speed=1.0)
+    for name, p, throttle, locked in (("on power", dataclasses.replace(base, diff_lock_coast=0.0), 0.5, True),
+                                      ("overrun, locker", dataclasses.replace(base, diff_lock_coast=0.0), 0.0, False),
+                                      ("on power, open", dataclasses.replace(C63, diff_lock=0.0), 0.15, False)):
+        m = FourWheelModel(p, gear=3)
+        r = m.simulate(lambda t, s: (0.06, throttle, 0.0), m.initial_state(15.0), 2.0)
+        apart = abs(r["w_RR"][-1] - r["w_RL"][-1])                     # rad/s
+        free = r["r"][-1] * p.track_rear / p.tire_rear.radius          # rolling without slip in this turn
+        print(f"   {name:18} wheels {apart:.2f} rad/s apart, rolling freely {free:.2f}")
+        assert free > 0.8 and (apart < 0.35 * free if locked else apart > 0.7 * free), name
+    # Without the new values nothing changes: the coast side follows diff_lock
+    same = dataclasses.replace(C63, diff_lock_coast=C63.diff_lock)
+    a, b = (FourWheelModel(p, gear=3).simulate(lambda t, s: (0.06, 0.0, 0.0), FourWheelModel(p).initial_state(15.0), 0.5)
+            for p in (C63, same))
+    assert np.array_equal(a["w_RL"], b["w_RL"])
+
+
 def test_reverse_gear():
     """Reverses, steers the right way (left lock swings the nose right) and stops again."""
     m = FourWheelModel(C63, gear=-1)
