@@ -28,6 +28,7 @@ namespace Rosel.VehicleDynamics
         public double slip_heat_fraction = 0.5;
         public double cool_base = 10.0;           // W/K
         public double cool_speed = 1.2;           // W/K per m/s
+        public double roll_temp;                  // 1/K, rolling resistance gained below 45 degC
 
         const double AtmosphereKPa = 101.325;
 
@@ -39,6 +40,9 @@ namespace Rosel.VehicleDynamics
 
         /// <summary>Hot gauge pressure (kPa): ideal gas at constant volume, absolute units.</summary>
         public double Pressure(double T) => (p_cold + AtmosphereKPa) * (T + 273.15) / 293.15 - AtmosphereKPa;
+
+        /// <summary>Rolling resistance relative to the warm tire, measured from 24 to 45 degC.</summary>
+        public double RollingFactor(double T) => Math.Exp(roll_temp * (45.0 - Math.Min(Math.Max(T, 24.0), 45.0)));
 
         /// <summary>Grip multiplier (0.5..1) from temperature and pressure.</summary>
         public double ThermalGrip(double T)

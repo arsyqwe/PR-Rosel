@@ -13,12 +13,13 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from car_twin import VehicleParams, FourWheelModel, simulate, G  # noqa: E402
+from car_twin import Environment, VehicleParams, FourWheelModel, simulate, G  # noqa: E402
 from car_twin.fourwheel import SX, T_OIL, T_TIRE, VX, W, WHEELS  # noqa: E402
 from car_twin.tire import lateral_force, slip_force  # noqa: E402
 
 CARS = [VehicleParams.from_json(ROOT / "cars" / f) for f in ("c63s_w205.json", "example_fs_car.json")]
 C63 = CARS[0]
+COUPE = VehicleParams.from_json(ROOT / "cars" / "c63s_coupe_c205.json")
 
 
 def close(a, b, rel, what=""):
@@ -273,6 +274,34 @@ def test_oil_temperature_and_ram_air_cooling():
     assert rate[60.0] > rate[40.0]
     hot, cold = (m.derivatives(m.initial_state(50, T_oil=T), (0, 1, 0))[1]["P_engine"] for T in (140.0, 100.0))
     assert hot < cold
+
+
+def test_cruising_oil_stays_in_the_range_owners_report():
+    """W205 C 63 owners read 78 to 100 degC on the road (forums.mbclub.co.uk, thread 301610)."""
+    env = Environment(T_air=15.0)
+    for kmh, throttle in ((50, 0.05), (120, 0.15), (200, 0.4)):
+        rate = {}
+        for T in (78.0, 100.0):
+            m = FourWheelModel(COUPE, env=env)
+            r = m.simulate(lambda t, s: (0, throttle + 0.3 * (kmh / 3.6 - s[VX]), 0), m.initial_state(kmh / 3.6, T_oil=T), 3.0)
+            rate[T] = r["T_oil"][-1] - r["T_oil"][-1001]
+        assert rate[78.0] > 0 > rate[100.0], f"{kmh} km/h: {rate}"
+
+
+def test_tire_warm_up_matches_a_measured_tire():
+    """235/40 R19, 5400 N, 23 degC air (Chalmers 2024, see examples/tire_warmup.py)."""
+    car = dataclasses.replace(plain(COUPE), mass=4 * 5400 / 9.81, weight_front=0.5, crr=5.95e-3)
+    m = FourWheelModel(car, env=Environment(T_air=23.0), gear=0)
+
+    def rate(T, kmh):
+        return m.derivatives(m.initial_state(kmh / 3.6, T_tire=T), (0, 0, 0))[0][T_TIRE]
+
+    # Drum at 80 km/h: 29.5 to 34.0 degC in 100 s, 38.8 to 40.5 degC in 100 s
+    close(rate(31.8, 80), 0.045, 0.10, "warming at 32 degC (K/s)")
+    close(rate(39.7, 80), 0.017, 0.20, "warming at 40 degC (K/s)")
+    # On a car at constant speed the tire settled at 42.7 and 46.6 degC: not used in the fit
+    for kmh, T in ((80, 42.7), (105, 46.6)):
+        assert rate(T - 3, kmh) > 0 > rate(T + 3, kmh), f"{kmh} km/h"
 
 
 if __name__ == "__main__":

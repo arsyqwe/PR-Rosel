@@ -21,6 +21,7 @@ py examples/corvette_fit.py        # find its tire values from three runs
 py examples/corvette_replay.py     # drive the model with the inputs of laps at Laguna Seca (4 min)
 py examples/uncertainty_c63s.py    # how much the estimated values matter (2 min)
 py examples/road_tire_shape.py     # tire curve shape from a published road tire measurement
+py examples/tire_warmup.py         # tire warm-up and cooling from a published measurement
 py examples/acceleration.py        # FS acceleration event (75 m)
 py examples/step_steer.py          # transient handling response
 ```
@@ -85,13 +86,22 @@ How much the estimates matter: 48 versions of the car with the uncertain values 
 | 0-100 km/h | 4.10 s | 3.91 - 4.28 s |
 | 0-200 km/h | 12.8 s | 12.4 - 13.2 s |
 | 100-0 km/h | 34.4 m | 33.0 - 36.0 m |
-| max lateral | 0.98 g | 0.94 - 1.03 g |
+| max lateral | 0.98 g | 0.94 - 1.02 g |
 | roll | 3.2 deg/g | 2.6 - 3.9 deg/g |
 | lateral g, same steering step at 100 km/h | 0.39 g | 0.31 - 0.54 g |
 | yaw response time (90%) | 0.26 s | 0.21 - 0.41 s |
 | yaw overshoot | 5% | 0 - 11% |
 
 Straight-line results are solid; steering response needs driving data from a real car.
+
+**Temperatures.** Tire warm-up is fitted to a measured 235/40 R19 road tire (Chalmers University, 2024,
+`tire_warmup.py`): warming on a drum at 80 km/h and cooling at standstill. Checked on data left out of the fit,
+the same tire on a car at constant speed: 44.8 degC against 42.7 measured at 80 km/h, 46.9 against 46.6 at 105 km/h.
+Cold tires also roll up to 44% harder, as measured. Engine oil has a thermostat and stays inside the 78 - 100 degC
+that W205 C 63 owners report on the road; before, it cooled to 34 degC at a steady 120 km/h.
+Known weakness: in a rough lap of full throttle, hard braking and cornering repeated without a break, the tires settle near
+125 degC. That looks too hot (Michelin quotes 70 - 105 degC for its Cup track tire). The share of sliding heat that enters
+the tire is a guess, and one temperature stands for both tread and air. Oil warm-up after a cold start is too slow.
 
 **Cornering, checked against real driving.** Stanford's Revs database has logs of a 1963 Corvette
 Grand Sport driven at the limit. `car_twin/identify.py` fits tire grip and stiffness, centre of gravity
