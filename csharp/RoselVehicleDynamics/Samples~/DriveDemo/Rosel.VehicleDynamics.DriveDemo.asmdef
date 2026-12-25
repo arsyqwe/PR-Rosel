@@ -1,0 +1,5 @@
+{
+  "name": "Rosel.VehicleDynamics.DriveDemo",
+  "rootNamespace": "Rosel.VehicleDynamics.DriveDemo",
+  "references": ["Rosel.VehicleDynamics", "Unity.InputSystem", "Unity.TextMeshPro"]
+}

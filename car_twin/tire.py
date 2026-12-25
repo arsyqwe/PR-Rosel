@@ -27,7 +27,8 @@ class TireParams:
     trail: float = 0.0             # pneumatic trail at zero slip (m): self-aligning torque
     camber_thrust: float = 0.0     # lateral slip equivalent to 1 rad of lean (-)
     camber_loss: float = 0.0       # grip lost per rad^2 of lean
-    relax_length: float = 0.3      # distance rolled before slip/force builds up (m)
+    relax_length: float = 0.3      # distance rolled before lengthwise slip/force builds up (m)
+    relax_length_y: float = 0.3    # same for cornering (m)
     # Thermal model. mu0 is the peak at T_opt / p_opt; zero losses = no temperature effect.
     T_opt: float = 80.0            # best compound temperature (degC)
     grip_loss_temp: float = 0.0    # fraction of grip lost 50 K away from T_opt

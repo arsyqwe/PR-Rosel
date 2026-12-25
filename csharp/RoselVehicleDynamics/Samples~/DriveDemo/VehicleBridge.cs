@@ -1,0 +1,104 @@
+using UnityEngine;
+
+namespace Rosel.VehicleDynamics.DriveDemo
+{
+    /// <summary>
+    /// Runs the vehicle model and places the car's objects. Put it on the car's root object,
+    /// at road height below the centre of gravity, facing along +Z.
+    /// The model owns the motion: no Rigidbody or WheelCollider on the car, no collisions.
+    /// The road is the flat plane at the start height, plus whatever Simulation.Model.Env describes.
+    /// Model axes x forward, y left, z up become Unity z, -x, y.
+    /// </summary>
+    public sealed class VehicleBridge : MonoBehaviour
+    {
+        const double MaxFrameTime = 0.1;   // s; after a hitch the car slows down instead of freezing the game
+
+        [Tooltip("One of the car files in cars/, copied into the project")]
+        [SerializeField] TextAsset carFile;
+        [SerializeField] bool driverAids = true;
+        [Tooltip("Visual body, a child of this object and not a parent of the wheels")]
+        [SerializeField] Transform body;
+        [Tooltip("Visual wheels in the order FL, FR, RL, RR; children of this object")]
+        [SerializeField] Transform[] wheels = new Transform[4];
+
+        public VehicleSimulation Simulation { get; private set; }
+
+        /// <summary>Driver input. Steer: road-wheel angle (rad, left positive); pedals 0..1.</summary>
+        public double Steer { get; set; }
+        public double Throttle { get; set; }
+        public double Brake { get; set; }
+
+        readonly Quaternion[] wheelRest = new Quaternion[4];
+        readonly double[] spin = new double[4];
+        Vector3 startPosition, bodyRestPosition;
+        Quaternion startRotation, bodyRestRotation;
+        double pending;
+
+        void Awake()
+        {
+            if (carFile != null) Initialize(carFile.text, body, wheels, driverAids);
+            else enabled = false;
+        }
+
+        /// <summary>Set the car up from code instead of the inspector.</summary>
+        public void Initialize(string carJson, Transform bodyVisual, Transform[] wheelVisuals, bool withAids = true)
+        {
+            Simulation = new VehicleSimulation(new FourWheelModel(VehicleParams.FromJson(carJson)), withAids);
+            body = bodyVisual;
+            wheels = wheelVisuals;
+            startPosition = transform.position;
+            startRotation = transform.rotation;
+            if (body != null) { bodyRestPosition = body.localPosition; bodyRestRotation = body.localRotation; }
+            for (int i = 0; i < wheels.Length; i++)
+                if (wheels[i] != null) wheelRest[i] = wheels[i].localRotation;
+            pending = 0.0;
+            enabled = true;
+            Place();
+        }
+
+        void Update() => Advance(Time.deltaTime);
+
+        /// <summary>Advance the model by a frame time (s) in 1 ms steps, then move the objects.</summary>
+        public void Advance(double frameTime)
+        {
+            if (Simulation == null) return;
+            const double dt = VehicleSimulation.TimeStep;
+            pending += System.Math.Min(frameTime, MaxFrameTime);
+            while (pending >= dt)
+            {
+                Simulation.Step(Steer, Throttle, Brake);
+                for (int i = 0; i < 4; i++)
+                    spin[i] = (spin[i] + Simulation.State[FourWheelModel.W + i] * dt) % (2.0 * System.Math.PI);
+                pending -= dt;
+            }
+            Place();
+        }
+
+        void Place()
+        {
+            double[] s = Simulation.State;
+            FourWheelModel m = Simulation.Model;
+            transform.SetPositionAndRotation(
+                startPosition + startRotation * new Vector3(-(float)s[FourWheelModel.Y], 0f, (float)s[FourWheelModel.X]),
+                startRotation * Quaternion.Euler(0f, -Degrees(s[FourWheelModel.PSI]), 0f));
+
+            if (body != null)   // rolls and pitches about the centre of gravity
+            {
+                var cg = new Vector3(0f, (float)m.P.cg_height, 0f);
+                Quaternion lean = Quaternion.Euler(Degrees(s[FourWheelModel.THETA]), 0f, -Degrees(s[FourWheelModel.PHI]));
+                body.localPosition = cg + lean * (bodyRestPosition - cg) + Vector3.up * (float)s[FourWheelModel.Z];
+                body.localRotation = lean * bodyRestRotation;
+            }
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                if (wheels[i] == null) continue;
+                wheels[i].localPosition = new Vector3(-(float)m.WheelY[i],
+                    (float)(m.Tires[i].radius + s[FourWheelModel.ZU + i]), (float)m.WheelX[i]);
+                wheels[i].localRotation = Quaternion.Euler(0f, -Degrees(Simulation.Telemetry.steerAngle[i]), 0f)
+                    * Quaternion.Euler(Degrees(spin[i]), 0f, 0f) * wheelRest[i];
+            }
+        }
+
+        static float Degrees(double radians) => (float)(radians * 180.0 / System.Math.PI);
+    }
+}

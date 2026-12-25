@@ -30,8 +30,9 @@
   "launch_rpm": 3000,
   "drivetrain_eff": 0.88,
 
-  "max_brake_force": 28000.0,
-  "brake_bias_front": 0.72,
+  "_brake_note": "ESTIMATED from brake parts (own earlier Unity project, sources not recorded): torque per wheel = 2 * pad friction 0.42 * clamp force 27488 / 19792 N * effective radius 0.165 / 0.150 m (390 / 360 mm discs), front / rear",
+  "max_brake_force": 38850.0,
+  "brake_bias_front": 0.611,
   "max_steer_deg": 38.0,
 
   "_four_wheel_note": "everything below is ESTIMATED: springs for about 1.8/2.0 Hz ride frequency, dampers 35% of critical, roll about 3 deg/g",

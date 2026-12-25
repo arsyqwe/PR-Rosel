@@ -224,7 +224,7 @@ class FourWheelModel:
             V = max(abs(u), abs(wR))
             # Slip builds up over the relaxation length; steady state = slide / V
             d[SX + i] = (slide_x - V * s[SX + i]) / t.relax_length
-            d[SY + i] = (slide_y - V * s[SY + i]) / t.relax_length
+            d[SY + i] = (slide_y - V * s[SY + i]) / t.relax_length_y
 
             sx, sy = s[SX + i], s[SY + i]
             if V < V_LOW and Fz[i] > 0.0:
