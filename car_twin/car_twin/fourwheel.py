@@ -168,6 +168,7 @@ class FourWheelModel:
         n = 1.0 / math.sqrt(1.0 + env.slope_x ** 2 + env.slope_y ** 2)
         g_x = -G * n * (env.slope_x * cp + env.slope_y * sp)
         g_y = -G * n * (-env.slope_x * sp + env.slope_y * cp)
+        g_z = G * n * env.load_factor
 
         # --- Suspension: wheel travel, spring/damper/anti-roll bar forces, tire loads ---
         travel, dtravel, F_susp, Fz = [0.0] * 4, [0.0] * 4, [0.0] * 4, [0.0] * 4
@@ -288,17 +289,17 @@ class FourWheelModel:
         d[VX], d[VY], d[R] = ax + vy * r, ay - vx * r, Mz / p.yaw_inertia
         d[Z], d[PHI], d[THETA] = s[DZ], s[DPHI], s[DTHETA]
         up = [F_susp[i] + link[i] for i in range(4)]         # on the body at each corner
-        d[DZ] = (sum(up) - F_down) / self.m_sprung - G * n
+        d[DZ] = (sum(up) - F_down) / self.m_sprung - g_z
         # Tire forces act at the road, cg_height below the CG
         d[DPHI] = (sum(self.y[i] * up[i] for i in range(4)) + p.cg_height * Fy_sum) / p.roll_inertia
         M_aero = F_down * (p.aero_balance_front * p.a - (1 - p.aero_balance_front) * p.b)
         # The body alone is balanced around its own CG, not the CG of the whole car
-        M_body = -G * n * sum(self.mu[i] * self.x[i] for i in range(4))
+        M_body = -g_z * sum(self.mu[i] * self.x[i] for i in range(4))
         d[DTHETA] = (M_aero + M_body - sum(self.x[i] * up[i] for i in range(4))
                      - p.cg_height * Fx_sum) / p.pitch_inertia
         for i in range(4):
             d[ZU + i] = s[DZU + i]
-            d[DZU + i] = (Fz[i] - up[i]) / self.mu[i] - G * n
+            d[DZU + i] = (Fz[i] - up[i]) / self.mu[i] - g_z
 
         # --- Oil ---------------------------------------------------------------------------
         cooling = (p.oil_cool_base + p.oil_cool_speed * abs(vx)) * (s[T_OIL] - env.T_air)

@@ -10,6 +10,7 @@ namespace Rosel.VehicleDynamics
         public double wind_x, wind_y;     // m/s, where the air moves to, world axes
         public double road_grip = 1.0;    // 1 dry, about 0.6-0.7 wet, 0.2-0.3 snow
         public double slope_x, slope_y;   // rise/run of the road plane along world X and Y
+        public double load_factor = 1.0;  // weight pressing on the road: > 1 in a dip, < 1 over a crest
         public double? rho_air;           // fixed density, or null: from T_air and altitude
         /// <summary>Bumps relative to the road plane: height (m) at world X, Y. May be null.</summary>
         public Func<double, double, double> road_height;

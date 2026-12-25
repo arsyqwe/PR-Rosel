@@ -188,6 +188,7 @@ namespace Rosel.VehicleDynamics
             double n = 1.0 / Math.Sqrt(1.0 + env.slope_x * env.slope_x + env.slope_y * env.slope_y);
             double gx = -G * n * (env.slope_x * cp + env.slope_y * sp);
             double gy = -G * n * (-env.slope_x * sp + env.slope_y * cp);
+            double gz = G * n * env.load_factor;
 
             // Suspension
             double[] travel = o.travel, Fz = o.Fz, camber = o.camber;
@@ -323,12 +324,12 @@ namespace Rosel.VehicleDynamics
                 pitchM += WheelX[i] * f;
                 mBody += mu[i] * WheelX[i];
                 d[ZU + i] = s[DZU + i];
-                d[DZU + i] = (Fz[i] - f) / mu[i] - G * n;
+                d[DZU + i] = (Fz[i] - f) / mu[i] - gz;
             }
-            d[DZ] = (up - fDown) / mSprung - G * n;
+            d[DZ] = (up - fDown) / mSprung - gz;
             d[DPHI] = (rollM + p.cg_height * fySum) / p.roll_inertia;
             double mAero = fDown * (p.aero_balance_front * p.a - (1 - p.aero_balance_front) * p.b);
-            d[DTHETA] = (mAero - G * n * mBody - pitchM - p.cg_height * fxSum) / p.pitch_inertia;
+            d[DTHETA] = (mAero - gz * mBody - pitchM - p.cg_height * fxSum) / p.pitch_inertia;
 
             // Oil
             double oilCooling = (p.oil_cool_base + p.oil_cool_speed * Math.Abs(vx)) * (s[T_OIL] - env.T_air);
