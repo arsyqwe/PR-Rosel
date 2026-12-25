@@ -38,7 +38,7 @@ CASES = {
     "spin_no_aids": (COUPE, 5, 0, 22, lambda t: (swerve(t), 0.3, 0), {}),
     "fs_car_slalom": (FS, 6, 1, 15, lambda t: (0.12 * math.sin(3 * t), 0.6, 0), {}),
     "rough_hill_and_wind": (COUPE, 5, 1, 20, lambda t: (0.03 * math.sin(t), 0.7, 0), dict(
-        T_air=5.0, altitude=1200.0, wind_x=-8.0, wind_y=6.0, road_grip=0.7, slope_x=0.06, slope_y=0.02, road="C", seed=4)),
+        T_air=5.0, altitude=1200.0, wind_x=-8.0, wind_y=6.0, road_grip=0.7, slope_x=0.06, slope_y=0.02, load_factor=1.15, road="C", seed=4)),
     "cold_tires_hot_oil": (COUPE, 5, 1, 30, lambda t: (0.04, 0.8, 0), dict(T_tire=10.0, T_oil=145.0)),
     "reverse_and_stop": (COUPE, 6, 1, 0, lambda t: (0.2 if t > 1 else 0, 0.5 if t < 3 else 0, 0 if t < 3 else 0.6), dict(gear=-1)),
     "parked_on_a_hill": (SEDAN, 3, 0, 0, lambda t: (0, 0, 0.5), dict(gear=0, slope_x=0.12)),

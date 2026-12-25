@@ -16,9 +16,9 @@ py tests/test_suspension.py        # bumps, geometry, steering torque
 py tests/test_measured.py          # C 63 S Coupe against road tests
 py tests/test_csharp.py            # C# port against this model (needs the .NET SDK)
 py examples/benchmark_c63s.py      # C 63 S against published figures
-py examples/get_corvette_data.py   # real track logs of a 1963 Corvette Grand Sport (540 MB)
+py examples/get_corvette_data.py   # real track logs of a 1963 Corvette Grand Sport (1.6 GB)
 py examples/corvette_fit.py        # find its tire values from three runs
-py examples/corvette_replay.py     # drive the model with the inputs of two other runs (3 min)
+py examples/corvette_replay.py     # drive the model with the inputs of laps at Laguna Seca (8 min)
 py examples/uncertainty_c63s.py    # how much the estimated values matter (2 min)
 py examples/acceleration.py        # FS acceleration event (75 m)
 py examples/step_steer.py          # transient handling response
@@ -86,28 +86,43 @@ How much the estimates matter: 48 versions of the car with the uncertain values 
 Straight-line results are solid; steering response needs driving data from a real car.
 
 **Cornering, checked against real driving.** Stanford's Revs database has logs of a 1963 Corvette
-Grand Sport at up to 1.2 g. `car_twin/identify.py` fits tire grip and stiffness, yaw inertia and
-roll values to runs 1, 2 and 4; runs 3 and 5 were kept for the check.
+Grand Sport driven at the limit. `car_twin/identify.py` fits tire grip and stiffness, centre of gravity
+height, yaw inertia and roll values to three runs at Palm Beach. Everything below was not used for
+fitting; Laguna Seca is a different, hilly track.
 
-| Runs 3 and 5 (not used for fitting) | Run 3 | Run 5 |
+Tire forces from measured slip angles (`corvette_fit.py`, axle loads from measured vertical acceleration):
+
+| | Lateral acceleration explained | Grip above 0.97 g, model / measured |
 |---|---|---|
-| Tire forces from measured slip angles: lateral acceleration explained | 98.9% | 99.2% |
-| Full simulation, small steering help: yaw rate explained * | 98.4% | 98.1% |
-| Full simulation, small steering help: lateral acceleration explained * | 97.7% | 97.2% |
-| Pieces that end in a spin the real car did not have, with help | 8 of 23 | 15 of 24 |
-| The same with recorded steering only | 15 of 23 | 18 of 24 |
+| Palm Beach, runs 3 and 5 | 98.9%, 99.1% | 95.4%, 95.8% |
+| Laguna Seca, L1, L2, L3 | 97.5%, 96.5%, 98.0% | 99.7%, 100.1%, 100.6% |
 
-\* only pieces without a spin, which include many easy straights; the help is 0.24 deg rms on top of 2.2 deg of recorded steering.
+Without the vertical load of dips and crests, Laguna Seca comes out 6-7% short of grip (Palm Beach: 2% short).
 
-What this shows: the tire model carries over to laps it has not seen. The full simulation does not yet
-hold the car at the limit reliably. Above 0.97 g the fitted grip is about 2% low, and recorded
-steering cannot catch a slide. Sideslip is the weakest signal (15-59% explained). These numbers are
-for the Corvette; they support the physics, not the estimated C 63 S values.
+Full 14-DOF simulation (`corvette_replay.py`) with recorded steering plus small corrections by a virtual
+driver (about 0.2 deg rms on top of 2 deg):
+
+| | Run 3 | Run 5 | L1 | L2 | L3 |
+|---|---|---|---|---|---|
+| Yaw rate explained * | 98.9% | 99.0% | 98.7% | 98.1% | 99.0% |
+| Lateral acceleration explained * | 98.2% | 98.6% | 98.0% | 97.1% | 98.3% |
+| Body roll explained * | 95.8% | 96.1% | 93.5% | 92.4% | 95.8% |
+| Sideslip explained * | 69.5% | 78.4% | 71.5% | 49.7% | 69.8% |
+| Pieces ending in a spin the real car did not have | 5 of 23 | 13 of 24 | 10 of 25 | 30 of 58 | 17 of 48 |
+
+\* only pieces without a spin, which include easy straights.
+
+**Open problem:** at the limit the simulated car still spins too often, and sideslip is the weakest signal.
+Which logs were truly fresh: the method was improved after seeing runs 3 and 5, and the vertical load was
+added after seeing L1 and L3; L2 was untouched until the end. No car value was fitted to any of them. The
+fitted centre of gravity (0.37 m) is probably too low, because the tool reads 7-12% low in simulated tests.
+All this supports the physics, not the estimated C 63 S values.
 
 ![Corvette replay](output/corvette_replay.png)
 
-Data: J. C. Kegelman and J. C. Gerdes, *2013 Targa 66*, Revs Vehicle Dynamics Database, Stanford
-Digital Repository, https://purl.stanford.edu/yf219gg2055 (ODC-By 1.0).
+Data: J. C. Kegelman and J. C. Gerdes, *2013 Targa 66* (https://purl.stanford.edu/yf219gg2055) and
+*2013 Monterey Motorsports Reunion* (https://purl.stanford.edu/tt103jr6546), Revs Vehicle Dynamics
+Database, Stanford Digital Repository (ODC-By 1.0).
 
 **Validated: straight-line acceleration.** Not validated for lack of measurements:
 cornering behaviour below and at the limit, suspension motion, temperatures. The car file

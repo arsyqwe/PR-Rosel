@@ -33,7 +33,7 @@ static class Program
             env = new RoadEnvironment
             {
                 T_air = D("T_air", 20), altitude = D("altitude", 0), wind_x = D("wind_x", 0), wind_y = D("wind_y", 0),
-                road_grip = D("road_grip", 1), slope_x = D("slope_x", 0), slope_y = D("slope_y", 0)
+                road_grip = D("road_grip", 1), slope_x = D("slope_x", 0), slope_y = D("slope_y", 0), load_factor = D("load_factor", 1)
             };
             if (cfg.TryGetValue("road", out string c)) env.road_height = RoadEnvironment.RoughRoad(c[0], (int)D("seed", 0));
         }

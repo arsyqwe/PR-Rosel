@@ -9,6 +9,7 @@ DT = 0.01
 _CHANNELS = {  # our name: (group, channel, factor)
     "vx": ("insData", "vxCG", 1.0), "vy": ("insData", "vyCG", 1.0),
     "ax": ("insData", "axCG", 1.0), "ay": ("insData", "ayCG", 1.0),
+    "az": ("insData", "azCG", 1.0),                      # 9.81 at rest
     "r": ("insData", "yawRate", np.pi / 180),
     "bank": ("insData", "roadBankAngle", np.pi / 180), "grade": ("insData", "roadGradeAngle", np.pi / 180),
     "steer": ("tireData", "roadWheelAngle", np.pi / 180),

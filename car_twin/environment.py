@@ -13,6 +13,7 @@ class Environment:
     road_grip: float = 1.0     # 1 = dry asphalt, about 0.6-0.7 wet, 0.2-0.3 snow
     slope_x: float = 0.0       # rise/run of the road plane along world X (0.05 = 5% uphill)
     slope_y: float = 0.0       # rise/run along world Y (banking / crossfall)
+    load_factor: float = 1.0   # weight pressing on the road: > 1 in a dip, < 1 over a crest
     road_height: Optional[Callable[[float, float], float]] = None  # bumps: f(X, Y) in m
     rho_air: float = None      # fixed air density (kg/m^3); None = from T_air and altitude
 

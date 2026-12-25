@@ -1,8 +1,9 @@
 """Corvette Grand Sport: replay real laps with the four-wheel model.
 
-Run:  py examples/corvette_replay.py          (runs 3 and 5, which the fit never saw)
-      py examples/corvette_replay.py 1 2 4    (the runs used for fitting)
-Needs the logs (py examples/get_corvette_data.py), scipy and matplotlib. Takes about 3 minutes.
+Run:  py examples/corvette_replay.py          (L1-L3: Laguna Seca, another track, never used for fitting)
+      py examples/corvette_replay.py 3 5      (Palm Beach, not used for fitting)
+      py examples/corvette_replay.py 1 2 4    (Palm Beach, used for fitting)
+Needs the logs (py examples/get_corvette_data.py), scipy and matplotlib. Takes about 8 minutes.
 """
 import os
 import sys
@@ -17,7 +18,8 @@ from car_twin import VehicleParams  # noqa: E402
 from car_twin.replay import SIGNALS, replay, score, segments, spin_time  # noqa: E402
 from car_twin.revs import load, lowpass  # noqa: E402
 
-LOGS = sorted((ROOT / "data" / "corvette_1963").glob("*.mat"))
+LOGS = {str(i + 1): f for i, f in enumerate(sorted((ROOT / "data" / "corvette_1963").glob("*.mat")))}
+LOGS |= {f"L{i + 1}": f for i, f in enumerate(sorted((ROOT / "data" / "corvette_laguna_seca_2013").glob("*.mat")))}
 CAR = VehicleParams.from_json(ROOT / "cars" / "corvette_grand_sport_1963.json")
 OFFSETS = dict(offset_front=0.0004, offset_rear=-0.0002)   # rad, from the fit
 ASSIST = 0.15   # virtual driver: 0.15 deg of steering per deg/s of yaw rate error
@@ -43,12 +45,12 @@ def report(pieces):
 
 
 if __name__ == "__main__":
-    runs = [int(a) for a in sys.argv[1:]] or [3, 5]
-    if len(LOGS) < 5:
+    runs = sys.argv[1:] or ["L1", "L2", "L3"]
+    if any(run not in LOGS for run in runs):
         sys.exit("Logs missing. Run: py examples/get_corvette_data.py")
     jobs = []
     for run in runs:
-        log = load(LOGS[run - 1])
+        log = load(LOGS[run])
         for t0, t1 in segments(log):
             i = slice(max(np.searchsorted(log["t"], t0) - 1, 0), np.searchsorted(log["t"], t1) + 1)
             jobs += [(run, g, t0, t1, {k: v[i] for k, v in log.items()}) for g in (0.0, ASSIST)]
@@ -81,9 +83,9 @@ if __name__ == "__main__":
         ax.grid(alpha=0.25)
         ax.spines[["top", "right"]].set_visible(False)
     axes[0].legend(loc="upper right", ncols=2, frameon=False)
-    axes[0].set_title(f"1963 Corvette Grand Sport, Palm Beach, run {run}: "
-                      + ("not used for fitting" if run in (3, 5) else "used for fitting") + ", with virtual driver", loc="left")
+    axes[0].set_title(f"1963 Corvette Grand Sport, run {run}: "
+                      + ("not used for fitting" if run not in ("1", "2", "4") else "used for fitting") + ", with virtual driver", loc="left")
     axes[-1].set_xlabel("time (s)")
-    out = ROOT / "output" / ("corvette_replay.png" if runs == [3, 5] else "corvette_replay_fit_runs.png")
+    out = ROOT / "output" / ("corvette_replay.png" if runs == ["L1", "L2", "L3"] else f"corvette_replay_{'_'.join(runs)}.png")
     fig.savefig(out, dpi=130)
     print("\nchart:", out.relative_to(ROOT))

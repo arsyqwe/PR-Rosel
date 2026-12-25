@@ -1,6 +1,7 @@
 """Drive the four-wheel model with the inputs of a real log and compare the results.
 
-The model gets the measured steering, gear, road banking and grade. A simple speed controller
+The model gets the measured steering, gear, road banking and
+grade, and the vertical acceleration (dips press the car onto the road, crests lift it). A simple speed controller
 makes it follow the measured speed, because engine and brake force were not logged.
 Yaw rate, lateral acceleration, sideslip and roll are the model's own answer.
 """
@@ -36,7 +37,7 @@ def replay(p, log, t0, t1, dt=1e-3, offset_front=0.0, offset_rear=0.0, assist=0.
     from .environment import Environment
     pick = slice(np.searchsorted(log["t"], t0), np.searchsorted(log["t"], t1))
     t = log["t"][pick] - log["t"][pick][0]
-    f = {k: log[k][pick] for k in ("vx", "vy", "r", "ax", "ay", "steer", "bank", "grade", "phi", "rpm")}
+    f = {k: log[k][pick] for k in ("vx", "vy", "r", "ax", "ay", "az", "steer", "bank", "grade", "phi", "rpm")}
     gears = logged_gear(p, f)
     env = Environment(T_air=p.T_air, rho_air=p.rho_air)
     m = FourWheelModel(p, gear=int(gears[0]), env=env)
@@ -46,7 +47,7 @@ def replay(p, log, t0, t1, dt=1e-3, offset_front=0.0, offset_rear=0.0, assist=0.
     beta0 = -offset_rear
     steer = f["steer"] + offset_front - offset_rear
     corrected = lambda now, s, at: at(steer) + assist * (at(f["r"]) - s[R])
-    ax = lowpass(f["ax"], 3.0)
+    ax, az = lowpass(f["ax"], 3.0), lowpass(f["az"], 3.0)
 
     def driver(now, s):
         i = min(now / DT, len(t) - 1.001)
@@ -57,6 +58,7 @@ def replay(p, log, t0, t1, dt=1e-3, offset_front=0.0, offset_rear=0.0, assist=0.
         up_x, up_y = -math.tan(at(f["grade"])), math.tan(at(f["bank"]))
         c, sn = math.cos(s[PSI]), math.sin(s[PSI])
         env.slope_x, env.slope_y = up_x * c - up_y * sn, up_x * sn + up_y * c
+        env.load_factor = at(az) / G * math.sqrt(1 + up_x ** 2 + up_y ** 2)
         v = max(s[VX], 1.0)
         force = p.mass * (at(ax) + 3.0 * (at(f["vx"]) - s[VX])) + 0.5 * p.rho_air * p.CdA * v * v + p.crr * p.mass * G
         if force < 0:
