@@ -18,7 +18,7 @@ py tests/test_csharp.py            # C# port against this model (needs the .NET 
 py examples/benchmark_c63s.py      # C 63 S against published figures
 py examples/get_corvette_data.py   # real track logs of a 1963 Corvette Grand Sport (1.6 GB)
 py examples/corvette_fit.py        # find its tire values from three runs
-py examples/corvette_replay.py     # drive the model with the inputs of laps at Laguna Seca (8 min)
+py examples/corvette_replay.py     # drive the model with the inputs of laps at Laguna Seca (4 min)
 py examples/uncertainty_c63s.py    # how much the estimated values matter (2 min)
 py examples/acceleration.py        # FS acceleration event (75 m)
 py examples/step_steer.py          # transient handling response
@@ -87,36 +87,43 @@ Straight-line results are solid; steering response needs driving data from a rea
 
 **Cornering, checked against real driving.** Stanford's Revs database has logs of a 1963 Corvette
 Grand Sport driven at the limit. `car_twin/identify.py` fits tire grip and stiffness, centre of gravity
-height, yaw inertia and roll values to three runs at Palm Beach. Everything below was not used for
-fitting; Laguna Seca is a different, hilly track.
+height, yaw inertia and roll values to three runs at Palm Beach (1, 2 and 4). It uses the measured slip
+of each rear wheel, taken from the wheel sensor pulses. Everything below was not used for fitting;
+Laguna Seca is a different, hilly track.
 
-Tire forces from measured slip angles (`corvette_fit.py`, axle loads from measured vertical acceleration):
+Tire forces from measured slip (`corvette_fit.py`, axle loads from measured vertical acceleration):
 
 | | Lateral acceleration explained | Grip above 0.97 g, model / measured |
 |---|---|---|
-| Palm Beach, runs 3 and 5 | 98.9%, 99.1% | 95.4%, 95.8% |
-| Laguna Seca, L1, L2, L3 | 97.5%, 96.5%, 98.0% | 99.7%, 100.1%, 100.6% |
-
-Without the vertical load of dips and crests, Laguna Seca comes out 6-7% short of grip (Palm Beach: 2% short).
+| Palm Beach, runs 3 and 5 | 98.8%, 99.0% | 95.9%, 96.7% |
+| Laguna Seca, L1, L2, L3 | 97.1%, 96.1%, 97.7% | 99.3%, 99.8%, 102.0% |
 
 Full 14-DOF simulation (`corvette_replay.py`) with recorded steering plus small corrections by a virtual
-driver (about 0.2 deg rms on top of 2 deg):
+driver (0.2-0.3 deg rms on top of 2-2.5 deg):
 
 | | Run 3 | Run 5 | L1 | L2 | L3 |
 |---|---|---|---|---|---|
-| Yaw rate explained * | 98.9% | 99.0% | 98.7% | 98.1% | 99.0% |
-| Lateral acceleration explained * | 98.2% | 98.6% | 98.0% | 97.1% | 98.3% |
-| Body roll explained * | 95.8% | 96.1% | 93.5% | 92.4% | 95.8% |
-| Sideslip explained * | 69.5% | 78.4% | 71.5% | 49.7% | 69.8% |
-| Pieces ending in a spin the real car did not have | 5 of 23 | 13 of 24 | 10 of 25 | 30 of 58 | 17 of 48 |
+| Yaw rate explained * | 99.3% | 99.0% | 98.8% | 97.6% | 98.3% |
+| Lateral acceleration explained * | 99.3% | 99.3% | 98.5% | 97.6% | 98.0% |
+| Body roll explained * | 95.0% | 94.5% | 91.6% | 91.8% | 93.4% |
+| Sideslip explained * | 81.1% | 80.2% | 79.0% | 65.9% | 69.8% |
+| Pieces ending in a spin the real car did not have | 0 of 23 | 1 of 24 | 7 of 25 | 19 of 58 | 9 of 48 |
+| The same before the wheel slip was used | 5 | 13 | 10 | 30 | 17 |
 
-\* only pieces without a spin, which include easy straights.
+\* only pieces without a spin, which include easy straights. More pieces now survive, so the first four
+rows cover harder driving than earlier versions of this table.
 
-**Open problem:** at the limit the simulated car still spins too often, and sideslip is the weakest signal.
-Which logs were truly fresh: the method was improved after seeing runs 3 and 5, and the vertical load was
-added after seeing L1 and L3; L2 was untouched until the end. No car value was fitted to any of them. The
-fitted centre of gravity (0.37 m) is probably too low, because the tool reads 7-12% low in simulated tests.
-All this supports the physics, not the estimated C 63 S values.
+What fixed half of the spins: the simulated rear tires were too soft under power, so they span up when
+leaving corners. The wheel sensors show that braking and driving stiffness is about 1.5 times the cornering
+stiffness in the fit (`slip_stiffness_x`; the cornering value includes steering and suspension flex), and that the tires roll
+4-5% larger than listed. In a simulated test the fitting tool now finds grip, stiffness, inertia and centre of
+gravity height within 5%.
+
+**Open problem:** 36 of 178 pieces still end in a spin, most of them at Laguna Seca, and sideslip is the
+weakest signal. Body roll is 0.6-2.4 points worse than before on all five runs. These logs are no longer fully fresh:
+earlier versions were checked against them too. No car value was fitted to any of them.
+The C 63 S does not use `slip_stiffness_x` yet (no measurement for it), so all this supports the physics, not
+the estimated C 63 S values.
 
 ![Corvette replay](output/corvette_replay.png)
 
@@ -133,11 +140,11 @@ lists which values are published and which are estimates.
 The level 2 model, driver aids and environment as a Unity package without any engine
 dependency (`Package Manager > Add package from disk > package.json`). It reads the same
 car files. Entry point: `VehicleSimulation.Step()`, 1000 times per simulated second.
-`tests/test_csharp.py` replays 11 manoeuvres and compares every state at every step.
+`tests/test_csharp.py` replays 12 manoeuvres and compares every state at every step.
 
 The package sample **Drive Demo** (Package Manager > Samples > Import) drives a car object:
-`VehicleBridge` moves body and wheels, `DriverInput` reads keyboard and gamepad, `Dashboard`
-shows speed, gear, g-forces and tires. Flat road, no collisions yet.
+`VehicleBridge` moves body and wheels, `DriverInput` reads keyboard and gamepad (1/2/3 switch ESP, TCS
+and ABS), `Dashboard` shows speed, gear, g-forces and tires, `CarSound` makes engine and tire sound. Flat road, no collisions yet.
 
 ### Level 1
 

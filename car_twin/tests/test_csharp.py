@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 from car_twin import VehicleParams, FourWheelModel, DriverAids, Environment, rough_road  # noqa: E402
 from car_twin.fourwheel import N_STATES  # noqa: E402
 
-COUPE, SEDAN, FS = "c63s_coupe_c205", "c63s_w205", "example_fs_car"
+COUPE, SEDAN, FS, CORVETTE = "c63s_coupe_c205", "c63s_w205", "example_fs_car", "corvette_grand_sport_1963"
 
 
 def swerve(t):
@@ -40,6 +40,7 @@ CASES = {
     "rough_hill_and_wind": (COUPE, 5, 1, 20, lambda t: (0.03 * math.sin(t), 0.7, 0), dict(
         T_air=5.0, altitude=1200.0, wind_x=-8.0, wind_y=6.0, road_grip=0.7, slope_x=0.06, slope_y=0.02, load_factor=1.15, road="C", seed=4)),
     "cold_tires_hot_oil": (COUPE, 5, 1, 30, lambda t: (0.04, 0.8, 0), dict(T_tire=10.0, T_oil=145.0)),
+    "corvette_power_slide": (CORVETTE, 6, 0, 0, lambda t: (0.06 * math.sin(2 * t) if t > 2 else 0, 0.8, 0), {}),
     "reverse_and_stop": (COUPE, 6, 1, 0, lambda t: (0.2 if t > 1 else 0, 0.5 if t < 3 else 0, 0 if t < 3 else 0.6), dict(gear=-1)),
     "parked_on_a_hill": (SEDAN, 3, 0, 0, lambda t: (0, 0, 0.5), dict(gear=0, slope_x=0.12)),
 }

@@ -43,17 +43,19 @@ if __name__ == "__main__":
     rolls = np.array([roll(log, everything["cg_height"]) for log in logs])
     for i, n in enumerate(("roll_stiffness", "damper (each wheel)")):
         print(f"{n:22}{rolls[:, i].mean():10.4g}" + "".join(f"{v:10.4g}" for v in rolls[:, i]))
+    free = [(log["vx"] - CAR.track_front / 2 * log["r"])[k] / log["w_FL"][k] for log in logs
+            for k in [log["ok"] & (log["brake"] < 0.01) & (log["vx"] > 15) & np.isfinite(log["w_FL"])]]
+    print(f"{'front radius (m)':22}{np.mean([np.median(x) for x in free]):10.4g}" + "".join(f"{np.median(x):10.4g}" for x in free))
     print(f"error: {info['rms_ay']:.2f} m/s^2 sideways, {info['points']} points; at a limit: {info['at_limit'] or 'none'}")
 
     print("\nruns the fit never saw (tire forces only, no simulation):")
     checks = [(f"Palm Beach run {r}", LOGS[r - 1]) for r in (3, 5)]
     checks += [(f"Laguna Seca run L{i + 1}", f) for i, f in enumerate(LAGUNA)]
     for name, file in checks:
-        log = load(file)
-        for hills in (False, True):
-            d = prepare(log, CAR, hills=hills)
-            error, _ = residuals(d, CAR, everything)
-            limit = np.abs(d["ay"]) > 9.5
-            ratio = np.mean((sum(axle_forces(d, CAR, everything)) / CAR.mass / d["ay"])[limit])
-            print(f"  {name:20} {'with hills' if hills else 'flat road':11} {100 * (1 - np.mean(error ** 2) / d['ay'].var()):5.1f}% "
-                  f"of lateral acceleration explained; above 0.97 g: {100 * ratio:5.1f}% of the measured force")
+        d = prepare(load(file), CAR)
+        error, _, error_ax = residuals(d, CAR, everything)
+        front, rear, _, _ = axle_forces(d, CAR, everything)
+        limit = np.abs(d["ay"]) > 9.5
+        ratio = np.mean(((front + rear) / CAR.mass / d["ay"])[limit])
+        print(f"  {name:20} {100 * (1 - np.mean(error ** 2) / d['ay'].var()):5.1f}% of lateral acceleration explained; "
+              f"above 0.97 g: {100 * ratio:5.1f}% of the measured force; driving: {error_ax.std():.2f} m/s^2 error")
