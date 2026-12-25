@@ -6,17 +6,22 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Builds the test scene from code: flat ground, car of simple shapes, camera, dashboard.
-/// Menu: Rosel > Build Drive Demo Scene. Building again overwrites the scene and its materials.</summary>
-public static class DriveDemoScene
+/// <summary>Builds the drive scenes from code: a race track and an empty test ground, each with a
+/// car of simple shapes, camera, sound and dashboard. Menu: Rosel. Building again overwrites them.</summary>
+public static partial class DriveDemoScene
 {
     const string Folder = "Assets/DriveDemo";
     const string Generated = Folder + "/Generated";
-    public const string ScenePath = Folder + "/DriveDemo.unity";
+    public const string TestGroundPath = Folder + "/DriveDemo.unity", TrackPath = Folder + "/Track.unity";
     const float GroundSize = 4000f, GridSize = 10f;
 
-    [MenuItem("Rosel/Build Drive Demo Scene")]
-    public static void Build()
+    [MenuItem("Rosel/Build Track Scene")]
+    public static void BuildTrack() => Build(TrackPath, Track);
+
+    [MenuItem("Rosel/Build Test Ground Scene")]
+    public static void BuildTestGround() => Build(TestGroundPath, () => { Ground(); Markers(); });
+
+    static void Build(string path, System.Action world)
     {
         if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         Directory.CreateDirectory(Generated);
@@ -35,8 +40,7 @@ public static class DriveDemoScene
         RenderSettings.fogStartDistance = 250f;
         RenderSettings.fogEndDistance = 1500f;
 
-        Ground();
-        Markers();
+        world();
         VehicleBridge car = Car();
 
         var cam = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -46,8 +50,13 @@ public static class DriveDemoScene
         cam.transform.LookAt(car.transform.position + Vector3.up * 0.9f);
         Set(cam.AddComponent<FollowCamera>(), ("target", car.transform));
 
+        var sound = new GameObject("Sound");
+        sound.transform.SetParent(car.transform, false);
+        sound.AddComponent<AudioSource>().playOnAwake = false;
+        Set(sound.AddComponent<CarSound>(), ("car", car));
+
         DashboardCanvas(car);
-        EditorSceneManager.SaveScene(scene, ScenePath);
+        EditorSceneManager.SaveScene(scene, path);
         AssetDatabase.SaveAssets();
     }
 
@@ -150,26 +159,38 @@ public static class DriveDemoScene
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         var scaler = canvas.gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        TMP_Text speed = Text(canvas, "Speed", new Vector2(0f, 1f), 38f, TextAlignmentOptions.TopLeft);
-        TMP_Text g = Text(canvas, "G Force", new Vector2(1f, 1f), 30f, TextAlignmentOptions.TopRight);
-        TMP_Text tires = Text(canvas, "Tires", new Vector2(0f, 0f), 24f, TextAlignmentOptions.BottomLeft);
-        Text(canvas, "Keys", new Vector2(1f, 0f), 22f, TextAlignmentOptions.BottomRight).text =
-            "W/S: gaz, fren   A/D: direksiyon   Boşluk: tam fren\nM: otomatik/manuel   E/Q: vites   R: geri   Backspace: başa dön";
+        scaler.referenceResolution = new Vector2(1280f, 720f);
+        scaler.matchWidthOrHeight = 0.5f;                      // stays readable in a narrow or flat window
+        TMP_Text speed = Panel(canvas, "Speed", new Vector2(0f, 0f), new Vector2(430f, 122f), 19f);
+        TMP_Text g = Panel(canvas, "G Force", new Vector2(1f, 1f), new Vector2(240f, 66f), 19f);
+        TMP_Text tires = Panel(canvas, "Tires", new Vector2(0f, 1f), new Vector2(360f, 124f), 17f);
+        Panel(canvas, "Keys", new Vector2(1f, 0f), new Vector2(300f, 122f), 15f).text =
+            "W / S<pos=38%>Gaz / fren\nA / D<pos=38%>Direksiyon\nBoşluk<pos=38%>Tam fren\nM, sonra E / Q<pos=38%>Manuel, vites + / -\nR<pos=38%>Geri vites\nBackspace<pos=38%>Başa dön";
         Set(canvas.gameObject.AddComponent<Dashboard>(), ("car", car), ("speedText", speed), ("gForceText", g), ("tireText", tires));
     }
 
-    static TMP_Text Text(Canvas canvas, string name, Vector2 corner, float size, TextAlignmentOptions align)
+    /// <summary>Text on a dark plate in a corner of the screen.</summary>
+    static TMP_Text Panel(Canvas canvas, string name, Vector2 corner, Vector2 size, float fontSize)
     {
-        var t = new GameObject(name).AddComponent<TextMeshProUGUI>();
-        t.transform.SetParent(canvas.transform, false);
-        t.fontSize = size;
-        t.alignment = align;
-        t.raycastTarget = false;
-        RectTransform r = t.rectTransform;
+        var plate = new GameObject(name + " Panel").AddComponent<Image>();
+        plate.transform.SetParent(canvas.transform, false);
+        plate.color = new Color(0.03f, 0.04f, 0.06f, 0.85f);
+        plate.raycastTarget = false;
+        RectTransform r = plate.rectTransform;
         r.anchorMin = r.anchorMax = r.pivot = corner;
-        r.sizeDelta = new Vector2(940f, 200f);
-        r.anchoredPosition = new Vector2(corner.x == 0f ? 30f : -30f, corner.y == 0f ? 24f : -24f);
+        r.sizeDelta = size;
+        r.anchoredPosition = new Vector2(corner.x == 0f ? 14f : -14f, corner.y == 0f ? 14f : -14f);
+
+        var t = new GameObject(name).AddComponent<TextMeshProUGUI>();
+        t.transform.SetParent(plate.transform, false);
+        t.fontSize = fontSize;
+        t.alignment = TextAlignmentOptions.Left;
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        t.raycastTarget = false;
+        t.rectTransform.anchorMin = Vector2.zero;
+        t.rectTransform.anchorMax = Vector2.one;
+        t.rectTransform.offsetMin = new Vector2(14f, 6f);
+        t.rectTransform.offsetMax = new Vector2(-10f, -6f);
         return t;
     }
 
