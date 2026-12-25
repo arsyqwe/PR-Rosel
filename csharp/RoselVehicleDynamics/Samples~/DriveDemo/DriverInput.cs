@@ -7,13 +7,18 @@ namespace Rosel.VehicleDynamics.DriveDemo
     /// <summary>
     /// Keyboard and gamepad driver. W/S or arrows: throttle and brake, A/D: steer, Space: full brake,
     /// M: automatic or manual, E/Q: gear up or down, R: reverse on or off (standing still),
-    /// Backspace: back to the start.
+    /// Backspace: back to the start, 1/2/3: ESP, TCS, ABS on or off.
     /// Gamepad: left stick, triggers, right/left shoulder for the gears.
     /// </summary>
     [RequireComponent(typeof(VehicleBridge))]
     public sealed class DriverInput : MonoBehaviour
     {
-        const float SteerRate = 3f, ReturnRate = 5f, PedalRate = 5f;   // full strokes per second, keys only
+        const float PedalRate = 5f;   // full strokes per second, keys only
+
+        [Tooltip("Keys: how fast the wheel turns in (full strokes per second)")]
+        [SerializeField, Range(1f, 20f)] float steerRate = 5f;
+        [Tooltip("Keys: how fast it comes back to straight, also when changing direction")]
+        [SerializeField, Range(1f, 20f)] float returnRate = 10f;
 
         VehicleBridge bridge;
         float steer, throttle, brake;
@@ -34,7 +39,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
             Gamepad pad = Gamepad.current;
 
             float keySteer = Axis(k, Key.D, Key.RightArrow) - Axis(k, Key.A, Key.LeftArrow);
-            steer = Mathf.MoveTowards(steer, keySteer, (keySteer == 0f ? ReturnRate : SteerRate) * Time.deltaTime);
+            bool turningBack = steer * keySteer < 0f || keySteer == 0f;
+            steer = Mathf.MoveTowards(steer, turningBack ? 0f : keySteer, (turningBack ? returnRate : steerRate) * Time.deltaTime);
             throttle = Mathf.MoveTowards(throttle, Axis(k, Key.W, Key.UpArrow), PedalRate * Time.deltaTime);
             brake = Mathf.MoveTowards(brake, Axis(k, Key.S, Key.DownArrow), PedalRate * Time.deltaTime);
 
@@ -52,6 +58,13 @@ namespace Rosel.VehicleDynamics.DriveDemo
             bridge.Steer = -s * MaxSteer(sim.Model.P, speed);
             bridge.Throttle = gas;
             bridge.Brake = stop;
+
+            if (sim.Aids != null)
+            {
+                if (Pressed(k, Key.Digit1)) sim.Aids.Esp = !sim.Aids.Esp;
+                if (Pressed(k, Key.Digit2)) sim.Aids.Tcs = !sim.Aids.Tcs;
+                if (Pressed(k, Key.Digit3)) sim.Aids.Abs = !sim.Aids.Abs;
+            }
 
             FourWheelModel m = sim.Model;
             if (Pressed(k, Key.M)) m.SelectGear(m.FixedGear == null ? Math.Max(1, m.Gear) : (int?)null, speed);

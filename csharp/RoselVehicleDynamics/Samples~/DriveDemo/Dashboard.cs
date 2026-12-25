@@ -7,7 +7,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
     /// <summary>Text dashboard: speed, gear, g-forces and tires. Leave out any text you do not need.</summary>
     public sealed class Dashboard : MonoBehaviour
     {
-        static readonly string[] WheelNames = { "FL", "FR", "RL", "RR" };
+        static readonly string[] WheelNames = { "Ön sol", "Ön sağ", "Arka sol", "Arka sağ" };
 
         [SerializeField] VehicleBridge car;
         [SerializeField] TMP_Text speedText, gForceText, tireText;
@@ -21,37 +21,48 @@ namespace Rosel.VehicleDynamics.DriveDemo
         {
             if (car == null || car.Simulation == null || Time.unscaledTime < nextUpdate) return;
             nextUpdate = Time.unscaledTime + interval;
-            if (speedText != null) speedText.SetText(Speed(text, car.Simulation));
+            if (speedText != null) speedText.SetText(Speed(text, car.Simulation, car.Throttle));
             if (gForceText != null) gForceText.SetText(GForce(text, car.Simulation));
             if (tireText != null) tireText.SetText(Tires(text, car.Simulation));
         }
 
-        public static StringBuilder Speed(StringBuilder b, VehicleSimulation sim)
+        public static StringBuilder Speed(StringBuilder b, VehicleSimulation sim, double throttle)
         {
-            Telemetry o = sim.Telemetry;
-            string gear = o.gear < 0 ? "R" : o.gear == 0 ? "N" : o.gear.ToString();
-            b.Clear().AppendFormat("HIZ: {0:0} km/h | VİTES: {1}{2}\n", System.Math.Abs(sim.State[FourWheelModel.VX]) * 3.6,
-                gear, sim.Model.FixedGear == null ? " (oto)" : "");
-            b.AppendFormat("DEVİR: {0:0} RPM", o.rpm);
-            if (sim.Aids != null)
-                b.Append(sim.Aids.AbsActive ? "  ABS" : "").Append(sim.Aids.TcsActive ? "  TCS" : "")
-                    .Append(sim.Aids.EspActive ? "  ESP" : "");
+            int gear = sim.Telemetry.gear;
+            b.Clear().AppendFormat("<size=260%><b>{0:0}</b></size> km/h   <size=180%><b>{1}</b></size> {2}\n",
+                System.Math.Abs(sim.State[FourWheelModel.VX]) * 3.6,
+                gear < 0 ? "R" : gear == 0 ? "N" : gear.ToString(), sim.Model.FixedGear == null ? "otomatik" : "manuel");
+            b.AppendFormat("{0:0} devir/dk", Mathf.Round(CarSynth.EngineRpm(sim, throttle) / 50f) * 50f);
+            DriverAids a = sim.Aids;
+            if (a != null)
+            {
+                Aid(b, "\n<size=82%>[1] ESP ", a.Esp, a.EspActive);
+                Aid(b, "<pos=34%>[2] TCS ", a.Tcs, a.TcsActive);
+                Aid(b, "<pos=68%>[3] ABS ", a.Abs, a.AbsActive);
+            }
             return b;
         }
 
-        public static StringBuilder GForce(StringBuilder b, VehicleSimulation sim) =>
-            b.Clear().AppendFormat("Yanal G: {0:0.00} (sol +)\nİleri/Fren G: {1:0.00}",
-                sim.Telemetry.ay / VehicleParams.G, sim.Telemetry.ax / VehicleParams.G);
+        /// <summary>Green: on. Yellow: working right now. Red: switched off.</summary>
+        static void Aid(StringBuilder b, string name, bool on, bool working) =>
+            b.Append(name).Append(!on ? "<color=#FF6050>kapalı</color>" : working ? "<color=#FFD040>devrede</color>" : "<color=#70E080>açık</color>");
+
+        public static StringBuilder GForce(StringBuilder b, VehicleSimulation sim)
+        {
+            double side = sim.Telemetry.ay / VehicleParams.G, along = sim.Telemetry.ax / VehicleParams.G;
+            return b.Clear().AppendFormat("Yanal<pos=42%>{0:0.0} g {1}\n{2}<pos=42%>{3:0.0} g", System.Math.Abs(side),
+                side > 0.05 ? "sol" : side < -0.05 ? "sağ" : "", along < -0.05 ? "Fren" : "Hızlanma", System.Math.Abs(along));
+        }
 
         public static StringBuilder Tires(StringBuilder b, VehicleSimulation sim)
         {
-            b.Clear().Append("LASTİK (ısı | basınç | tutunma)");
+            b.Clear().Append("<color=#A8B4C0>Lastik<pos=30%>Isı<pos=52%>Basınç<pos=78%>Tutuş</color>");
             for (int i = 0; i < 4; i++)
             {
                 TireParams t = sim.Model.Tires[i];
                 double T = sim.State[FourWheelModel.T_TIRE + i];
-                b.AppendFormat("{0}{1}: {2:0}°C | {3:0} kPa | {4:0.00}x", i % 2 == 0 ? "\n" : "   ",
-                    WheelNames[i], T, t.Pressure(T), t.ThermalGrip(T));
+                b.AppendFormat("\n{0}<pos=30%>{1:0}°C<pos=52%>{2:0.0} bar<pos=78%>%{3:0}", WheelNames[i], T,
+                    t.Pressure(T) / 100.0, 100.0 * t.ThermalGrip(T));
             }
             return b;
         }

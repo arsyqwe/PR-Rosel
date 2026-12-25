@@ -58,11 +58,18 @@ namespace Rosel.VehicleDynamics.DriveDemo
             ResetCar();
         }
 
-        /// <summary>Back to the start: standing still, warm tires, first gear.</summary>
+        /// <summary>Back to the start: standing still, warm tires, first gear. Aids switched off stay off.</summary>
         public void ResetCar()
         {
             if (json == null) return;
+            DriverAids before = Simulation?.Aids;
             Simulation = new VehicleSimulation(new FourWheelModel(VehicleParams.FromJson(json)), withAids);
+            if (before != null && Simulation.Aids != null)
+            {
+                Simulation.Aids.Esp = before.Esp;
+                Simulation.Aids.Tcs = before.Tcs;
+                Simulation.Aids.Abs = before.Abs;
+            }
             Steer = Throttle = Brake = pending = 0.0;
             System.Array.Clear(spin, 0, spin.Length);
             Place();
