@@ -61,10 +61,11 @@ def replay(p, log, t0, t1, dt=1e-3, offset_front=0.0, offset_rear=0.0, assist=0.
         env.load_factor = at(az) / G * math.sqrt(1 + up_x ** 2 + up_y ** 2)
         v = max(s[VX], 1.0)
         force = p.mass * (at(ax) + 3.0 * (at(f["vx"]) - s[VX])) + 0.5 * p.rho_air * p.CdA * v * v + p.crr * p.mass * G
-        if force < 0:
-            return corrected(now, s, at), 0.0, -force / p.max_brake_force
+        # Closing the throttle already slows the car, at the rear wheels only; the brakes do the rest
+        drag = p.engine_drag_nm * p.gear_ratios[m.gear - 1] * p.final_drive / p.tire_rear.radius / p.drivetrain_eff
+        if force < -drag:
+            return corrected(now, s, at), 0.0, -(force + drag) / p.max_brake_force
         full = m._gear_force(m.gear, v) / p.tire_rear.radius * p.drivetrain_eff   # it returns torque
-        drag = p.engine_drag_nm * p.gear_ratios[m.gear - 1] * p.final_drive / p.tire_rear.radius
         return corrected(now, s, at), min(1.0, (force + drag) / max(full + drag, 1.0)), 0.0
 
     out = m.simulate(driver, s0, t[-1], dt)

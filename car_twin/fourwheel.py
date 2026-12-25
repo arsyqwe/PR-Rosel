@@ -275,7 +275,9 @@ class FourWheelModel:
         T_axle, J_eng, rpm, P_engine = self._engine((wl + wr) / 2, throttle, s[T_OIL], shifting)
         # The differential shares the engine: its inertia acts on the mean speed only,
         # and the limited-slip torque only on the speed difference.
-        T_lock = p.diff_lock * abs(T_axle) * math.tanh((wl - wr) / 3.0)
+        driving = T_axle <= 0.0 if self.gear < 0 else T_axle >= 0.0
+        lock = p.diff_lock if driving or p.diff_lock_coast < 0.0 else p.diff_lock_coast
+        T_lock = lock * abs(T_axle) * math.tanh((wl - wr) / p.diff_slip_speed)
         mean = (T_axle - load_torque[2] - load_torque[3]) / (2 * Jw + J_eng)
         half_diff = (load_torque[3] - load_torque[2] - T_lock) / (2 * Jw)
         d[W + 2], d[W + 3] = mean + half_diff, mean - half_diff
