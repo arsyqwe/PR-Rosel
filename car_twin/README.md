@@ -16,6 +16,7 @@ py tests/test_suspension.py        # bumps, geometry, steering torque
 py tests/test_measured.py          # C 63 S Coupe against road tests
 py tests/test_csharp.py            # C# port against this model (needs the .NET SDK)
 py examples/benchmark_c63s.py      # C 63 S against published figures
+py examples/uncertainty_c63s.py    # how much the estimated values matter (2 min)
 py examples/acceleration.py        # FS acceleration event (75 m)
 py examples/step_steer.py          # transient handling response
 ```
@@ -47,15 +48,39 @@ per tire, drag at CG height, rear-wheel drive. The driver aids read true speed a
 
 ### Validation: `cars/c63s_coupe_c205.json`
 
-Three grip values were fitted to three road-test figures (1.02 g lateral, 34.4 m from
-100 km/h, 4.1 s to 100 km/h). Not fitted, used as blind checks:
+Three grip values were fitted to three road-test figures (0.98 g lateral, 34.4 m from
+100 km/h, 4.1 s to 100 km/h). Not fitted, used as blind checks (all of the coupe):
 
 | | Model | Measured |
 |---|---|---|
-| 0-200 km/h | 12.9 s | 12.8 s (auto motor und sport) |
-| 100-200 km/h | 8.8 s | 8.7 s (same test) |
-| 0-60 mph | 3.62 s | 3.7 s (Car and Driver, sedan) |
-| quarter mile | 11.8 s at 194 km/h | 11.9 s at 196 km/h (same test) |
+| 0-200 km/h | 12.90 s | 12.8 s (auto motor und sport) |
+| 100-200 km/h | 8.80 s | 8.7 s (same test) |
+| 0-60 mph | 3.62 s | 3.8 s (Car and Driver) |
+| 0-100 mph | 8.32 s | 8.3 s (same test) |
+| 0-150 mph | 19.54 s | 19.6 s (same test) |
+| quarter mile | 11.78 s at 120 mph | 12.0 s at 121 mph (same test) |
+| 70-0 mph | 43.5 m | 46.0 m (same test; the two magazines differ by 5%) |
+
+Inertia and CG height come from the measured ratios of 104 passenger cars in NHTSA's database
+(SAE 1999-01-1336). Rolling resistance and tire radius come from EPA road-load data for the C 63
+coupe. Not found in any public source, so still estimates: springs, dampers,
+suspension geometry, clamp forces and most tire coefficients.
+
+How much the estimates matter: 48 versions of the car with the uncertain values varied
+(springs and roll stiffness 25%, dampers 40%, tire stiffness 20%, ...; ranges are judgement).
+
+| | Car file | 90% of versions |
+|---|---|---|
+| 0-100 km/h | 4.10 s | 3.95 - 4.31 s |
+| 0-200 km/h | 12.9 s | 12.5 - 13.4 s |
+| 100-0 km/h | 34.4 m | 33.0 - 36.0 m |
+| max lateral | 0.98 g | 0.94 - 1.02 g |
+| roll | 3.2 deg/g | 2.6 - 3.8 deg/g |
+| lateral g, same steering step at 100 km/h | 0.39 g | 0.32 - 0.52 g |
+| yaw response time (90%) | 0.26 s | 0.21 - 0.36 s |
+| yaw overshoot | 5% | 1 - 9% |
+
+Straight-line results are solid; steering response needs driving data from a real car.
 
 **Validated: straight-line acceleration.** Not validated for lack of measurements:
 cornering behaviour below and at the limit, suspension motion, temperatures. The car file
@@ -67,6 +92,10 @@ The level 2 model, driver aids and environment as a Unity package without any en
 dependency (`Package Manager > Add package from disk > package.json`). It reads the same
 car files. Entry point: `VehicleSimulation.Step()`, 1000 times per simulated second.
 `tests/test_csharp.py` replays 11 manoeuvres and compares every state at every step.
+
+The package sample **Drive Demo** (Package Manager > Samples > Import) drives a car object:
+`VehicleBridge` moves body and wheels, `DriverInput` reads keyboard and gamepad, `Dashboard`
+shows speed, gear, g-forces and tires. Flat road, no collisions yet.
 
 ### Level 1
 
@@ -97,6 +126,8 @@ transfer without suspension delay, simplified combined slip.
 6. **Real time.** Port the core to C++ and add torque vectoring (TCS, ABS and ESP are done). Learn
    MATLAB/Simulink in parallel, the standard at German OEMs and suppliers,
    along with IPG CarMaker.
+7. **Fuel mass and ride-height aero.** Fuel load moves mass and CG; drag and downforce change
+   with ride height. Both need data for the car first.
 
 Reading: *Race Car Vehicle Dynamics* (Milliken), *Tire and Vehicle Dynamics*
 (Pacejka), *Vehicle Dynamics* (Schramm, Hiller, Bardini: German university standard).

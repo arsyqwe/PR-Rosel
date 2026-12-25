@@ -33,9 +33,9 @@ i = int(np.argmax(cor["ay"]))
 print(f"{'':22}{'model':>8}{'published':>11}")
 for name, val, ref in (("0-100 km/h (s) fit", when(100), "4.1"), ("0-200 km/h (s)", acc["t"][-1], "12.8"),
                        ("100-200 km/h (s)", acc["t"][-1] - when(100), "8.7"),
-                       ("100-0 km/h (m) fit", brk["X"][-1], "34.4"), ("max lateral (g) fit", cor["ay"][i] / G, "1.02")):
+                       ("100-0 km/h (m) fit", brk["X"][-1], "34.4"), ("max lateral (g) fit", cor["ay"][i] / G, "0.98")):
     print(f"{name:22}{val:8.2f}{ref:>11}")
-print("published: auto motor und sport; lateral g: fastestlaps.com")
+print("published: auto motor und sport; lateral g: Car and Driver")
 print(f"at max lateral g: slip angle front {math.degrees(cor['sy_FL'][i]):.1f}, "
       f"rear {math.degrees(cor['sy_RL'][i]):.1f} deg, roll {math.degrees(cor['phi'][i]):.1f} deg")
 print(f"tires after the cornering run: FL {cor['T_FL'][-1]:.0f}, FR {cor['T_FR'][-1]:.0f} degC, "

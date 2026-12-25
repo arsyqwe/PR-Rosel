@@ -16,7 +16,8 @@ namespace Rosel.VehicleDynamics
         public double camber_thrust;              // lateral slip equivalent to 1 rad of lean
         public double camber_loss;                // grip lost per rad^2 of lean
         public double mu_x_scale = 1.0;           // braking/driving grip relative to cornering
-        public double relax_length = 0.3;         // m
+        public double relax_length = 0.3;         // m, lengthwise
+        public double relax_length_y = 0.3;       // m, cornering
         public double T_opt = 80.0;               // degC
         public double grip_loss_temp;             // fraction lost 50 K away from T_opt
         public double p_cold = 240.0;             // kPa gauge at 20 degC

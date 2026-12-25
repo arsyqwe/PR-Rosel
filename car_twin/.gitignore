@@ -3,3 +3,4 @@ bin/
 obj/
 graphify-out/
 .claude/
+data/

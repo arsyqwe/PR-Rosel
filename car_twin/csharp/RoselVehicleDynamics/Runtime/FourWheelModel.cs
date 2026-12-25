@@ -245,7 +245,7 @@ namespace Rosel.VehicleDynamics
                 double slideX = wR - u, slideY = -v;
                 double V = Math.Max(Math.Abs(u), Math.Abs(wR));
                 d[SX + i] = (slideX - V * s[SX + i]) / t.relax_length;
-                d[SY + i] = (slideY - V * s[SY + i]) / t.relax_length;
+                d[SY + i] = (slideY - V * s[SY + i]) / t.relax_length_y;
 
                 double sx = s[SX + i], sy = s[SY + i];
                 if (V < VLow && Fz[i] > 0.0)
