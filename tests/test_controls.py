@@ -1,0 +1,148 @@
+"""Check ABS, TCS, ESP and the environment. Run:  py tests/test_controls.py"""
+import dataclasses
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from car_twin import VehicleParams, FourWheelModel, DriverAids, Environment, G  # noqa: E402
+from car_twin.fourwheel import VX  # noqa: E402
+
+P = VehicleParams.from_json(ROOT / "cars" / "c63s_w205.json")
+
+
+def drive(driver, v, t_end, aids=True, env=None, stop=None, gear=None, p=P):
+    m = FourWheelModel(p, gear=gear, env=env)
+    d = DriverAids(m, abs=aids, tcs=aids, esp=aids)(driver)
+    return m.simulate(d, m.initial_state(v), t_end, stop=stop)
+
+
+def test_abs_stops_shorter_without_locking():
+    slam = lambda t, s: (0, 0, 1)
+    halt = lambda t, s: s[VX] < 0.2
+    off, on = (drive(slam, 100 / 3.6, 6, a, stop=halt, gear=0) for a in (False, True))
+    print(f"   100-0 km/h: {off['X'][-1]:.1f} m locked, {on['X'][-1]:.1f} m with ABS")
+    assert on["X"][-1] < 0.95 * off["X"][-1]
+    moving = on["vx"] > 5
+    assert min(on["sx_" + w][moving].min() for w in ("FL", "FR", "RL", "RR")) > -0.35
+
+
+def test_abs_on_snow_uses_the_available_grip():
+    env = Environment(road_grip=0.3)
+    r = drive(lambda t, s: (0, 0, 1), 50 / 3.6, 8, env=env, stop=lambda t, s: s[VX] < 0.2, gear=0)
+    ideal = (50 / 3.6) ** 2 / (2 * 0.3 * P.tire_front.mu0 * P.tire_front.mu_x_scale * G)
+    print(f"   50-0 km/h on snow: {r['X'][-1]:.1f} m, theoretical best {ideal:.1f} m")
+    assert ideal * 0.97 < r["X"][-1] < ideal * 1.12
+
+
+def test_abs_keeps_the_car_steerable():
+    swerve = lambda t, s: (0.08 if t > 0.3 else 0, 0, 1)
+    off, on = (drive(swerve, 100 / 3.6, 2.0, a, gear=0) for a in (False, True))
+    print(f"   sideways after 2 s of braking and steering: {off['Y'][-1]:.1f} m locked, {on['Y'][-1]:.1f} m ABS")
+    assert on["Y"][-1] > 3 * abs(off["Y"][-1]) and on["Y"][-1] > 3
+
+
+def test_tcs_limits_wheelspin():
+    floor = lambda t, s: (0, 1, 0)
+    fast = lambda t, s: s[VX] > 60 / 3.6
+    off, on = (drive(floor, 0, 8, a, stop=fast) for a in (False, True))
+    print(f"   0-60 km/h: {off['t'][-1]:.2f} s wheelspin, {on['t'][-1]:.2f} s with TCS")
+    assert on["t"][-1] < off["t"][-1] and off["sx_RL"].max() > 0.6
+    assert on["sx_RL"].max() < 0.4 and on["sx_RL"][1000:].max() < 0.2
+
+
+def test_full_throttle_in_a_corner():
+    """The classic powerful rear-drive mistake: must spin without aids, must not with them."""
+    d = lambda t, s: (0.10, 1.0 if t > 1 else 0.15, 0)
+    off, on = (drive(d, 14.0, 4.0, a) for a in (False, True))
+    print(f"   largest sideslip: {math.degrees(abs(off['beta']).max()):.0f} deg without, "
+          f"{math.degrees(abs(on['beta']).max()):.0f} deg with aids")
+    assert abs(off["beta"]).max() > math.radians(30) and abs(on["beta"]).max() < math.radians(10)
+
+
+def sine_with_dwell(amplitude):
+    def driver(t, s):
+        f, t1 = 0.7, t - 0.5
+        if t1 < 0 or t1 > 1 / f + 0.5:
+            return 0, 0, 0
+        if t1 >= 0.75 / f:
+            t1 = max(0.75 / f, t1 - 0.5)
+        return amplitude * math.sin(2 * math.pi * f * t1), 0, 0
+    return driver, 0.5 + 1 / 0.7 + 0.5
+
+
+def test_esp_sine_with_dwell():
+    """Manoeuvre and limits of the legal ESP test (FMVSS 126 / UN R140): 80 km/h; yaw rate
+    at most 35% of its peak 1 s after steering ends and 20% after 1.75 s; at least 1.83 m
+    sideways 1.07 s after steering starts."""
+    for deg in (6, 10, 15):
+        d, end = sine_with_dwell(math.radians(deg))
+        res = []
+        for aids in (False, True):
+            r = drive(d, 80 / 3.6, end + 1.8, aids, gear=0)
+            peak = abs(r["r"][1500:int(end * 1000)]).max()
+            late = [abs(r["r"][int((end + x) * 1000)]) / peak for x in (1.0, 1.75)]
+            res.append((late[0] <= 0.35 and late[1] <= 0.20, late, abs(r["Y"][1570])))
+        (ok_off, late_off, _), (ok_on, late_on, y) = res
+        print(f"   {deg} deg: yaw left after 1 s {late_off[0]:.0%} without ESP, {late_on[0]:.0%} with; moved {y:.2f} m")
+        assert ok_on and y >= 1.83
+        assert not ok_off or deg < 10  # the test must be hard enough to need ESP
+
+
+def test_aids_stay_out_of_normal_driving():
+    d = lambda t, s: (0.03 * min(t, 1), 0.1 + 0.5 * (20 - s[VX]), 0)
+    off, on = (drive(d, 20.0, 4.0, a) for a in (False, True))
+    print(f"   steady corner at {on['ay'][-1] / G:.2f} g")
+    assert on["brake"].max() == 0 and abs(on["r"][-1] - off["r"][-1]) < 1e-3
+
+
+def test_air_density():
+    # International Standard Atmosphere table values
+    for h, T, rho in ((0, 15.0, 1.2250), (1000, 8.5, 1.1116), (2000, 2.0, 1.0065)):
+        assert math.isclose(Environment(T_air=T, altitude=h).density, rho, rel_tol=1e-3)
+
+
+def test_wind():
+    def ax(v, **wind):
+        m = FourWheelModel(P, gear=0, env=Environment(**wind))
+        return m.derivatives(m.initial_state(v), (0, 0, 0))[1]
+    assert math.isclose(ax(20, wind_x=-10)["F_drag"], ax(30)["F_drag"], rel_tol=1e-9)  # headwind
+    assert math.isclose(ax(30, wind_x=10)["F_drag"], ax(20)["F_drag"], rel_tol=1e-9)   # tailwind
+    assert ax(30, wind_y=10)["F_side"] > 0  # air moving left pushes the car left
+
+
+def test_slopes():
+    # Coasting uphill: gravity along the road, wheels included as extra inertia
+    grade, v = 0.06, 25.0
+    m = FourWheelModel(P, gear=0, env=Environment(slope_x=grade))
+    r = m.simulate(lambda t, s: (0, 0, 0), m.initial_state(v), 2.0)
+    v = r["vx"][-1]
+    ang = math.atan(grade)
+    J = 2 * P.wheel_inertia * (1 / P.tire_front.radius ** 2 + 1 / P.tire_rear.radius ** 2)
+    F = P.mass * G * (math.sin(ang) + P.crr * math.cos(ang)) + 0.5 * m.env.density * P.CdA * v * v
+    assert math.isclose(r["ax"][-1], -F / (P.mass + J), rel_tol=0.005), (r["ax"][-1], -F / (P.mass + J))
+
+
+def test_brakes_hold_on_a_hill():
+    m = FourWheelModel(P, gear=0, env=Environment(slope_x=0.15))
+    r = m.simulate(lambda t, s: (0, 0, 0.5), m.initial_state(0.0), 6.0)
+    print(f"   15% hill: settles {r['X'][-1] * 1000:.1f} mm, creep {abs(r['X'][-1] - r['X'][-2000]) * 1000:.3f} mm in 2 s")
+    assert abs(r["X"][-1]) < 0.02 and abs(r["X"][-1] - r["X"][-2000]) < 1e-4
+    r = m.simulate(lambda t, s: (0, 0, 0), m.initial_state(0.0), 2.0)
+    assert r["X"][-1] < -1  # and rolls away without brakes
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
+    failed = 0
+    for fn in tests:
+        try:
+            fn()
+            print(f"PASS {fn.__name__}")
+        except AssertionError as e:
+            failed += 1
+            print(f"FAIL {fn.__name__}: {e}")
+    print(f"{len(tests) - failed} of {len(tests)} tests passed")
+    sys.exit(1 if failed else 0)

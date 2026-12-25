@@ -1,0 +1,6 @@
+{
+  "name": "Rosel.VehicleDynamics",
+  "rootNamespace": "Rosel.VehicleDynamics",
+  "noEngineReferences": true,
+  "autoReferenced": true
+}

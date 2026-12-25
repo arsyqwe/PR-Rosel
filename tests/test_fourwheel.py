@@ -1,0 +1,270 @@
+"""Check the four-wheel model against known physics. Run:  py tests/test_fourwheel.py
+
+Every expected value is worked out independently of the model: closed-form results,
+conservation of energy, symmetry, and the simpler bicycle model.
+"""
+import dataclasses
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from car_twin import VehicleParams, FourWheelModel, simulate, G  # noqa: E402
+from car_twin.fourwheel import SX, T_OIL, T_TIRE, VX, W, WHEELS  # noqa: E402
+from car_twin.tire import lateral_force, slip_force  # noqa: E402
+
+CARS = [VehicleParams.from_json(ROOT / "cars" / f) for f in ("c63s_w205.json", "example_fs_car.json")]
+C63 = CARS[0]
+
+
+def close(a, b, rel, what=""):
+    print(f"   {what}: sim {a:.5g}, expected {b:.5g}")
+    assert math.isclose(a, b, rel_tol=rel), (what, a, b)
+
+
+def plain(p):
+    """The same car without wheel angles from suspension geometry, for closed-form checks."""
+    names = [f"{n}_{e}" for n in ("camber", "camber_gain", "toe", "bump_steer") for e in ("front", "rear")]
+    return dataclasses.replace(p, **dict.fromkeys(names, 0.0))
+
+
+def speed_hold(v, steer):
+    return lambda t, s: (steer(t) if callable(steer) else steer,
+                         max(0.0, min(1.0, 0.1 + 1.0 * (v - s[VX]))), 0.0)
+
+
+def test_parked_car_stays_put():
+    for p in CARS:
+        m = FourWheelModel(p, gear=0)
+        r = m.simulate(lambda t, s: (0, 0, 0), m.initial_state(0.0), 2.0)
+        assert abs(r["X"][-1]) < 1e-3 and abs(r["z"][-1]) < 1e-6
+        close(sum(r["Fz_" + w][-1] for w in WHEELS), p.mass * G, 1e-6, "total load (N)")
+
+
+def test_coastdown_includes_wheel_inertia():
+    """Neutral coasting: (m + 4J/R^2) * dv/dt = -(drag + rolling resistance)."""
+    for p in map(plain, CARS):
+        m = FourWheelModel(p, gear=0)
+        r = m.simulate(lambda t, s: (0, 0, 0), m.initial_state(30.0), 3.0)
+        i = -500
+        v = r["vx"][i]
+        q = 0.5 * p.rho_air * v * v
+        J = 2 * p.wheel_inertia * (1 / p.tire_front.radius ** 2 + 1 / p.tire_rear.radius ** 2)
+        F = q * p.CdA + p.crr * (p.mass * G + q * p.ClA)
+        close(r["ax"][i], -F / (p.mass + J), 0.005, "coastdown (m/s^2)")
+
+
+def test_load_transfer_in_steady_braking_and_cornering():
+    for p in CARS:
+        m = FourWheelModel(p, gear=0)
+        r = m.simulate(lambda t, s: (0, 0, 0.3), m.initial_state(35.0), 1.5)
+        Fx = p.mass * r["ax"][-1] + r["F_drag"][-1]
+        F_down = 0.5 * p.rho_air * p.ClA * r["vx"][-1] ** 2
+        front = r["Fz_FL"][-1] + r["Fz_FR"][-1]
+        close(front, p.mass * G * p.b / p.wheelbase + F_down * p.aero_balance_front
+              - Fx * p.cg_height / p.wheelbase, 0.01, "front load, braking (N)")
+
+        m = FourWheelModel(p)
+        r = m.simulate(speed_hold(20.0, lambda t: 0.03 * min(t, 1)), m.initial_state(20.0), 5.0)
+        # Per axle: link part (roll centre) + spring part; tires flex too, so three unknowns:
+        # body roll and the load moved on each axle, from three linear equations.
+        Fy = [sum(r[f"F{c}_{w}"][-1] * k for w in ws for c, k in (("y", cs), ("x", sn)))
+              for ws, cs, sn in ((WHEELS[:2], math.cos(0.03), math.sin(0.03)), (WHEELS[2:], 1, 0))]
+        K = (p.roll_stiffness * p.roll_stiff_front, p.roll_stiffness * (1 - p.roll_stiff_front))
+        tw, hrc = (p.track_front, p.track_rear), (p.roll_centre_front, p.roll_centre_rear)
+        kt = (p.tire_front.vertical_stiffness, p.tire_rear.vertical_stiffness)
+        A, rhs = np.zeros((3, 3)), np.zeros(3)
+        for i in (0, 1):  # dF*t = K*(phi - 2 dF/(kt t)) + Fy*h_rc
+            A[i, 0], A[i, 1 + i], rhs[i] = -K[i], tw[i] + 2 * K[i] / (kt[i] * tw[i]), Fy[i] * hrc[i]
+        A[2, 1:], rhs[2] = tw, sum(Fy) * p.cg_height
+        phi, dF, dR = np.linalg.solve(A, rhs)
+        close((r["Fz_FR"][-1] - r["Fz_FL"][-1]) / 2, dF, 0.01, "lateral transfer front (N)")
+        close((r["Fz_RR"][-1] - r["Fz_RL"][-1]) / 2, dR, 0.01, "lateral transfer rear (N)")
+        close(r["phi"][-1], phi, 0.01, "roll angle (rad)")
+
+
+def test_steady_cornering_matches_linear_theory_and_bicycle_model():
+    for p in map(plain, CARS):
+        v, delta = 15.0, math.radians(0.3)
+        m = FourWheelModel(p)
+        r = m.simulate(speed_hold(v, delta), m.initial_state(v), 4.0)
+        ve = r["vx"][-1]
+        Fz = [r["Fz_" + w][-1] for w in WHEELS]
+        Cf = sum(p.tire_front.cornering_stiffness(f) for f in Fz[:2])
+        Cr = sum(p.tire_rear.cornering_stiffness(f) for f in Fz[2:])
+        # Pneumatic trail: the side force acts behind the wheel centre
+        a, b = p.a - p.tire_front.trail, p.b + p.tire_rear.trail
+        K = p.mass / p.wheelbase * (b / Cf - a / Cr)
+        close(r["r"][-1], ve * delta / (p.wheelbase + K * ve ** 2), 0.01, "yaw rate, linear theory (rad/s)")
+
+        delta = 0.05  # clearly nonlinear, still below the limit
+        # The bicycle model has no pneumatic trail, so compare without it
+        p = dataclasses.replace(p, tire_front=dataclasses.replace(p.tire_front, trail=0.0),
+                                tire_rear=dataclasses.replace(p.tire_rear, trail=0.0))
+        m = FourWheelModel(p)
+        a = m.simulate(speed_hold(v, delta), m.initial_state(v), 5.0)
+        b = simulate(p, speed_hold(v, delta), [0, 0, 0, v, 0, 0], 5.0)
+        close(a["ay"][-1] / G, b["ay"][-1] / G, 0.03, "lateral g, vs bicycle model")
+
+
+def test_tire_force_limits_and_direction():
+    t, Fz = C63.tire_rear, 5000.0
+    rng = np.random.default_rng(1)
+    for sx, sy in rng.uniform(-1, 1, (2000, 2)):
+        fx, fy = slip_force(sx, sy, Fz, t)
+        fx /= t.mu_x_scale
+        assert math.hypot(fx, fy) <= t.mu(Fz) * Fz * (1 + 1e-12)
+        assert abs(fx * sy - fy * sx) < 1e-6 * Fz and fx * sx + fy * sy > 0
+    assert slip_force(0, 0.1, Fz, t)[1] == lateral_force(0.1, Fz, t)
+    # Longitudinal slip costs cornering force, and grip falls beyond the peak
+    assert slip_force(0.2, 0.05, Fz, t)[1] < 0.5 * slip_force(0, 0.05, Fz, t)[1]
+    peak = max(slip_force(k, 0, Fz, t)[0] for k in np.linspace(0, 1, 500))
+    close(peak, t.mu_x_scale * t.mu(Fz) * Fz, 1e-3, "peak force (N)")
+    assert slip_force(1.0, 0, Fz, t)[0] < 0.9 * peak
+
+
+def test_locked_wheels():
+    """Full brakes with no ABS on ample brakes: wheels lock, deceleration = sliding friction."""
+    p = dataclasses.replace(plain(C63), max_brake_force=40000.0)
+    m = FourWheelModel(p, gear=0)
+    # Steering while the front wheels are locked must hardly turn the car
+    r = m.simulate(lambda t, s: (0.1 if t > 0.5 else 0.0, 0, 1.0), m.initial_state(30.0), 1.5)
+    assert max(r["sx_" + w][-1] for w in WHEELS) < -0.95
+    F = 0.0
+    for i, w in enumerate(WHEELS):
+        t = m.tires[i]
+        F += t.mu_x_scale * lateral_force(1.0, r["Fz_" + w][499], t) * t.thermal_grip(r["T_" + w][499])
+    close(p.mass * r["ax"][499] + r["F_drag"][499], -F, 0.01, "locked braking force (N)")
+    grip = p.mass * G * 1.1
+    assert abs(p.mass * r["ay"][-1]) < 0.15 * grip
+
+
+def test_wheelspin_makes_launch_slower():
+    """Full throttle lights up the rear tires; feeding the throttle in is quicker."""
+    stop = lambda t, s: s[VX] >= 60 / 3.6
+    m = FourWheelModel(C63)
+    full = m.simulate(lambda t, s: (0, 1, 0), m.initial_state(), 8.0, stop=stop)
+    m = FourWheelModel(C63)
+
+    def careful(t, s):
+        wR = s[W + 2] * C63.tire_rear.radius
+        slip = (wR - s[VX]) / max(wR, 3.0)
+        return 0.0, 0.5 + 5.0 * (0.12 - slip), 0.0
+
+    good = m.simulate(careful, m.initial_state(), 8.0, stop=stop)
+    print(f"   0-60 km/h: full throttle {full['t'][-1]:.2f} s, slip-controlled {good['t'][-1]:.2f} s")
+    assert full["sx_RL"].max() > 0.5 and good["t"][-1] < full["t"][-1]
+
+
+def test_gearbox_upshifts_despite_wheelspin():
+    """Engine must not sit on the limiter because road speed lags the spinning wheels."""
+    m = FourWheelModel(C63)
+    r = m.simulate(lambda t, s: (0, 0.7, 0), m.initial_state(8.0), 3.0)
+    assert r["gear"][-1] >= 2
+    print(f"   time on limiter {np.sum(r['rpm'] > C63.redline_rpm) * 1e-3:.3f} s")
+    assert np.sum(r["rpm"] > C63.redline_rpm) * 1e-3 < 0.05
+
+
+def test_reverse_gear():
+    """Reverses, steers the right way (left lock swings the nose right) and stops again."""
+    m = FourWheelModel(C63, gear=-1)
+    d = lambda t, s: (0.1 if t > 1 else 0, 0.2 if t < 3 else 0, 0 if t < 3 else 0.5)
+    r = m.simulate(d, m.initial_state(), 6.0)
+    print(f"   reversed {-r['X'].min():.1f} m, top speed {-r['vx'].min():.1f} m/s, heading {math.degrees(r['psi'][-1]):.0f} deg")
+    assert r["vx"].min() < -2 and r["psi"][2900] < -0.02 and abs(r["vx"][-1]) < 0.01
+    i = 1400  # slow: kinematic yaw rate v * steer / wheelbase
+    close(r["r"][i], r["vx"][i] * math.tan(0.1) / C63.wheelbase, 0.15, "yaw rate in reverse (rad/s)")
+
+
+def test_energy_is_conserved():
+    """Power at the axle = change of kinetic energy + drag + rolling + tire sliding losses.
+    Includes cornering on the full suspension geometry, so it also catches errors in the
+    coupling terms, plus springs and dampers."""
+    for p in (dataclasses.replace(c, ClA=0.0) for c in CARS):
+        m = FourWheelModel(p, gear=2)
+        r = m.simulate(lambda t, s: (0.03 * math.sin(3 * t), 0.8, 0.0), m.initial_state(20.0), 2.5, dt=5e-4)
+        assert r["J_engine_axle"].min() > 0  # clutch closed throughout
+
+        def E(i):
+            e = 0.5 * p.mass * (r["vx"][i] ** 2 + r["vy"][i] ** 2) + 0.5 * p.yaw_inertia * r["r"][i] ** 2
+            e += sum(0.5 * p.wheel_inertia * r["w_" + w][i] ** 2 for w in WHEELS)
+            e += 0.5 * (m.m_sprung * r["dz"][i] ** 2 + p.roll_inertia * r["dphi"][i] ** 2 + p.pitch_inertia * r["dtheta"][i] ** 2)
+            e += sum(0.5 * mu * r["dzu_" + w][i] ** 2 for mu, w in zip(m.mu, WHEELS)) + r["E_spring"][i]
+            return e + 0.5 * r["J_engine_axle"][i] * ((r["w_RL"][i] + r["w_RR"][i]) / 2) ** 2
+
+        integ = lambda y: float(np.sum((y[1:] + y[:-1]) / 2 * np.diff(r["t"])))
+        lost = integ(r["F_drag"] * r["vx"] + r["P_roll"] + r["P_slip"] + r["P_lock"]
+                     + r["P_damp"] - r["F_side"] * (r["vy"] + p.aero_side_x * r["r"]))
+        close(E(-1) - E(0) + lost, integ(r["P_axle"]), 0.001, "energy (J)")
+
+
+def test_left_right_symmetry():
+    out = []
+    for sign in (1, -1):
+        m = FourWheelModel(C63)
+        out.append(m.simulate(lambda t, s: (sign * 0.06, 0.4, 0), m.initial_state(20.0), 2.0))
+    a, b = out
+    assert np.allclose(a["Y"], -b["Y"], atol=1e-9) and np.allclose(a["Fz_FL"], b["Fz_FR"], atol=1e-6)
+
+
+def test_time_step_is_small_enough():
+    for p in CARS:
+        res = []
+        for dt in (1e-3, 2.5e-4):
+            m = FourWheelModel(p, gear=2)
+            r = m.simulate(lambda t, s: (0.05 if t > 0.5 else 0, 1.0, 0), m.initial_state(3.0), 2.0, dt=dt)
+            res.append((r["vx"][-1], r["Y"][-1]))
+        close(res[0][0], res[1][0], 0.005, "speed, dt 1 ms vs 0.25 ms")
+        close(res[0][1], res[1][1], 0.01, "path, dt 1 ms vs 0.25 ms")
+
+
+def test_tire_pressure_and_temperature():
+    t = C63.tire_front
+    # 240 kPa gauge at 20 degC -> (240+101.325) * 353.15/293.15 - 101.325 at 80 degC
+    close(t.pressure(80.0), 309.86, 1e-3, "hot pressure (kPa)")
+    assert t.thermal_grip(20.0) < t.thermal_grip(75.0) > t.thermal_grip(140.0)
+    # Heating rate at speed, checked from the power balance
+    m = FourWheelModel(plain(C63), gear=0)  # camber and toe would add scrub heat
+    s = m.initial_state(30.0, T_tire=60.0)
+    d, _ = m.derivatives(s, (0, 0, 0))
+    heat = C63.crr * m.Fz0[0] * 30.0
+    cool = (t.cool_base + t.cool_speed * 30.0) * (60.0 - C63.T_air)
+    close(d[T_TIRE], (heat - cool) / t.heat_capacity, 1e-6, "tire heating (K/s)")
+    # Sliding heats the driven tires more than the free-rolling ones
+    m = FourWheelModel(C63)
+    r = m.simulate(lambda t, s: (0, 1, 0), m.initial_state(0, T_tire=40.0), 3.0)
+    assert r["T_RL"][-1] > r["T_FL"][-1] + 1
+
+
+def test_oil_temperature_and_ram_air_cooling():
+    """Equal engine power: the oil settles at T_air + heat / cooling(v), so speed cools."""
+    m = FourWheelModel(C63, gear=4)
+    rate = {}
+    for v in (40.0, 60.0):
+        s = m.initial_state(v, T_oil=110.0)
+        d, info = m.derivatives(s, (0, 1, 0))
+        hA = C63.oil_cool_base + C63.oil_cool_speed * v
+        close(d[T_OIL], (C63.oil_heat_fraction * info["P_engine"] - hA * 90.0) / C63.oil_heat_capacity,
+              1e-9, f"oil heating at {v * 3.6:.0f} km/h (K/s)")
+        rate[v] = hA
+    assert rate[60.0] > rate[40.0]
+    hot, cold = (m.derivatives(m.initial_state(50, T_oil=T), (0, 1, 0))[1]["P_engine"] for T in (140.0, 100.0))
+    assert hot < cold
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
+    failed = 0
+    for fn in tests:
+        try:
+            fn()
+            print(f"PASS {fn.__name__}")
+        except AssertionError as e:
+            failed += 1
+            print(f"FAIL {fn.__name__}: {e}")
+    print(f"{len(tests) - failed} of {len(tests)} tests passed")
+    sys.exit(1 if failed else 0)
