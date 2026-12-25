@@ -1,13 +1,13 @@
 {
   "name": "com.rosel.vehicledynamics",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Rosel Vehicle Dynamics",
   "description": "14-DOF vehicle model with ABS, TCS and ESP. Plain C#, no engine dependency; checked step by step against the Python reference.",
   "unity": "6000.0",
   "samples": [
     {
       "displayName": "Drive Demo",
-      "description": "Drives a car object with the model: input, wheels and dashboard. Needs the Input System and uGUI (TextMeshPro) packages.",
+      "description": "Drives a car object with the model: input, wheels, camera and dashboard. Needs the Input System and uGUI (TextMeshPro) packages.",
       "path": "Samples~/DriveDemo"
     }
   ]

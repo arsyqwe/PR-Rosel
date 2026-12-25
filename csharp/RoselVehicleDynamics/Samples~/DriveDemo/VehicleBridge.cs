@@ -33,6 +33,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         Vector3 startPosition, bodyRestPosition;
         Quaternion startRotation, bodyRestRotation;
         double pending;
+        string json;
+        bool withAids;
 
         void Awake()
         {
@@ -43,7 +45,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         /// <summary>Set the car up from code instead of the inspector.</summary>
         public void Initialize(string carJson, Transform bodyVisual, Transform[] wheelVisuals, bool withAids = true)
         {
-            Simulation = new VehicleSimulation(new FourWheelModel(VehicleParams.FromJson(carJson)), withAids);
+            json = carJson;
+            this.withAids = withAids;
             body = bodyVisual;
             wheels = wheelVisuals;
             startPosition = transform.position;
@@ -51,8 +54,17 @@ namespace Rosel.VehicleDynamics.DriveDemo
             if (body != null) { bodyRestPosition = body.localPosition; bodyRestRotation = body.localRotation; }
             for (int i = 0; i < wheels.Length; i++)
                 if (wheels[i] != null) wheelRest[i] = wheels[i].localRotation;
-            pending = 0.0;
             enabled = true;
+            ResetCar();
+        }
+
+        /// <summary>Back to the start: standing still, warm tires, first gear.</summary>
+        public void ResetCar()
+        {
+            if (json == null) return;
+            Simulation = new VehicleSimulation(new FourWheelModel(VehicleParams.FromJson(json)), withAids);
+            Steer = Throttle = Brake = pending = 0.0;
+            System.Array.Clear(spin, 0, spin.Length);
             Place();
         }
 

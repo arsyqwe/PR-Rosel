@@ -6,7 +6,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
 {
     /// <summary>
     /// Keyboard and gamepad driver. W/S or arrows: throttle and brake, A/D: steer, Space: full brake,
-    /// M: automatic or manual, E/Q: gear up or down, R: reverse on or off (standing still).
+    /// M: automatic or manual, E/Q: gear up or down, R: reverse on or off (standing still),
+    /// Backspace: back to the start.
     /// Gamepad: left stick, triggers, right/left shoulder for the gears.
     /// </summary>
     [RequireComponent(typeof(VehicleBridge))]
@@ -24,6 +25,12 @@ namespace Rosel.VehicleDynamics.DriveDemo
             VehicleSimulation sim = bridge.Simulation;
             if (sim == null) return;
             Keyboard k = Keyboard.current;
+            if (Pressed(k, Key.Backspace))
+            {
+                steer = throttle = brake = 0f;
+                bridge.ResetCar();
+                return;
+            }
             Gamepad pad = Gamepad.current;
 
             float keySteer = Axis(k, Key.D, Key.RightArrow) - Axis(k, Key.A, Key.LeftArrow);
