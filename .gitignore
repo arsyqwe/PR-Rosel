@@ -494,3 +494,10 @@ $RECYCLE.BIN/
 /*.sln
 /*.slnx
 .vscode/
+
+# Unity: the package list belongs to the project, and Samples~ is a source folder
+!/Packages/manifest.json
+!/Packages/packages-lock.json
+!/car_twin/csharp/RoselVehicleDynamics/Samples~/
+# Unity links scenes to scripts and materials through the .meta files
+!/Assets/**/*.meta
