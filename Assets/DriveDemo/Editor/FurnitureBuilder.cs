@@ -10,6 +10,9 @@ public static partial class DriveDemoScene
     static readonly Vector2[] BarrierShape =                       // towards the traffic, height (m)
         { new Vector2(0.30f, -0.3f), new Vector2(0.30f, 0.08f), new Vector2(0.14f, 0.33f), new Vector2(0.09f, 0.85f), new Vector2(-0.09f, 0.85f), new Vector2(-0.14f, 0.33f), new Vector2(-0.30f, 0.08f), new Vector2(-0.30f, -0.3f) };
 
+    static readonly Vector2[] KerbShape =                          // with a rounded edge
+        { new Vector2(0.12f, -0.1f), new Vector2(0.11f, 0.10f), new Vector2(0.095f, 0.135f), new Vector2(0.06f, 0.155f), new Vector2(-0.12f, 0.16f), new Vector2(-0.12f, -0.1f) };
+
     static int StationAt(HillRoad road, float x)
     {
         int i = 0;
@@ -54,7 +57,7 @@ public static partial class DriveDemoScene
                 if ((middle == HillRoad.Edge.Kerb || middle == HillRoad.Edge.PaintedKerb) && Closed(road, i, side, false))
                 {
                     const float off = -HillRoad.Lane - HillRoad.InnerShoulder - 0.12f;
-                    var shape = new[] { new Vector2(0.12f, -0.1f), new Vector2(0.10f, 0.15f), new Vector2(-0.12f, 0.16f), new Vector2(-0.12f, -0.1f) };
+                    var shape = KerbShape;
                     if (middle == HillRoad.Edge.Kerb) Pull(plain, 0f, 1f, off, 1f, shape, 2f);
                     else for (int k = 0; k < 4; k++) Pull(k % 2 == 0 ? yellow : white, k / 4f, (k + 1) / 4f, off, 1f, shape, 2f);
                 }
@@ -62,9 +65,9 @@ public static partial class DriveDemoScene
                 if (outside == HillRoad.Edge.PaintedKerb)
                     for (int k = 0; k < 4; k++)
                         Pull(k % 2 == 0 ? yellow : white, k / 4f, (k + 1) / 4f, HillRoad.Lane + HillRoad.OuterShoulder + 0.12f, -1f,
-                            new[] { new Vector2(0.12f, -0.1f), new Vector2(0.10f, 0.15f), new Vector2(-0.12f, 0.16f), new Vector2(-0.12f, -0.1f) }, 2f);
+                            KerbShape, 2f);
                 if (outside == HillRoad.Edge.Concrete)
-                    for (int k = 0; k < 2; k++) Pull(concrete, k / 2f + 0.005f, k / 2f + 0.495f, HillRoad.OuterRail + 0.25f, -1f, BarrierShape, 3f);
+                    for (int k = 0; k < 2; k++) Pull(concrete, k / 2f + 0.001f, k / 2f + 0.499f, HillRoad.OuterRail + 0.25f, -1f, BarrierShape, 3f);
                 if (outside != HillRoad.Edge.Wall) continue;
                 const float face = HillRoad.OuterRail + HillRoad.Layby + 0.2f;
                 bool Walled(int j) => j >= 0 && j < road.Count - 1 && road.EdgeAt(j, side, true) == HillRoad.Edge.Wall && Closed(road, j, side, true);
@@ -109,12 +112,11 @@ public static partial class DriveDemoScene
                     layby.Add(strip, uv);
                 }
             }
-        yellow.Save("Kerb yellow", root, PaintIn(D100Generated, "KerbYellow", new Color(0.72f, 0.50f, 0.08f), 0.15f));
-        white.Save("Kerb white", root, PaintIn(D100Generated, "KerbWhite", new Color(0.66f, 0.65f, 0.61f), 0.15f));
-        Material grey = Scanned(D100Generated, "Concrete", "Concrete.jpg", "ConcreteNormal.png", 0.08f);
-        grey.color = new Color(0.92f, 0.92f, 0.92f);
-        plain.Save("Kerb plain", root, grey);
-        concrete.Save("Concrete barrier", root, grey);
+        var stained = new Color(0.36f, 0.35f, 0.32f);
+        yellow.Save("Kerb yellow", root, Worn("KerbYellow", 0, stained, Vector2.one * 2f, 0.12f, 0.1f, 1f, new Color(0.60f, 0.37f, 0.05f, 1f)));
+        white.Save("Kerb white", root, Worn("KerbWhite", 0, stained, Vector2.one * 2f, 0.12f, 0.1f, 1f, new Color(0.58f, 0.57f, 0.53f, 1f)));
+        plain.Save("Kerb plain", root, Worn("KerbPlain", 0, new Color(0.42f, 0.41f, 0.38f), Vector2.one * 2f, 0.08f, 0.1f));
+        concrete.Save("Concrete barrier", root, Worn("Barrier", 0, new Color(0.58f, 0.57f, 0.54f), Vector2.one * 3f, 0.08f, 0.38f, 50f));
         Material rock = Scanned(D100Generated, "StoneWall", "StoneWall.jpg", "StoneWallNormal.png", 0.05f, 1.5f);
         rock.color = new Color(1f, 0.98f, 0.95f);
         stone.Save("Stone wall", root, rock);

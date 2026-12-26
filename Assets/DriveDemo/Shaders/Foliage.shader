@@ -12,6 +12,7 @@ Shader "Rosel/Foliage"
         _LandMap("Colour of the land, for grass", 2D) = "white" {}
         _LandArea("Area of the land map: x, z, width, height (m); width 0 = off", Vector) = (0, 0, 0, 0)
         _LandMean("Mean colour of the picture", Color) = (0.2, 0.25, 0.1, 1)
+        _Dry("Share of dry, straw coloured plants", Range(0, 1)) = 0
         _FadeEnd("Shrinks to nothing at this distance (m), 0 = never", Float) = 0
     }
     SubShader
@@ -27,7 +28,7 @@ Shader "Rosel/Foliage"
             float4 _BaseMap_ST;
             half4 _BaseColor, _LandMean;
             float4 _LandArea;
-            half _Cutoff, _Through;
+            half _Cutoff, _Through, _Dry;
             float _Sway, _FadeEnd, _Baked;
         CBUFFER_END
 
@@ -35,7 +36,7 @@ Shader "Rosel/Foliage"
         struct Varyings
         {
             float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; half3 normal : TEXCOORD2;
-            half2 shadeAndFog : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO
+            half3 shadeAndFog : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO
         };
 
         float3 Place(Attributes v, out half shade)
@@ -90,6 +91,9 @@ Shader "Rosel/Foliage"
                 o.uv = v.uv;
                 o.normal = TransformObjectToWorldNormal(v.normal);
                 o.shadeAndFog.y = ComputeFogFactor(o.clip.z);
+                float2 root = TransformObjectToWorld(float3(0, 0, 0)).xz;   // dry plants stand in groups, a few alone
+                float alone = frac(sin(dot(floor(root * 10), float2(39.35, 11.13))) * 43758.5453), group = 0.5 + 0.25 * (sin(root.x * 0.43 + 2 * sin(root.y * 0.17)) + sin(root.y * 0.51 + 1.7 * sin(root.x * 0.21)));
+                o.shadeAndFog.z = _Dry > 0 ? smoothstep(1 - _Dry, 1.25 - _Dry, 0.55 * alone + 0.55 * group) : 0;
                 return o;
             }
             half4 Frag(Varyings i) : SV_Target
@@ -105,6 +109,7 @@ Shader "Rosel/Foliage"
                     half3 same = land * 0.78 * lerp(0.7, 1.15, saturate(dot(c.rgb, 1) / dot(_LandMean.rgb, 1) - 0.5));
                     albedo = lerp(albedo, same, 0.45 + 0.5 * saturate(distance(i.world, _WorldSpaceCameraPos) / 60));
                 }
+                albedo = lerp(albedo, dot(albedo, half3(0.3, 0.6, 0.1)) * half3(1.75, 1.32, 0.72), 0.85 * i.shadeAndFog.z);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half3 n = normalize(i.normal), view = GetWorldSpaceNormalizeViewDir(i.world);
                 half facing = saturate(dot(n, sun.direction) * 0.6 + 0.4);

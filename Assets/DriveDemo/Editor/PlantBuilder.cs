@@ -93,6 +93,7 @@ public static partial class DriveDemoScene
         {
             m.SetTexture("_LandMap", Satellite("near.jpg", true));
             m.SetVector("_LandArea", new Vector4(Near.x, Near.y, Near.width, Near.height));
+            m.SetFloat("_Dry", 0.62f);
             m.SetColor("_LandMean", new Color(0.42f, 0.47f, 0.25f));
         }
         Set(root.gameObject.AddComponent<RoadsideGrass>(), ("road", road), ("tuft", Cards(D100Generated + "/Tuft.asset", 3, 1f, 1f, 0f, 1f, 1f)),

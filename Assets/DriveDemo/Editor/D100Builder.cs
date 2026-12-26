@@ -203,10 +203,9 @@ public static partial class DriveDemoScene
     static void Carriageways(Transform root, HillRoad road)
     {
         const float wide = 2f * HillRoad.Lane + HillRoad.InnerShoulder + HillRoad.OuterShoulder;
-        Material tarmac = Scanned(D100Generated, "Road", "Road.png", "RoadNormal.png", -1f);     // 10 m across, 12 m along
+        Material tarmac = Worn("Road", 1, new Color(0.40f, 0.40f, 0.40f), new Vector2(wide, 12f), 0.22f);
         Material verge = Scanned(D100Generated, "Verge", "Gravel.jpg", "GravelNormal.png", 0.05f);
         Material median = Scanned(D100Generated, "Median", "Meadow.jpg", "MeadowNormal.png", 0.05f);
-        tarmac.color = new Color(0.74f, 0.74f, 0.75f);
         verge.color = new Color(0.78f, 0.78f, 0.76f);
         median.color = new Color(0.56f, 0.52f, 0.46f);
         Material sand = Scanned(D100Generated, "Sand", "Gravel.jpg", "GravelNormal.png", 0.05f);

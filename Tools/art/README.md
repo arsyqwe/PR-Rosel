@@ -8,7 +8,7 @@ The menu *Rosel* in Unity then builds the scenes from them.
 | Source | Used for | Licence |
 |---|---|---|
 | Poly Haven, sunflowers_puresky | sky, light and reflections | CC0 |
-| Poly Haven, asphalt_02, asphalt_track, forrest_ground_01, leafy_grass, grass_path_2, gravelly_sand | road, fields, meadow, road edge | CC0 |
+| Poly Haven, asphalt_02, asphalt_track (wear, cracks, repairs and paint are drawn by the shader Rosel/Worn, their places are invented), forrest_ground_01, leafy_grass, grass_path_2, gravelly_sand | road, fields, meadow, road edge | CC0 |
 | Poly Haven, rock_wall_12, concrete_wall_008 | stone wall (stones made paler, mortar darker), concrete | CC0 |
 | Poly Haven, models fir_sapling_medium, tree_small_02, jacaranda_tree, searsia_lucida | trees and bushes: models nearby, pictures far away | CC0 |
 | Poly Haven, models grass_medium_01, namaqualand_stones_01 | grass, stones | CC0 |

@@ -175,6 +175,31 @@ public static partial class DriveDemoScene
         return m;
     }
 
+    /// <summary>Worn road or concrete, see Rosel/Worn. size: metres per unit of the mesh coordinates.</summary>
+    static Material Worn(string name, int kind, Color colour, Vector2 size, float smoothness, float foot = 0f, float stone = 1f, Color paint = default)
+    {
+        string path = $"{D100Generated}/{name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null || m.shader.name != "Rosel/Worn")
+        {
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(m = new Material(Shader.Find("Rosel/Worn")), path);
+        }
+        m.SetTexture("_Base", Picture(kind == 0 ? "Concrete.jpg" : "AsphaltOld.jpg"));
+        m.SetTexture("_BaseNormal", Picture(kind == 0 ? "ConcreteNormal.png" : "AsphaltOldNormal.png", normal: true));
+        m.SetTexture("_Second", Picture("AsphaltNew.jpg"));
+        m.SetTexture("_SecondNormal", Picture("AsphaltNewNormal.png", normal: true));
+        m.SetColor("_Color", colour);
+        m.SetColor("_Paint", paint);
+        m.SetVector("_Size", size);
+        m.SetFloat("_Kind", kind);
+        m.SetFloat("_Foot", foot);
+        m.SetFloat("_Stone", stone);
+        m.SetFloat("_Smooth", smoothness);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
     static Material Leafy(string folder, string name, string picture, Color tint, float sway, float through, float fadeEnd)
     {
         string path = $"{folder}/{name}.mat";

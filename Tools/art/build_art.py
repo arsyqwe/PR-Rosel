@@ -96,6 +96,14 @@ def road():
     save("RoadNormal.png", normal)
 
 
+def asphalt():
+    """Plain asphalt, coarse and fine; the shader Rosel/Worn puts marks, repairs and paint on it."""
+    n = 2048
+    for name, asset, contrast in (("AsphaltOld", "asphalt_02", 1.0), ("AsphaltNew", "asphalt_track", 1.2)):
+        save(name + ".jpg", grey(tile(scan(asset, "Diffuse"), n, n, 1, 1), 0.40, contrast, (0.97, 1.0, 1.02)))
+        save(name + "Normal.png", tile(scan(asset, "nor_gl"), n, n, 1, 1))
+
+
 def ground():
     n = 1024
     # Ripe or cut grain: the straw pattern of a forest floor, coloured like straw
@@ -241,6 +249,6 @@ def sky():
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    steps = dict(sky=sky, road=road, ground=ground, walls=walls, stubble=stubble, houses=houses)
+    steps = dict(sky=sky, asphalt=asphalt, road=road, ground=ground, walls=walls, stubble=stubble, houses=houses)
     for name in sys.argv[3:] or steps:
         steps[name]()

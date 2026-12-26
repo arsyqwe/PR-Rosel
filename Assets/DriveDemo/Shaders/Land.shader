@@ -66,7 +66,7 @@ Shader "Rosel/Land"
             half3 Detail(TEXTURE2D_PARAM(t, s), float2 uv)
             {
                 half3 ratio = SAMPLE_TEXTURE2D(t, s, uv).rgb / max(SAMPLE_TEXTURE2D_LOD(t, s, uv, 12).rgb, 0.02);
-                return lerp(dot(ratio, 1.0 / 3), ratio, 0.35);
+                return clamp(lerp(dot(ratio, 1.0 / 3), ratio, 0.35), 0.45, 1.45);   // pale stony spots would show as blots
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -85,7 +85,7 @@ Shader "Rosel/Land"
                 float2 a = p / 5.3, b = float2(0.8 * p.x + 0.6 * p.y, 0.8 * p.y - 0.6 * p.x) / 37, c = float2(0.6 * p.x - 0.8 * p.y, 0.6 * p.y + 0.8 * p.x) / 230;
                 half close = saturate(1 - away / 90), mid = saturate(1.4 - away / 900);
                 half3 grass = lerp(1, Detail(TEXTURE2D_ARGS(_Grass, sampler_Grass), a), 0.35 + 0.65 * close)
-                    * lerp(1, Detail(TEXTURE2D_ARGS(_Grass, sampler_Grass), b), 0.45 * mid) * lerp(1, Detail(TEXTURE2D_ARGS(_Grass, sampler_Grass), c), 0.6);
+                    * lerp(1, Detail(TEXTURE2D_ARGS(_Grass, sampler_Grass), b), 0.30 * mid) * lerp(1, Detail(TEXTURE2D_ARGS(_Grass, sampler_Grass), c), 0.35);
                 half3 soil = lerp(1, Detail(TEXTURE2D_ARGS(_Soil, sampler_Grass), a * 1.7), 0.35 + 0.65 * close)
                     * lerp(1, Detail(TEXTURE2D_ARGS(_Soil, sampler_Grass), b), 0.6 * mid) * lerp(1, Detail(TEXTURE2D_ARGS(_Grass, sampler_Grass), c), 0.5);
                 half3 albedo = land * lerp(grass, soil, cover.g);
