@@ -45,6 +45,8 @@ centres, anti-dive/lift/squat, camber, toe and bump steer. Self-aligning torque 
 steering wheel.
 
 `car_twin/controls.py`: `DriverAids` wraps a driver function with ABS, TCS and ESP.
+`sport=True` works like AMG's ESP Sport Handling: about 30% wheelspin at launch and a slide of 10 - 15 degrees before
+the aids step in. How much it allows is a judgement, not AMG data. 0-100 km/h from idle: 4.12 s normal, 4.26 s sport, 4.50 s all off.
 `car_twin/environment.py`: air density, wind, road grip, sloped road plane,
 bumps (ISO 8608 random roads or any height function).
 
@@ -216,11 +218,12 @@ lists which values are published and which are estimates.
 The level 2 model, driver aids and environment as a Unity package without any engine
 dependency (`Package Manager > Add package from disk > package.json`). It reads the same
 car files. Entry point: `VehicleSimulation.Step()`, 1000 times per simulated second.
-`tests/test_csharp.py` replays 15 manoeuvres and compares every state at every step.
+`tests/test_csharp.py` replays 16 manoeuvres and compares every state at every step.
 
 The package sample **Drive Demo** (Package Manager > Samples > Import) drives a car object:
-`VehicleBridge` moves body and wheels, `DriverInput` reads keyboard and gamepad (1/2/3 switch ESP, TCS
-and ABS), `Dashboard` shows speed, gear, g-forces and tires, `CarSound` makes engine and tire sound,
+`VehicleBridge` moves body and wheels, `DriverInput` reads keyboard and gamepad (1 switches ESP between
+on, sport and off, 2/3 switch TCS and ABS; it starts in sport), `Dashboard` shows speed, gear, g-forces and tires, `CarSound` makes engine and tire sound,
+`TireEffects` draws smoke and skid marks,
 `TrackSurface` says where the tarmac ends. T changes the air temperature, C starts with cold oil and tires. Flat road, no collisions yet.
 
 ### Level 1

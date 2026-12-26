@@ -40,16 +40,16 @@ namespace Rosel.VehicleDynamics.DriveDemo
             DriverAids a = sim.Aids;
             if (a != null)
             {
-                Aid(b, "\n<size=82%>[1] ESP ", a.Esp, a.EspActive);
-                Aid(b, "<pos=34%>[2] TCS ", a.Tcs, a.TcsActive);
-                Aid(b, "<pos=68%>[3] ABS ", a.Abs, a.AbsActive);
+                Aid(b, "\n<size=82%>[1] ESP ", a.Esp, a.EspActive, a.Sport);
+                Aid(b, "<pos=34%>[2] TCS ", a.Tcs, a.TcsActive, a.Sport);
+                Aid(b, "<pos=68%>[3] ABS ", a.Abs, a.AbsActive, false);
             }
             return b;
         }
 
-        /// <summary>Green: on. Yellow: working right now. Red: switched off.</summary>
-        static void Aid(StringBuilder b, string name, bool on, bool working) =>
-            b.Append(name).Append(!on ? "<color=#FF6050>kapalı</color>" : working ? "<color=#FFD040>devrede</color>" : "<color=#70E080>açık</color>");
+        /// <summary>Green: on. Yellow: working right now. Blue: sport mode. Red: switched off.</summary>
+        static void Aid(StringBuilder b, string name, bool on, bool working, bool sport) =>
+            b.Append(name).Append(!on ? "<color=#FF6050>kapalı</color>" : working ? "<color=#FFD040>devrede</color>" : sport ? "<color=#60C0FF>sport</color>" : "<color=#70E080>açık</color>");
 
         public static StringBuilder GForce(StringBuilder b, VehicleSimulation sim)
         {
