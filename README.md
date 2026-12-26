@@ -46,7 +46,7 @@ steering wheel.
 
 `car_twin/controls.py`: `DriverAids` wraps a driver function with ABS, TCS and ESP.
 `sport=True` works like AMG's ESP Sport Handling: about 30% wheelspin at launch and a slide of 10 - 15 degrees before
-the aids step in. How much it allows is a judgement, not AMG data. 0-100 km/h from idle: 4.12 s normal, 4.26 s sport, 4.50 s all off.
+the aids step in. How much it allows is a judgement, not AMG data. 0-100 km/h from idle: 4.08 s normal, 4.20 s sport, 4.39 s all off.
 `car_twin/environment.py`: air density, wind, road grip, sloped road plane,
 bumps (ISO 8608 random roads or any height function), hills (`terrain`: slope at every place; the car gets
 light over a crest and heavy in a dip, checked against v^2 / R), guard rails
@@ -62,15 +62,15 @@ Three grip values were fitted to three road-test figures (0.98 g lateral, 34.4 m
 
 | | Model | Measured |
 |---|---|---|
-| 0-200 km/h | 12.83 s | 12.8 s (auto motor und sport) |
-| 100-200 km/h | 8.72 s | 8.7 s (same test) |
-| 0-60 mph | 3.50 s | 3.8 s (Car and Driver); known deviation, see below |
-| 0-100 mph | 8.28 s | 8.3 s (same test) |
-| 0-150 mph | 19.41 s | 19.6 s (same test) |
-| quarter mile | 11.77 s at 121 mph | 12.0 s at 121 mph (same test) |
+| 0-200 km/h | 12.77 s | 12.8 s (auto motor und sport) |
+| 100-200 km/h | 8.71 s | 8.7 s (same test) |
+| 0-60 mph | 3.47 s | 3.8 s (Car and Driver); known deviation, see below |
+| 0-100 mph | 8.23 s | 8.3 s (same test) |
+| 0-150 mph | 19.36 s | 19.6 s (same test) |
+| quarter mile | 11.74 s at 121 mph | 12.0 s at 121 mph (same test) |
 | 70-0 mph | 43.6 m | 46.0 m (same test; the two magazines differ by 5%) |
 
-0-60 mph is 8% too quick. The model changes from 2nd to 3rd gear at exactly 60 mph, so a shift 0.04 s earlier
+0-60 mph is 9% too quick. The model changes from 2nd to 3rd gear at exactly 60 mph, so a shift 0.04 s earlier
 or later moves this figure by 0.13 s; at 58 and 62 mph the change of tire shape made no difference.
 
 Inertia and CG height come from the measured ratios of 104 passenger cars in NHTSA's database
@@ -87,8 +87,8 @@ How much the estimates matter: 48 versions of the car with the uncertain values 
 
 | | Car file | 90% of versions |
 |---|---|---|
-| 0-100 km/h | 4.11 s | 3.91 - 4.29 s |
-| 0-200 km/h | 12.8 s | 12.4 - 13.2 s |
+| 0-100 km/h | 4.06 s | 3.87 - 4.24 s |
+| 0-200 km/h | 12.8 s | 12.4 - 13.1 s |
 | 100-0 km/h | 34.4 m | 32.9 - 35.9 m |
 | max lateral | 0.98 g | 0.94 - 1.02 g |
 | roll | 3.2 deg/g | 2.6 - 3.9 deg/g |
@@ -109,8 +109,13 @@ and was not fitted to the C 63. In-gear times of a C 63 S estate (listing at aut
 
 The automatic gearbox waits 0.45 s before a downshift and drops two gears at a time. Both are estimates from a patent and from
 owners of the previous C 63, not fitted. Rolling starts then come out closer to Car and Driver's figures (read second-hand,
-model year not stated): 30-50 mph 1.85 s (1.71 s with an instant gearbox, 1.9 s measured), 50-70 mph 2.61 s (2.16 s, 2.9 s measured).
-From 5 to 60 mph there is no downshift, and the model is still 9% too quick: 3.91 s against 4.3 s.
+model year not stated): 30-50 mph 1.87 s (1.71 s with an instant gearbox, 1.9 s measured), 50-70 mph 2.64 s (2.16 s, 2.9 s measured).
+From 5 to 60 mph there is no downshift, and the model is still 10% too quick: 3.89 s against 4.3 s.
+
+**Gear changes and standing still.** The clutch opens and closes smoothly: a change loses as much push as a full break of
+0.1 s. A sudden break made the freed wheels ring against the tires, and the car braked with 0.8 g for an instant. Between forward
+and reverse the automatic takes 0.6 s (a judgement). A tire that slides holds no more deflection than at its peak force; without
+that limit a car stopping with locked wheels was thrown back at up to 1.3 m/s, now 0.8, within what the tires can store.
 
 **Brake heat.** Each disc has a temperature: 95% of the brake heat goes in, air and radiation take it out. Mass and surface are
 estimated from the disc sizes. Above 400 degC the pads lose friction (judgement, no measurement of these pads was found). Ten full
@@ -149,7 +154,7 @@ A spinning wheel is cooled by its own speed, as on the drum of the measurement, 
 sliding heat reaches the tire (a judgement). Ten seconds of wheelspin on the spot still bring the surface to about 240 degC;
 no measurement was found to check that.
 The Unity demo starts with tires as warm as in steady driving (22 K above the air), not at their best temperature of 75 degC:
-0-100 km/h then takes 4.25 s instead of 4.12 s. The figures in the tables are for tires at 75 degC.
+0-100 km/h then takes 4.21 s instead of 4.08 s. The figures in the tables are for tires at 75 degC.
 Known weakness: in a made-up lap at over 200 kW mean power the front tires settle near 100 degC and the rear near 115 degC,
 or 100 - 125 degC if every stop is a full one. ABS and traction control now aim at 80% of the slip where the tire's own
 curve peaks (a judgement: the peak is at 13.5% slip, and NHTSA report DOT HS 809 747 gives 10 - 20% for dry asphalt and
@@ -225,15 +230,15 @@ lists which values are published and which are estimates.
 The level 2 model, driver aids and environment as a Unity package without any engine
 dependency (`Package Manager > Add package from disk > package.json`). It reads the same
 car files. Entry point: `VehicleSimulation.Step()`, 1000 times per simulated second.
-`tests/test_csharp.py` replays 18 manoeuvres and compares every state at every step.
+`tests/test_csharp.py` replays 19 manoeuvres and compares every state at every step.
 
 The package sample **Drive Demo** (Package Manager > Samples > Import) drives a car object:
 `VehicleBridge` moves body and wheels, `DriverInput` reads keyboard and gamepad (1 switches ESP between
 on, sport and off, 2/3 switch TCS and ABS; it starts in sport), `Dashboard` shows speed, gear, g-forces and tires, `CarSound` makes engine and tire sound,
 `TireEffects` draws smoke and skid marks, `CarDetails` holds the brake calipers still and lights the brake lamps, `RoadsideGrass` grows grass beside a `HillRoad`,
 `TrackSurface` says where the tarmac ends. T changes the air temperature, C starts with cold oil and tires. `HillRoad` is a
-divided road through real terrain, made from map data. The car hits
-guard rails (`barrier`), nothing else.
+divided road through real terrain, made from map data, with side roads that open the guard rails. The car hits
+guard rails (`barrier`), nothing else. The S key eases the brake over the last 3 m/s, as a driver does; Space does not.
 
 ### Level 1
 

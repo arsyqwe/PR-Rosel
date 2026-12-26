@@ -43,6 +43,7 @@ CASES = {
     "cold_tires_hot_oil": (COUPE, 5, 1, 30, lambda t: (0.04, 0.8, 0), dict(T_tire=10.0, T_oil=145.0)),
     "corvette_power_slide": (CORVETTE, 6, 0, 0, lambda t: (0.06 * math.sin(2 * t) if t > 2 else 0, 0.8 if t < 5 else 0, 0), {}),
     "reverse_and_stop": (COUPE, 6, 1, 0, lambda t: (0.2 if t > 1 else 0, 0.5 if t < 3 else 0, 0 if t < 3 else 0.6), dict(gear=-1)),
+    "reverse_and_back_to_drive": (COUPE, 5, 1, 0, lambda t: (0.1, 0.4, 0), dict(reverse_at=0.8, drive_at=2.6)),
     "cruise_then_kickdown": (COUPE, 8, 1, 25, lambda t: (0, 0.12 if t < 3 else 1 if t < 5 else 0, 0 if t < 5 else 0.4), {}),
     "sport_mode": (COUPE, 6, 1, 0, lambda t: (0.08 if t > 3 else 0, 1, 0), dict(sport=1)),
     "off_the_road_with_aids": (COUPE, 6, 1, 25, lambda t: (0.03 if t < 2 else -0.05, 0.3 if t < 4 else 0, 0 if t < 4 else 1), dict(grass_beyond=2.0)),
@@ -61,6 +62,7 @@ def record(job):
     lines = [f"car={path}", f"aids={aids}", f"v0={v0}"] + [f"{k}={v}" for k, v in cfg.items()]
     sport = bool(cfg.pop("sport", 0))
     gear, start = cfg.pop("gear", None), {k: cfg.pop(k) for k in ("T_tire", "T_oil") if k in cfg}
+    reverse_at, drive_at = cfg.pop("reverse_at", math.inf), cfg.pop("drive_at", math.inf)
     env = None
     if cfg:
         lines.append("env=1")
@@ -81,6 +83,8 @@ def record(job):
 
     def driver(t, s):
         states.append(s)
+        if t >= reverse_at:
+            m.fixed_gear = None if t >= drive_at else -1
         return drive(t)
 
     # DriverAids passes the unmodified state on, so this records what C# must reproduce

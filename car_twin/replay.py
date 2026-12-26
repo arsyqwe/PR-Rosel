@@ -53,7 +53,7 @@ def replay(p, log, t0, t1, dt=1e-3, offset_front=0.0, offset_rear=0.0, assist=0.
         i = min(now / DT, len(t) - 1.001)
         j, w = int(i), i - int(i)
         at = lambda x: x[j] * (1 - w) + x[j + 1] * w
-        m.gear = int(gears[j])
+        m.gear = m.fixed_gear = int(gears[j])   # both: changes at once, as the log says
         # Road tilt is measured in car axes; the model wants world axes
         up_x, up_y = -math.tan(at(f["grade"])), math.tan(at(f["bank"]))
         c, sn = math.cos(s[PSI]), math.sin(s[PSI])

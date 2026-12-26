@@ -14,7 +14,7 @@ namespace Rosel.VehicleDynamics
             DZ = 9, DPHI = 10, DTHETA = 11, W = 12, SX = 16, SY = 20, T_TIRE = 24, T_OIL = 28,
             BZ = 29, ZU = 33, DZU = 37, T_SURF = 41, BOOST = 45, T_DISC = 46, StateCount = 50;
 
-        const double VLow = 2.5, KvLow = 3000.0, BrakeWindup = 0.02, RadToRpm = 60.0 / (2.0 * Math.PI);
+        const double VLow = 2.5, KvLow = 3000.0, BrakeWindup = 0.02, TreadEase = 0.02, RadToRpm = 60.0 / (2.0 * Math.PI);
         const double G = VehicleParams.G;
 
         public readonly VehicleParams P;
@@ -22,7 +22,8 @@ namespace Rosel.VehicleDynamics
         /// <summary>Selected gear: null = automatic, 0 = neutral, -1 = reverse, 1.. = fixed.</summary>
         public int? FixedGear { get; private set; }
         public int Gear { get; private set; }
-        public bool Shifting { get; private set; }
+        /// <summary>Share of the engine torque that reaches the gearbox: below 1 during a gear change.</summary>
+        public double Clutch { get; private set; } = 1.0;
 
         public readonly double[] WheelX, WheelY, StaticLoad;
         public readonly double[] BrakeTorque;   // per wheel at full pedal: front, rear (Nm)
@@ -30,7 +31,9 @@ namespace Rosel.VehicleDynamics
 
         readonly double[] k, c, mu, track, hRc, arb;
         readonly double mSprung;
-        double shiftUntil = -1.0, nextShiftOk;
+        readonly double[] peakSlip = new double[4];
+        double shiftStart = double.NaN, nextShiftOk, opening, rest, closing;
+        int nextGear;
 
         // Scratch buffers: no allocation while driving
         readonly double[] dtravel = new double[4], fSusp = new double[4], loadTorque = new double[4],
@@ -49,6 +52,7 @@ namespace Rosel.VehicleDynamics
             double tf = p.track_front / 2, tr = p.track_rear / 2;
             WheelY = new[] { tf, -tf, tr, -tr };
             Tires = new[] { p.tire_front, p.tire_front, p.tire_rear, p.tire_rear };
+            for (int i = 0; i < 4; i++) peakSlip[i] = Tires[i].PeakSlip();
             double ff = p.mass * G * p.b / p.wheelbase / 2, fr = p.mass * G * p.a / p.wheelbase / 2;
             StaticLoad = new[] { ff, ff, fr, fr };
             k = new[] { p.spring_front, p.spring_front, p.spring_rear, p.spring_rear };
@@ -84,8 +88,9 @@ namespace Rosel.VehicleDynamics
             s[T_OIL] = oilTemp;
             s[BOOST] = boost;   // 1 = turbos already spinning, as with launch control
             for (int i = 0; i < 4; i++) s[T_DISC + i] = Env.T_air;
-            if (FixedGear == null) Gear = BestGear(v);
-            shiftUntil = -1.0;
+            Gear = FixedGear ?? BestGear(v);
+            Clutch = 1.0;
+            shiftStart = double.NaN;
             nextShiftOk = 0.0;
             demand = 0.0;
             demandTime = double.NaN;
@@ -93,12 +98,12 @@ namespace Rosel.VehicleDynamics
             return s;
         }
 
-        /// <summary>Move the selector while driving: null = automatic, 0 = neutral, -1 = reverse.</summary>
-        public void SelectGear(int? gear, double roadSpeed)
+        /// <summary>Move the selector while driving: null = automatic, 0 = neutral, -1 = reverse. The gear changes
+        /// a moment later, when the clutch has opened.</summary>
+        public void SelectGear(int? gear)
         {
             if (gear < -1 || gear > P.gear_ratios.Length) throw new ArgumentOutOfRangeException(nameof(gear));
             FixedGear = gear;
-            Gear = gear ?? BestGear(roadSpeed);
         }
 
         // ------------------------------------------------------------ drivetrain
@@ -163,7 +168,18 @@ namespace Rosel.VehicleDynamics
             bool first = double.IsNaN(demandTime);
             demand = Math.Max(pedal, demand * (1.0 - (first ? 0.0 : (t - demandTime) / DemandFade)));
             demandTime = t;
-            if (FixedGear != null || t < nextShiftOk) return;
+            if (!double.IsNaN(shiftStart))
+            {
+                MoveClutch(t);
+                return;
+            }
+            if (FixedGear != null || Gear < 1)   // the driver moved the selector
+            {
+                int wanted = FixedGear ?? BestGear(s[VX]);
+                if (wanted != Gear) ChangeGear(t, wanted);
+                return;
+            }
+            if (t < nextShiftOk) return;
             double v = Math.Min((s[W + 2] + s[W + 3]) / 2 * P.tire_rear.radius, 1.25 * s[VX] + 2.0);
             int best = BestGear(v);
             bool stronger = GearForce(best, v) > 1.03 * GearForce(Gear, v);
@@ -182,11 +198,43 @@ namespace Rosel.VehicleDynamics
             downshiftAt = double.NaN;
             if (next != Gear)
             {
-                Gear = next;
-                if (first) return;   // a run may start in the right gear
-                shiftUntil = t + P.shift_time;
-                nextShiftOk = shiftUntil + 0.2;
+                if (first) Gear = next;   // a run may start in the right gear
+                else ChangeGear(t, next);
             }
+        }
+
+        /// <summary>Open the clutch, change, close it again. The torque falls and rises smoothly, as a sudden step would
+        /// make the wheels ring against the tires; a change loses as much push as a full break of shift_time.</summary>
+        void ChangeGear(double t, int gear)
+        {
+            bool betweenForward = Gear > 0 && gear > 0;
+            opening = betweenForward ? P.shift_time : 0.1;      // s; forward, neutral, reverse: a judgement
+            rest = betweenForward ? 0.0 : 0.2;
+            closing = betweenForward ? P.shift_time : 0.3;
+            shiftStart = t;
+            nextGear = gear;
+            downshiftAt = double.NaN;
+            MoveClutch(t);
+        }
+
+        void MoveClutch(double t)
+        {
+            double x = t - shiftStart;
+            if (x < opening)
+            {
+                Clutch = 0.5 * (1.0 + Math.Cos(Math.PI * x / opening));
+                return;
+            }
+            Gear = nextGear;
+            x -= opening + rest;
+            if (x < closing)
+            {
+                Clutch = 0.5 * (1.0 - Math.Cos(Math.PI * Math.Max(x, 0.0) / closing));
+                return;
+            }
+            Clutch = 1.0;
+            shiftStart = double.NaN;
+            nextShiftOk = t + 0.2;
         }
 
         void Engine(double wAxle, double throttle, double oilTemp, double boost, out double torque, out double inertia,
@@ -197,7 +245,7 @@ namespace Rosel.VehicleDynamics
             double way = Gear < 0 ? -1.0 : 1.0;
             double ratio = (Gear < 0 ? P.reverse_ratio : P.gear_ratios[Gear - 1]) * P.final_drive;
             rpm = Math.Max(way * wAxle, 0.0) * ratio * RadToRpm;
-            if (Shifting) return;
+            if (Clutch <= 0.0) return;
             // First and reverse pull away on a slipping clutch; higher gears only keep the engine from stalling
             double idle = Math.Min(P.idle_rpm, P.launch_rpm);
             double hold = idle + (Gear <= 1 ? throttle * (P.launch_rpm - idle) : 0.0);
@@ -212,9 +260,10 @@ namespace Rosel.VehicleDynamics
             }
             T *= derate;
             if (!clutchSlips) T -= (1.0 - throttle) * P.engine_drag_nm;
+            T *= Clutch;
             power = Math.Max(T, 0.0) * rpm / RadToRpm;
             double eff = T >= 0 ? P.drivetrain_eff : 1.0 / P.drivetrain_eff;
-            inertia = clutchSlips ? 0.0 : P.engine_inertia * ratio * ratio;
+            inertia = clutchSlips ? 0.0 : P.engine_inertia * ratio * ratio * Clutch;
             torque = way * T * ratio * eff;
         }
 
@@ -342,7 +391,17 @@ namespace Rosel.VehicleDynamics
                 double sx = s[SX + i], sy = s[SY + i];
                 if (V < VLow && Fz[i] > 0.0)
                 {
-                    double kv = KvLow * 0.5 * (1.0 + Math.Cos(Math.PI * V / VLow)) / t.CorneringStiffness(Fz[i]);
+                    double slow = 0.5 * (1.0 + Math.Cos(Math.PI * V / VLow));
+                    // A sliding tire holds no more deflection than at its peak force; without this limit a car
+                    // that stops with locked wheels is thrown back
+                    double stretched = sx * t.slip_stiffness_x, total = Math.Sqrt(stretched * stretched + sy * sy);
+                    if (total > peakSlip[i])
+                    {
+                        double ease = slow * (1.0 - peakSlip[i] / total) / TreadEase;
+                        d[SX + i] -= ease * sx;
+                        d[SY + i] -= ease * sy;
+                    }
+                    double kv = KvLow * slow / t.CorneringStiffness(Fz[i]);
                     sx += kv * slideX / t.slip_stiffness_x;
                     sy += kv * slideY;
                 }
@@ -500,11 +559,7 @@ namespace Rosel.VehicleDynamics
         }
 
         /// <summary>Call once per step before the driver aids: picks the gear. pedal: the driver's throttle 0..1.</summary>
-        public void BeginStep(double t, double[] s, double pedal)
-        {
-            UpdateGearbox(t, s, pedal);
-            Shifting = t < shiftUntil;
-        }
+        public void BeginStep(double t, double[] s, double pedal) => UpdateGearbox(t, s, pedal);
 
         /// <summary>Advance s by one Runge-Kutta (RK4) step. o describes the start of the step.</summary>
         public void Integrate(double[] s, double steer, double throttle, double[] brake, double dt, Telemetry o)

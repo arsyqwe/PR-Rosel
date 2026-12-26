@@ -65,7 +65,9 @@ static class Program
         var data = new double[raw.Length / 8];
         Buffer.BlockCopy(raw, 0, data, 0, raw.Length);
         int rows = data.Length / Columns, n = FourWheelModel.StateCount;
-        VehicleSimulation sim = Create(Settings(file));
+        Dictionary<string, string> cfg = Settings(file);
+        VehicleSimulation sim = Create(cfg);
+        double reverse = Second(cfg, "reverse_at"), drive = Second(cfg, "drive_at");
         double worst = 0, largest = 0, signals = 0;
         int where = 0, gearErrors = 0;
         for (int row = 0; row < rows; row++)
@@ -77,6 +79,7 @@ static class Program
                 if (!(e <= worst)) { worst = e; where = i; }
                 largest = Math.Max(largest, Math.Abs(real));
             }
+            if (sim.Time >= reverse) sim.Model.SelectGear(sim.Time >= drive ? (int?)null : -1);
             sim.Step(data[o], data[o + 1], data[o + 2]);
             signals = Math.Max(signals, Math.Abs(sim.Telemetry.rpm - data[o + 3 + n]) / 1000.0);
             signals = Math.Max(signals, Math.Abs(sim.Telemetry.steerTorque - data[o + 5 + n]));
@@ -85,6 +88,9 @@ static class Program
         Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "RESULT {0} rows={1} state={2:E2} index={3} signals={4:E2} gear={5}",
             Path.GetFileNameWithoutExtension(file), rows, worst, where, signals, gearErrors));
     }
+
+    static double Second(Dictionary<string, string> cfg, string key) =>
+        cfg.TryGetValue(key, out string v) ? double.Parse(v, CultureInfo.InvariantCulture) : double.PositiveInfinity;
 
     static void Speed(string file)
     {

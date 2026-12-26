@@ -46,7 +46,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
             throttle = Mathf.MoveTowards(throttle, Axis(k, Key.W, Key.UpArrow), PedalRate * Time.deltaTime);
             brake = Mathf.MoveTowards(brake, Axis(k, Key.S, Key.DownArrow), PedalRate * Time.deltaTime);
 
-            float s = steer, gas = throttle, stop = brake;
+            double speed = sim.State[FourWheelModel.VX];
+            float s = steer, gas = throttle, stop = brake * LastMetres(speed);
             if (pad != null)
             {
                 float stick = pad.leftStick.x.ReadValue();
@@ -56,7 +57,6 @@ namespace Rosel.VehicleDynamics.DriveDemo
             }
             if (k != null && k.spaceKey.isPressed) stop = 1f;
 
-            double speed = sim.State[FourWheelModel.VX];
             bridge.Steer = -s * MaxSteer(sim.Model.P, speed);
             bridge.Throttle = gas;
             bridge.Brake = stop;
@@ -69,12 +69,12 @@ namespace Rosel.VehicleDynamics.DriveDemo
             }
 
             FourWheelModel m = sim.Model;
-            if (Pressed(k, Key.M)) m.SelectGear(m.FixedGear == null ? Math.Max(1, m.Gear) : (int?)null, speed);
-            if (Pressed(k, Key.R) && Math.Abs(speed) < 1.0) m.SelectGear(m.Gear < 0 ? (int?)null : -1, speed);
+            if (Pressed(k, Key.M)) m.SelectGear(m.FixedGear == null ? Math.Max(1, m.Gear) : (int?)null);
+            if (Pressed(k, Key.R) && Math.Abs(speed) < 1.0) m.SelectGear(m.FixedGear < 0 ? (int?)null : -1);
             bool up = Pressed(k, Key.E) || (pad != null && pad.rightShoulder.wasPressedThisFrame);
             bool down = Pressed(k, Key.Q) || (pad != null && pad.leftShoulder.wasPressedThisFrame);
-            if (m.FixedGear != null && m.Gear > 0 && up != down)
-                m.SelectGear(Math.Max(1, Math.Min(m.P.gear_ratios.Length, m.Gear + (up ? 1 : -1))), speed);
+            if (m.FixedGear > 0 && up != down)
+                m.SelectGear(Math.Max(1, Math.Min(m.P.gear_ratios.Length, m.FixedGear.Value + (up ? 1 : -1))));
         }
 
         /// <summary>Largest road-wheel angle (rad) a key press asks for. Full lock when parking; at speed
@@ -84,6 +84,10 @@ namespace Rosel.VehicleDynamics.DriveDemo
             double corner = p.wheelbase * VehicleParams.G / Math.Max(speed * speed, 1.0);
             return Math.Min(p.max_steer_deg * Math.PI / 180.0, corner + 0.10);
         }
+
+        /// <summary>Share of the brake a key gives. Drivers ease the pedal just before the car stands, which a key cannot do;
+        /// at full brake the car would rock on its tires. Space and the gamepad are not eased.</summary>
+        public static float LastMetres(double speed) => Mathf.Lerp(0.25f, 1f, (float)Math.Abs(speed) / 3f);
 
         /// <summary>On, sport, off, on. Sport also gives the traction control more room.</summary>
         public static void NextEspMode(DriverAids a)
