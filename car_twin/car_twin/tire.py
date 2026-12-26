@@ -70,6 +70,19 @@ class TireParams:
         the range it was measured in (examples/tire_warmup.py)."""
         return math.exp(self.roll_temp * (45.0 - min(max(T, 24.0), 45.0)))
 
+    def peak_slip(self) -> float:
+        """Total slip (cornering scale) with the most force; infinite if the curve never drops."""
+        if self.C <= 1.0:
+            return math.inf
+        top, lo, hi = math.tan(math.pi / (2.0 * self.C)), 0.0, 1e3
+        for _ in range(60):
+            x = 0.5 * (lo + hi)
+            if x - self.E * (x - math.atan(x)) < top:
+                lo = x
+            else:
+                hi = x
+        return hi / self.B
+
     def thermal_grip(self, T: float, T_body: float = None) -> float:
         """Grip multiplier (0.5..1) from surface temperature and pressure (T_body; None = T)."""
         g_T = 1.0 - self.grip_loss_temp * ((T - self.T_opt) / 50.0) ** 2

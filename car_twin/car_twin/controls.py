@@ -17,7 +17,8 @@ from .fourwheel import R, SY, VX, VY, W
 
 class DriverAids:
     # Slip control (ABS and TCS). Slip targets sit a little below the tire's peak.
-    TARGET_SLIP = 0.15
+    PEAK_SHARE = 0.8        # judgement: 98% of the grip with much less sliding heat
+    MAX_SLIP = 0.15         # lengthwise, for tires whose force curve has no clear peak
     KP, KI = 4.0, 25.0
     MIN_SPEED = 1.5         # m/s, ABS lets the wheels stop below this
     # Stability control
@@ -32,6 +33,8 @@ class DriverAids:
         self.m, self.abs, self.tcs, self.esp = model, abs, tcs, esp
         p = model.p
         self.tire_radius = [t.radius for t in model.tires]
+        self.slip_scale = [t.slip_stiffness_x for t in model.tires]
+        self.slip_limit = [min(self.PEAK_SHARE * t.peak_slip(), self.MAX_SLIP * t.slip_stiffness_x) for t in model.tires]
         cf = 2 * p.tire_front.cornering_stiffness(model.Fz0[0])
         cr = 2 * p.tire_rear.cornering_stiffness(model.Fz0[2])
         self.understeer = max(0.0, p.mass / p.wheelbase * (p.b / cf - p.a / cr))
@@ -49,9 +52,9 @@ class DriverAids:
         self.reset()
         return lambda t, s: self._step(t, s, *driver(t, s))
 
-    def _slip_target(self, sy):
+    def _slip_target(self, i, sy):
         """Leave room for cornering: total slip, not just lengthwise slip, is limited."""
-        return max(0.04, math.sqrt(max(0.0, self.TARGET_SLIP ** 2 - sy * sy)))
+        return max(0.04, math.sqrt(max(0.0, self.slip_limit[i] ** 2 - sy * sy)) / self.slip_scale[i])
 
     def _yaw_moment(self, s, steer, dt):
         """Corrective yaw moment (N m) that brings the car back to the driver's intent."""
@@ -99,7 +102,7 @@ class DriverAids:
                 c, sn = (math.cos(steer), math.sin(steer)) if i < 2 else (1.0, 0.0)
                 hub = (s[VX] - m.y[i] * s[R]) * c + (s[VY] + m.x[i] * s[R]) * sn
                 slip = (hub - wheel_speed[i]) / max(abs(hub), 1.0)
-                error = self._slip_target(s[SY + i]) - slip
+                error = self._slip_target(i, s[SY + i]) - slip
                 lim = self.brake_limit[i] + self.KI * error * dt
                 self.brake_limit[i] = max(0.0, min(want + 0.05, lim))
                 allowed = max(0.0, self.brake_limit[i] + self.KP * error)
@@ -115,7 +118,7 @@ class DriverAids:
             i = 2 if way * wheel_speed[2] > way * wheel_speed[3] else 3
             hub = s[VX] - m.y[i] * s[R]
             slip = way * (wheel_speed[i] - hub) / max(abs(wheel_speed[i]), 3.0)
-            error = self._slip_target(s[SY + i]) - slip
+            error = self._slip_target(i, s[SY + i]) - slip
             lim = self.throttle_limit + self.KI * 0.4 * error * dt
             self.throttle_limit = max(0.0, min(throttle + 0.05, lim))
             allowed = max(0.0, self.throttle_limit + self.KP * error)
