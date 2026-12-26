@@ -13,8 +13,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         [SerializeField] Renderer body;
         [Tooltip("Place of the brake light material on the body")]
         [SerializeField] int brakeLight;
-        [SerializeField, ColorUsage(false, true)] Color tailLight = new Color(0.9f, 0.02f, 0.02f);
-        [SerializeField, ColorUsage(false, true)] Color braking = new Color(7f, 0.15f, 0.1f);
+        [SerializeField, ColorUsage(false, true)] Color tailLight = new Color(0.5f, 0.01f, 0.01f);
+        [SerializeField, ColorUsage(false, true)] Color braking = new Color(7f, 0.25f, 0.15f);
 
         static readonly int Emission = Shader.PropertyToID("_EmissionColor");
         MaterialPropertyBlock glow;
