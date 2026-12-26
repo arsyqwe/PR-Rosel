@@ -44,6 +44,7 @@ CASES = {
     "corvette_power_slide": (CORVETTE, 6, 0, 0, lambda t: (0.06 * math.sin(2 * t) if t > 2 else 0, 0.8 if t < 5 else 0, 0), {}),
     "reverse_and_stop": (COUPE, 6, 1, 0, lambda t: (0.2 if t > 1 else 0, 0.5 if t < 3 else 0, 0 if t < 3 else 0.6), dict(gear=-1)),
     "cruise_then_kickdown": (COUPE, 8, 1, 25, lambda t: (0, 0.12 if t < 3 else 1 if t < 5 else 0, 0 if t < 5 else 0.4), {}),
+    "sport_mode": (COUPE, 6, 1, 0, lambda t: (0.08 if t > 3 else 0, 1, 0), dict(sport=1)),
     "off_the_road_with_aids": (COUPE, 6, 1, 25, lambda t: (0.03 if t < 2 else -0.05, 0.3 if t < 4 else 0, 0 if t < 4 else 1), dict(grass_beyond=2.0)),
     "split_brake_no_aids": (COUPE, 4, 0, 25, lambda t: (0, 0, 0.6), dict(grass_beyond=0.0)),
     "parked_on_a_hill": (SEDAN, 3, 0, 0, lambda t: (0, 0, 0.5), dict(gear=0, slope_x=0.12)),
@@ -56,6 +57,7 @@ def record(job):
     path = ROOT / "cars" / f"{car}.json"
     cfg = dict(cfg)
     lines = [f"car={path}", f"aids={aids}", f"v0={v0}"] + [f"{k}={v}" for k, v in cfg.items()]
+    sport = bool(cfg.pop("sport", 0))
     gear, start = cfg.pop("gear", None), {k: cfg.pop(k) for k in ("T_tire", "T_oil") if k in cfg}
     env = None
     if cfg:
@@ -74,7 +76,7 @@ def record(job):
         return drive(t)
 
     # DriverAids passes the unmodified state on, so this records what C# must reproduce
-    r = m.simulate(DriverAids(m)(driver) if aids else driver, m.initial_state(v0, **start), seconds)
+    r = m.simulate(DriverAids(m, sport=sport)(driver) if aids else driver, m.initial_state(v0, **start), seconds)
     raw = np.array([drive(t) for t in r["t"]], dtype=float)
     table = np.column_stack([raw, np.array(states), r["rpm"], r["gear"], r["steer_torque"]])
     assert table.shape[1] == N_STATES + 6 and np.isfinite(table).all()

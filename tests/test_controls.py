@@ -4,6 +4,8 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -146,6 +148,24 @@ def test_brakes_hold_on_a_hill():
     assert abs(r["X"][-1]) < 0.02 and abs(r["X"][-1] - r["X"][-2000]) < 1e-4
     r = m.simulate(lambda t, s: (0, 0, 0), m.initial_state(0.0), 2.0)
     assert r["X"][-1] < -1  # and rolls away without brakes
+
+
+def test_sport_mode_allows_wheelspin_and_a_slide():
+    """ESP Sport Handling: more slip than normal, less than with everything off."""
+    spin, slide = {}, {}
+    for mode in ("on", "sport", "off"):
+        m = FourWheelModel(COUPE)
+        aids = DriverAids(m, tcs=mode != "off", esp=mode != "off", sport=mode == "sport")
+        r = m.simulate(aids(lambda t, s: (0, 1, 0)), m.initial_state(boost=0.0), 1.5)
+        spin[mode] = r["sx_RL"][500:].max()
+        m = FourWheelModel(COUPE, gear=2)
+        aids = DriverAids(m, tcs=mode != "off", esp=mode != "off", sport=mode == "sport")
+        r = m.simulate(aids(lambda t, s: (0.08, 0.2 if t < 1 else 1.0, 0)), m.initial_state(14.0), 3.0)
+        slide[mode] = abs(np.degrees(r["beta"])).max()
+    print("   wheelspin at launch: " + ", ".join(f"{k} {v:.2f}" for k, v in spin.items())
+          + "; slide angle out of a corner: " + ", ".join(f"{k} {v:.0f} deg" for k, v in slide.items()))
+    assert spin["on"] < 0.17 < 0.22 < spin["sport"] < 0.45 < spin["off"]
+    assert slide["on"] < slide["sport"] - 2 and slide["sport"] < slide["off"]
 
 
 def grass_stop(aids, kmh):

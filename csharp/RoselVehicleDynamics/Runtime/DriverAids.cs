@@ -7,10 +7,13 @@ namespace Rosel.VehicleDynamics
     {
         const double PeakShare = 0.8, MaxSlip = 0.15, Kp = 4.0, Ki = 25.0, MinSpeed = 1.5;
         const double YawDeadband = 0.06, YawGain = 12.0, BetaLimit = 0.07, BetaGain = 40.0;
+        const double SportSlip = 2.8, SportYaw = 3.0;   // room given in sport mode, relative to normal
         const double TauBrake = 0.015, TauEngine = 0.03;
         const double G = VehicleParams.G;
 
         public bool Abs = true, Tcs = true, Esp = true;
+        /// <summary>Like AMG's ESP Sport Handling: ESP and TCS allow some wheelspin and a slide.</summary>
+        public bool Sport;
         public bool AbsActive { get; private set; }
         public bool TcsActive { get; private set; }
         public bool EspActive { get; private set; }
@@ -53,8 +56,8 @@ namespace Rosel.VehicleDynamics
             return x < 0 ? -y : y;
         }
 
-        double SlipTarget(int i, double sy) =>
-            Math.Max(0.04, Math.Sqrt(Math.Max(0.0, slipLimit[i] * slipLimit[i] - sy * sy)) / m.Tires[i].slip_stiffness_x);
+        double SlipTarget(int i, double sy, double room = 1.0) =>
+            Math.Max(0.04, Math.Sqrt(Math.Max(0.0, room * slipLimit[i] * (room * slipLimit[i]) - sy * sy)) / m.Tires[i].slip_stiffness_x);
 
         double YawMoment(double[] s, double steer, double dt)
         {
@@ -65,7 +68,8 @@ namespace Rosel.VehicleDynamics
             yawRef += (wanted - yawRef) * Math.Min(1.0, dt / 0.08);
             if (v < 5.0) return 0.0;
             double betaRear = Math.Atan2(s[FourWheelModel.VY] - p.b * r, v);
-            return p.yaw_inertia * (-YawGain * Dead(r - yawRef, YawDeadband) + BetaGain * Dead(betaRear, BetaLimit));
+            double room = Sport ? SportYaw : 1.0;
+            return p.yaw_inertia * (-YawGain * Dead(r - yawRef, room * YawDeadband) + BetaGain * Dead(betaRear, room * BetaLimit));
         }
 
         /// <summary>dt = time since the previous call (0 on the first one).</summary>
@@ -118,7 +122,7 @@ namespace Rosel.VehicleDynamics
                 double way = m.Gear < 0 ? -1.0 : 1.0;
                 int i = way * wheelSpeed[2] > way * wheelSpeed[3] ? 2 : 3;
                 double hub = s[VX] - m.WheelY[i] * s[R];
-                double error = SlipTarget(i, s[SY + i]) - way * (wheelSpeed[i] - hub) / Math.Max(Math.Abs(wheelSpeed[i]), 3.0);
+                double error = SlipTarget(i, s[SY + i], Sport ? SportSlip : 1.0) - way * (wheelSpeed[i] - hub) / Math.Max(Math.Abs(wheelSpeed[i]), 3.0);
                 throttleLimit = Math.Max(0.0, Math.Min(throttle + 0.05, throttleLimit + Ki * 0.4 * error * dt));
                 double allowed = Math.Max(0.0, throttleLimit + Kp * error);
                 if (allowed < throttle) { throttle = allowed; TcsActive = true; }

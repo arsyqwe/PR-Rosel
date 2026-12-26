@@ -26,11 +26,14 @@ class DriverAids:
     YAW_GAIN = 12.0         # 1/s, yaw acceleration asked for per rad/s of error
     BETA_LIMIT = 0.07       # rad of rear-axle slide tolerated
     BETA_GAIN = 40.0        # 1/s^2
+    # Sport mode (like AMG's ESP Sport Handling; the amounts are a judgement)
+    SPORT_SLIP = 2.8        # wheelspin allowed, relative to normal: about 30%
+    SPORT_YAW = 3.0         # yaw-rate error and rear slide tolerated, relative to normal
     # Actuator delays
     TAU_BRAKE, TAU_ENGINE = 0.015, 0.03   # s
 
-    def __init__(self, model, abs=True, tcs=True, esp=True):
-        self.m, self.abs, self.tcs, self.esp = model, abs, tcs, esp
+    def __init__(self, model, abs=True, tcs=True, esp=True, sport=False):
+        self.m, self.abs, self.tcs, self.esp, self.sport = model, abs, tcs, esp, sport
         p = model.p
         self.tire_radius = [t.radius for t in model.tires]
         self.slip_scale = [t.slip_stiffness_x for t in model.tires]
@@ -52,9 +55,9 @@ class DriverAids:
         self.reset()
         return lambda t, s: self._step(t, s, *driver(t, s))
 
-    def _slip_target(self, i, sy):
+    def _slip_target(self, i, sy, room=1.0):
         """Leave room for cornering: total slip, not just lengthwise slip, is limited."""
-        return max(0.04, math.sqrt(max(0.0, self.slip_limit[i] ** 2 - sy * sy)) / self.slip_scale[i])
+        return max(0.04, math.sqrt(max(0.0, (room * self.slip_limit[i]) ** 2 - sy * sy)) / self.slip_scale[i])
 
     def _yaw_moment(self, s, steer, dt):
         """Corrective yaw moment (N m) that brings the car back to the driver's intent."""
@@ -69,8 +72,9 @@ class DriverAids:
         dead = lambda x, d: math.copysign(max(0.0, abs(x) - d), x)
         beta_rear = math.atan2(s[VY] - p.b * s[R], v)
         # Rear sliding out to the right (beta_rear < 0) means the car is rotating too far left
-        return p.yaw_inertia * (-self.YAW_GAIN * dead(s[R] - self.r_ref, self.YAW_DEADBAND)
-                                + self.BETA_GAIN * dead(beta_rear, self.BETA_LIMIT))
+        room = self.SPORT_YAW if self.sport else 1.0
+        return p.yaw_inertia * (-self.YAW_GAIN * dead(s[R] - self.r_ref, room * self.YAW_DEADBAND)
+                                + self.BETA_GAIN * dead(beta_rear, room * self.BETA_LIMIT))
 
     def _step(self, t, s, steer, throttle, brake):
         dt = 0.0 if self.t is None else max(0.0, t - self.t)
@@ -119,7 +123,7 @@ class DriverAids:
             i = 2 if way * wheel_speed[2] > way * wheel_speed[3] else 3
             hub = s[VX] - m.y[i] * s[R]
             slip = way * (wheel_speed[i] - hub) / max(abs(wheel_speed[i]), 3.0)
-            error = self._slip_target(i, s[SY + i]) - slip
+            error = self._slip_target(i, s[SY + i], self.SPORT_SLIP if self.sport else 1.0) - slip
             lim = self.throttle_limit + self.KI * 0.4 * error * dt
             self.throttle_limit = max(0.0, min(throttle + 0.05, lim))
             allowed = max(0.0, self.throttle_limit + self.KP * error)

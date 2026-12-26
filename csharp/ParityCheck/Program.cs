@@ -44,7 +44,9 @@ static class Program
         }
         int? gear = cfg.ContainsKey("gear") ? (int)D("gear", 0) : (int?)null;
         double? tire = cfg.ContainsKey("T_tire") ? D("T_tire", 0) : (double?)null;
-        return new VehicleSimulation(new FourWheelModel(p, gear, env), cfg["aids"] == "1", D("v0", 0), tire, D("T_oil", 90));
+        var sim = new VehicleSimulation(new FourWheelModel(p, gear, env), cfg["aids"] == "1", D("v0", 0), tire, D("T_oil", 90));
+        if (sim.Aids != null) sim.Aids.Sport = D("sport", 0) == 1;
+        return sim;
     }
 
     static void Compare(string file)
