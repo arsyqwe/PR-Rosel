@@ -115,10 +115,10 @@ namespace Rosel.VehicleDynamics.DriveDemo
                 bool median = k >= 2 * Outside;
                 if (median && bare && k % 5 > 0) continue;
                 float far = R(0f, 1f);
-                float d = median ? R(-middle, middle) : (k < Outside ? 1f : -1f) * (gap + road.OuterEdge(station, k < Outside ? 1 : -1) + 0.5f + 24f * far * Mathf.Sqrt(far));
+                float d = median ? R(-middle, middle) : (k < Outside ? 1f : -1f) * (gap + road.OuterEdge(station, k < Outside ? 1 : -1) + 0.5f + 44f * far * far);
                 Vector2 p = road.Middle(station) + new Vector2(ahead.y, -ahead.x) * d + ahead * R(0f, (float)road.Spacing);
                 if (road.ToSideRoad(p.x, p.y, out _) < 0.8) continue;   // an empty matrix draws nothing
-                float tall = median ? R(0.15f, 0.35f) : R(0.22f, 0.52f);
+                float tall = median ? R(0.15f, 0.35f) : R(0.22f, 0.52f) * (1f - 0.6f * far);
                 tufts[k] = Matrix4x4.TRS(new Vector3(p.x, (float)road.Height(p.x, p.y) - 0.04f, p.y),
                     Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(R(1.1f, 2.1f), tall, R(1.1f, 2.1f)));
             }
