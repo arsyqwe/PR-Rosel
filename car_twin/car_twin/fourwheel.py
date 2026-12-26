@@ -30,6 +30,7 @@ WHEELS = ("FL", "FR", "RL", "RR")
 
 V_LOW = 2.5      # m/s, below this the tire gets extra damping (it is a pure spring at rest)
 KV_LOW = 3000.0  # N s/m, that damping at standstill
+DEMAND_FADE = 4.0  # s, how long the automatic remembers a hard driven car (judgement)
 BRAKE_WINDUP = 0.02  # rad, elastic wind-up before a brake slides; lets it hold a stopped car
 RAD_S_TO_RPM = 60.0 / (2.0 * math.pi)
 
@@ -54,6 +55,8 @@ class FourWheelModel:
         self.gear = gear if gear is not None else 1
         self.shift_until = -1.0
         self.next_shift_ok = 0.0
+        self.demand, self.demand_t = 0.0, None   # what the automatic remembers of the throttle pedal
+        self.pedal = None
 
         self.x = (p.a, p.a, -p.b, -p.b)
         tf, tr = p.track_front / 2, p.track_rear / 2
@@ -88,6 +91,7 @@ class FourWheelModel:
         if self.fixed_gear is None:
             self.gear = self._best_gear(v)
         self.shift_until, self.next_shift_ok = -1.0, 0.0
+        self.demand, self.demand_t = 0.0, None
         return s
 
     # -------------------------------------------------------------- drivetrain
@@ -106,17 +110,39 @@ class FourWheelModel:
     def _best_gear(self, v):
         return max(range(1, len(self.p.gear_ratios) + 1), key=lambda g: self._gear_force(g, v))
 
-    def _update_gearbox(self, t, s):
-        """Performance shifting: change when another gear pulls 3% harder. Uses driven-wheel
+    def _cruise_gear(self, v, best):
+        """Gear for the present demand: from the highest one that keeps cruise_rpm (light throttle) to
+        the strongest one (nearly full throttle). The 10% bands keep it from changing back and forth."""
+        p = self.p
+        per_ratio = max(v, 0.0) / p.tire_rear.radius * p.final_drive * RAD_S_TO_RPM
+        share = max(0.0, min(1.0, (self.demand - 0.1) / 0.8))
+        wanted = p.cruise_rpm + share * (per_ratio * p.gear_ratios[best - 1] - p.cruise_rpm)
+        highest = lambda rpm: max([g + 1 for g, x in enumerate(p.gear_ratios) if per_ratio * x >= rpm], default=best)
+        return max(min(self.gear, highest(0.9 * wanted)), highest(1.1 * wanted))
+
+    def _update_gearbox(self, t, s, pedal=1.0):
+        """Change when another gear pulls 3% harder; at part throttle also to save revs. Uses driven-wheel
         speed (what the engine sees), capped so a burnout does not run up through the gears."""
+        pedal = max(0.0, min(1.0, pedal))
+        first = self.demand_t is None
+        # Rises with the pedal, fades slowly: the gear is held while braking for a corner
+        fade = 0.0 if first else (t - self.demand_t) / DEMAND_FADE
+        self.demand, self.demand_t = max(pedal, self.demand * (1.0 - fade)), t
         if self.fixed_gear is not None or t < self.next_shift_ok:
             return
         v = min((s[W + 2] + s[W + 3]) / 2 * self.p.tire_rear.radius, 1.25 * s[VX] + 2.0)
         best = self._best_gear(v)
-        if best != self.gear and self._gear_force(best, v) > 1.03 * self._gear_force(self.gear, v):
-            self.gear = best
-            self.shift_until = t + self.p.shift_time
-            self.next_shift_ok = self.shift_until + 0.2
+        if self.p.cruise_rpm > 0.0 and self.demand < 0.9:
+            stronger = best > self.gear and self._gear_force(best, v) > 1.03 * self._gear_force(self.gear, v)
+            new = self._cruise_gear(v, best)
+            new = max(new, best) if stronger else new
+        else:
+            new = best if self._gear_force(best, v) > 1.03 * self._gear_force(self.gear, v) else self.gear
+        if new != self.gear:
+            self.gear = new
+            if not first:   # a run may start in the right gear
+                self.shift_until = t + self.p.shift_time
+                self.next_shift_ok = self.shift_until + 0.2
 
     def _engine(self, w_axle, throttle, T_oil, shifting):
         """Return (axle torque, engine inertia seen at the axle, rpm, engine power)."""
@@ -128,8 +154,11 @@ class FourWheelModel:
         rpm = max(way * w_axle, 0.0) * ratio * RAD_S_TO_RPM
         if shifting:
             return 0.0, 0.0, rpm, 0.0
-        clutch_slips = rpm < p.launch_rpm
-        rpm_e = max(rpm, p.launch_rpm)
+        # First and reverse pull away on a slipping clutch; higher gears only keep the engine from stalling
+        idle = min(p.idle_rpm, p.launch_rpm)
+        hold = idle + (throttle * (p.launch_rpm - idle) if self.gear <= 1 else 0.0)
+        clutch_slips = rpm < hold
+        rpm_e = max(rpm, hold)
         derate = max(0.5, 1.0 - max(0.0, T_oil - p.oil_limit) / 40.0)
         torque = throttle * self._full_torque(rpm_e) * derate
         if not clutch_slips:
@@ -308,7 +337,8 @@ class FourWheelModel:
         # --- Oil ---------------------------------------------------------------------------
         cooler = max(p.oil_leak, min(1.0, (s[T_OIL] - p.oil_thermostat) / p.oil_thermostat_range))
         cooling = cooler * (p.oil_cool_base + p.oil_cool_speed * abs(vx)) * (s[T_OIL] - env.T_air)
-        d[T_OIL] = (p.oil_heat_fraction * P_engine - cooling) / p.oil_heat_capacity
+        friction = p.engine_drag_nm * rpm / RAD_S_TO_RPM
+        d[T_OIL] = (p.oil_heat_fraction * P_engine + p.oil_friction_share * friction - cooling) / p.oil_heat_capacity
 
         info = {"ax": ax, "ay": ay, "beta": math.atan2(vy, max(vx, 0.5)),
                 "gear": self.gear, "rpm": rpm, "F_drag": F_drag, "J_engine_axle": J_eng,
@@ -332,9 +362,10 @@ class FourWheelModel:
         states, log = [], {k: [] for k in ("t", "steer", "throttle", "brake")}
         for n in range(int(round(t_end / dt)) + 1):
             t = n * dt
-            self._update_gearbox(t, s)
+            self.pedal = None
+            u = driver(t, s)   # driver aids leave the untouched pedal position in self.pedal
+            self._update_gearbox(t, s, u[1] if self.pedal is None else self.pedal)
             shifting = t < self.shift_until
-            u = driver(t, s)
             k1, info = self.derivatives(s, u, shifting)
             states.append(s)
             for k, v in zip(("t", "steer", "throttle", "brake"), (t, u[0], u[1], np.mean(u[2]))):

@@ -273,7 +273,8 @@ def test_oil_temperature_and_ram_air_cooling():
         s = m.initial_state(v, T_oil=110.0)
         d, info = m.derivatives(s, (0, 1, 0))
         hA = C63.oil_cool_base + C63.oil_cool_speed * v
-        close(d[T_OIL], (C63.oil_heat_fraction * info["P_engine"] - hA * 90.0) / C63.oil_heat_capacity,
+        friction = C63.oil_friction_share * C63.engine_drag_nm * info["rpm"] * 2 * math.pi / 60
+        close(d[T_OIL], (C63.oil_heat_fraction * info["P_engine"] + friction - hA * 90.0) / C63.oil_heat_capacity,
               1e-9, f"oil heating at {v * 3.6:.0f} km/h (K/s)")
         rate[v] = hA
     assert rate[60.0] > rate[40.0]
@@ -313,6 +314,69 @@ def test_tire_warm_up_matches_a_measured_tire():
     # On a car at constant speed the tire settled at 42.7 and 46.6 degC: not used in the fit
     for kmh, T in ((80, 42.7), (105, 46.6)):
         assert rate(T - 3, kmh) > 0 > rate(T + 3, kmh), f"{kmh} km/h"
+
+
+def hold(kmh):
+    return lambda t, s: (0, max(0.0, min(1.0, 0.1 + 0.3 * (kmh / 3.6 - s[VX]))), 0)
+
+
+def oil_minutes(kmh, start, end=80.0):
+    """Minutes to warm the oil at a steady speed, from the heating rate at a few oil temperatures."""
+    temps = np.linspace(start, end, 5)
+    rate = []
+    for T in temps:
+        m = FourWheelModel(COUPE, env=Environment(T_air=start))
+        r = m.simulate(hold(kmh), m.initial_state(kmh / 3.6, T_oil=T), 2.0)
+        rate.append((r["T_oil"][-1] - r["T_oil"][1000]) / (r["t"][-1] - r["t"][1000]))
+    assert min(rate) > 0, rate
+    return float(np.trapezoid(1 / np.array(rate), temps)) / 60
+
+
+def test_oil_warms_up_in_minutes():
+    """City traffic, another petrol car: oil warm after about 10 min in summer and 14 min in winter
+    (SAE 2005-01-3896, read second-hand). oil_friction_share is fitted to the summer figure only."""
+    summer, winter = oil_minutes(50, 20.0), oil_minutes(50, 0.0)
+    print(f"   oil to 80 degC at 50 km/h: {summer:.1f} min from 20 degC (measured about 10), {winter:.1f} min from 0 degC (about 14)")
+    assert 8 < summer < 12 and 11 < winter < 17
+
+
+def test_cruising_uses_a_high_gear():
+    """EPA road-load data: 29.6 engine rpm per mph in 7th gear, on 285/30 R19 tires. Ours are 285/30 R20,
+    one inch (25.4 mm) larger in diameter, so they turn slower by the ratio of the unloaded sizes."""
+    r = FourWheelModel(COUPE).simulate(hold(120), FourWheelModel(COUPE).initial_state(120 / 3.6), 4.0)
+    assert r["gear"][-1] == 7
+    size = (19 * 25.4 + 2 * 85.5) / (20 * 25.4 + 2 * 85.5)
+    close(r["rpm"][-1], 29.6 * size * r["vx"][-1] * 3.6 / 1.609344, 0.02, "engine speed at 120 km/h (rpm)")
+    for kmh in (30, 50, 80, 100, 160):
+        m = FourWheelModel(COUPE)
+        r = m.simulate(hold(kmh), m.initial_state(kmh / 3.6), 6.0)
+        shifts = np.count_nonzero(np.diff(r["gear"][1000:]))
+        print(f"   {kmh} km/h: gear {r['gear'][-1]:.0f}, {r['rpm'][-1]:.0f} rpm")
+        assert shifts <= 1 and r["rpm"][-1] > 1000 and (r["rpm"][-1] < 2600 or r["gear"][-1] == 7)   # 7 is the top gear
+
+
+def test_pedal_beyond_its_stop_is_full_throttle():
+    """A speed controller may ask for more than 1; the gearbox must treat that as 1."""
+    gears = []
+    for full in (1.0, 7.0):
+        m = FourWheelModel(COUPE)
+        gears.append(m.simulate(lambda t, s: (0, full if t < 1 else 0.1, 0), m.initial_state(15.0), 6.0)["gear"])
+    assert np.array_equal(*gears)
+
+
+def test_full_throttle_kicks_down_and_braking_holds_the_gear():
+    cruise = hold(80)
+    m = FourWheelModel(COUPE)
+    r = m.simulate(lambda t, s: cruise(t, s) if t < 2 else (0, 1, 0), m.initial_state(80 / 3.6), 5.0)
+    best = FourWheelModel(COUPE)
+    q = best.simulate(lambda t, s: (0, 1, 0), best.initial_state(80 / 3.6), 3.0)
+    lost = (np.argmax(q["vx"] > 110 / 3.6) - (np.argmax(r["vx"] > 110 / 3.6) - 2000)) / -1000
+    print(f"   80-110 km/h from cruising: gear {r['gear'][1990]:.0f} -> {r['gear'][2300]:.0f}, {lost:.2f} s later than in the right gear")
+    assert r["gear"][2300] < r["gear"][1990] and 0 < lost < 0.35
+    # Braking for a corner after full throttle must not change up
+    m = FourWheelModel(COUPE)
+    r = m.simulate(lambda t, s: (0, 1, 0) if t < 3 else (0, 0, 0.3), m.initial_state(20.0), 5.0)
+    assert r["gear"][3000:].max() <= r["gear"][2999]
 
 
 def test_corner_heats_the_surface_long_before_the_body():

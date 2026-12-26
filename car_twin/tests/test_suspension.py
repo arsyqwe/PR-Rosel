@@ -145,8 +145,8 @@ def test_ackermann_points_both_front_wheels_at_one_centre():
 
 def test_steering_torque_builds_then_fades():
     """The self-aligning torque drops before the front tires reach their limit: the
-    'light steering' that warns a driver."""
-    m = FourWheelModel(P)
+    'light steering' that warns a driver. Fixed gear: a shift would jolt the car at the limit."""
+    m = FourWheelModel(P, gear=2)
     r = m.simulate(lambda t, s: (0.03 * t, 0.2 + 0.5 * (20 - s[VX]), 0), m.initial_state(20.0), 5.0)
     i, j = int(np.argmax(r["steer_torque"])), int(np.argmax(r["ay"]))
     print(f"   torque peaks at {r['ay'][i] / G:.2f} g ({r['steer_torque'][i]:.0f} Nm before power assist), grip at {r['ay'][j] / G:.2f} g")

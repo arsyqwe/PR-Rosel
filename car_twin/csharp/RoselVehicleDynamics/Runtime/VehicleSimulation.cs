@@ -1,3 +1,5 @@
+using System;
+
 namespace Rosel.VehicleDynamics
 {
     /// <summary>
@@ -28,7 +30,7 @@ namespace Rosel.VehicleDynamics
         /// <summary>Advance 1 ms. steer: road-wheel angle (rad, left positive); pedals 0..1.</summary>
         public void Step(double steer, double throttle, double brake)
         {
-            Model.BeginStep(Time, State);
+            Model.BeginStep(Time, State, Math.Max(0.0, Math.Min(1.0, throttle)));
             double[] brakes = pedal;
             if (Aids != null)
             {
