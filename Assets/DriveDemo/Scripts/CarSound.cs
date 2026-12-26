@@ -56,17 +56,12 @@ namespace Rosel.VehicleDynamics.DriveDemo
         double crank, chirp;
         float rpm = IdleRpm, load, squeal, speed, volume, wind, hiss;
 
-        /// <summary>Engine speed to show and hear. While the clutch slips the model holds the engine at launch
-        /// rpm, also with no throttle; a real engine then follows the wheels or idles.</summary>
+        /// <summary>Engine speed to show and hear. In neutral the model has no engine speed: rev with the pedal.</summary>
         public static float EngineRpm(VehicleSimulation sim, double throttle)
         {
             VehicleParams p = sim.Model.P;
-            float rpm = (float)sim.Telemetry.rpm, launch = (float)p.launch_rpm;
-            if (rpm > launch) return rpm;
-            int gear = sim.Telemetry.gear;
-            double ratio = gear == 0 ? 0.0 : (gear < 0 ? p.reverse_ratio : p.gear_ratios[gear - 1]) * p.final_drive;
-            float wheels = (float)(Math.Abs(sim.State[FourWheelModel.VX]) / p.tire_rear.radius * ratio * 60.0 / (2.0 * Math.PI));
-            return Mathf.Max(Mathf.Lerp(IdleRpm, launch, 3f * (float)throttle), Mathf.Min(wheels, launch));
+            if (sim.Telemetry.gear != 0) return Mathf.Max(IdleRpm, (float)sim.Telemetry.rpm);
+            return Mathf.Lerp(IdleRpm, (float)p.launch_rpm, 3f * (float)throttle);
         }
 
         public void Listen(VehicleSimulation sim, double throttle)
