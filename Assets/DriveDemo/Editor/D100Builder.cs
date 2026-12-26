@@ -167,7 +167,7 @@ public static partial class DriveDemoScene
             m.SetTexture($"_{name}Cover", Satellite(name.ToLowerInvariant() + "_cover.png", false));
             m.SetVector($"_{name}Area", new Vector4(area.x, area.y, area.width, area.height));
         }
-        m.SetColor("_Tint", new Color(0.90f, 0.87f, 0.85f));
+        m.SetColor("_Tint", new Color(0.70f, 0.735f, 0.60f))   /* the pictures of the road are from June, greener than the map */;
         m.SetTexture("_Grass", Picture("Meadow.jpg"));
         m.SetTexture("_GrassNormal", Picture("MeadowNormal.png", normal: true));
         m.SetTexture("_Soil", Picture("Field.jpg"));
@@ -203,13 +203,13 @@ public static partial class DriveDemoScene
     static void Carriageways(Transform root, HillRoad road)
     {
         const float wide = 2f * HillRoad.Lane + HillRoad.InnerShoulder + HillRoad.OuterShoulder;
-        Material tarmac = Worn("Road", 1, new Color(0.40f, 0.40f, 0.40f), new Vector2(wide, 12f), 0.22f);
+        Material tarmac = Worn("Road", 1, new Color(0.285f, 0.275f, 0.272f), new Vector2(wide, 12f), 0.22f);
         Material verge = Scanned(D100Generated, "Verge", "Gravel.jpg", "GravelNormal.png", 0.05f);
         Material median = Scanned(D100Generated, "Median", "Meadow.jpg", "MeadowNormal.png", 0.05f);
-        verge.color = new Color(0.78f, 0.78f, 0.76f);
-        median.color = new Color(0.56f, 0.52f, 0.46f);
+        verge.color = new Color(0.86f, 0.82f, 0.76f);
+        median.color = new Color(0.50f, 0.50f, 0.38f);
         Material sand = Scanned(D100Generated, "Sand", "Gravel.jpg", "GravelNormal.png", 0.05f);
-        sand.color = new Color(0.86f, 0.83f, 0.78f);
+        sand.color = new Color(1.0f, 0.96f, 0.95f);
         for (int from = 0, to; from < road.Count - 1; from = to)      // soil and grass between kerbs, sand between rails
         {
             HillRoad.Edge kind = road.EdgeAt(from, 1, false);
@@ -257,7 +257,7 @@ public static partial class DriveDemoScene
     /// Open where a side road joins; heights and post spacing are estimates.</summary>
     static void Rails(Transform root, HillRoad road)
     {
-        Material metal = PaintIn(D100Generated, "Steel", new Color(0.34f, 0.33f, 0.31f), 0.2f);
+        Material metal = PaintIn(D100Generated, "Steel", new Color(0.50f, 0.50f, 0.48f), 0.32f);
         metal.SetFloat("_Metallic", 0.2f);
         metal.SetFloat("_Cull", 0f);                              // the rail is a single sheet, seen from both sides
         metal.doubleSidedGI = true;

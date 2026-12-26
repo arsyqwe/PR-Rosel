@@ -21,6 +21,7 @@ public static partial class DriveDemoScene
         if (box == null) AssetDatabase.CreateAsset(box = new Material(Shader.Find("Skybox/Cubemap")), skyPath);
         box.SetTexture("_Tex", sky);
         box.SetFloat("_Exposure", 1f);
+        box.SetColor("_Tint", new Color(0.47f, 0.495f, 0.59f, 0.5f));  // clear June sky; only what is seen, the light stays as measured
         EditorUtility.SetDirty(box);
 
         var sun = new GameObject("Sun").AddComponent<Light>();
@@ -114,15 +115,15 @@ public static partial class DriveDemoScene
             AssetDatabase.AddObjectToAsset(c, profile);
             return c;
         }
-        Add<Tonemapping>().mode.Override(TonemappingMode.ACES);
+        Add<Tonemapping>().mode.Override(TonemappingMode.Neutral);
         var bloom = Add<Bloom>();
         bloom.threshold.Override(1.2f);
         bloom.intensity.Override(0.25f);
         bloom.scatter.Override(0.6f);
         var colour = Add<ColorAdjustments>();
-        colour.postExposure.Override(0.25f);
-        colour.contrast.Override(8f);
-        colour.saturation.Override(2f);
+        colour.postExposure.Override(0.22f);
+        colour.contrast.Override(24f);
+        colour.saturation.Override(6f);
         Add<Vignette>().intensity.Override(0.18f);
         EditorUtility.SetDirty(profile);
         return profile;

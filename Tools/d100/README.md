@@ -33,3 +33,7 @@ and dips are missing. Side roads join as mapped (shape and place real; widths, w
 estimated). The underpass at the middle of the section is missing: its road ends at the slope. No overpass crosses this section on the map.
 
 The first download of the tree heights needs `rasterio`; everything else needs numpy, opencv-python and Pillow.
+
+Colours of the asphalt, rails, kerbs, stone wall, grass, leaves and sky were set by eye against street level pictures taken in June (14 places along the
+road, side by side). They are not measured, and no picture or texture from there is used. Parts of the road that were only seen in winter pictures look
+greener here than in those.

@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 /// <summary>Modelled trees, grass and stones from Art/Plants.bytes and Art/Grass.bytes (made by Tools/art/build_plants.py from CC0 models).</summary>
 public static partial class DriveDemoScene
 {
-    static readonly Color LeafTint = new Color(0.94f, 0.92f, 0.82f);
+    static readonly Color LeafTint = new Color(0.72f, 0.80f, 0.70f);
 
     /// <summary>One plant or stone: positions, normals, picture coordinates, shade and height; parts become submeshes.</summary>
     static Mesh ReadPlant(BinaryReader file, string name, int parts, Vector3 scale)
@@ -93,7 +93,7 @@ public static partial class DriveDemoScene
         {
             m.SetTexture("_LandMap", Satellite("near.jpg", true));
             m.SetVector("_LandArea", new Vector4(Near.x, Near.y, Near.width, Near.height));
-            m.SetFloat("_Dry", 0.62f);
+            m.SetFloat("_Dry", 0.36f);
             m.SetColor("_LandMean", new Color(0.42f, 0.47f, 0.25f));
         }
         Set(root.gameObject.AddComponent<RoadsideGrass>(), ("road", road), ("tuft", Cards(D100Generated + "/Tuft.asset", 3, 1f, 1f, 0f, 1f, 1f)),

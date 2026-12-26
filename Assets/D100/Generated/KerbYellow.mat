@@ -47,7 +47,7 @@ Material:
     - _Stone: 1
     m_Colors:
     - _Color: {r: 0.36, g: 0.35, b: 0.32, a: 1}
-    - _Paint: {r: 0.6, g: 0.37, b: 0.05, a: 1}
+    - _Paint: {r: 0.72, g: 0.5, b: 0.09, a: 1}
     - _Size: {r: 2, g: 2, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

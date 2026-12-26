@@ -46,7 +46,7 @@ Material:
     - _Smooth: 0.15
     - _Stone: 1
     m_Colors:
-    - _Color: {r: 0.41, g: 0.4, b: 0.39, a: 1}
+    - _Color: {r: 0.32, g: 0.31, b: 0.305, a: 1}
     - _Paint: {r: 0, g: 0, b: 0, a: 0}
     - _Size: {r: 10, g: 12, b: 0, a: 0}
   m_BuildTextureStacks: []

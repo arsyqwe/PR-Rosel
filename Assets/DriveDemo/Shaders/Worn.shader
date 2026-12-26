@@ -98,7 +98,7 @@ Shader "Rosel/Worn"
                 half3 one = Grain(TEXTURE2D_ARGS(_Base, sampler_Base), a), two = Grain(TEXTURE2D_ARGS(_Second, sampler_Base), b);
                 half3 grain = lerp(one, two, fresh);
                 bump = lerp(UnpackNormal(SAMPLE_TEXTURE2D(_BaseNormal, sampler_Base, a)).xy, UnpackNormal(SAMPLE_TEXTURE2D(_SecondNormal, sampler_Base, b)).xy, fresh);
-                albedo = _Color.rgb * grain * (0.82 + 0.36 * Rough(g / 13)) * lerp(1.06, 0.92, fresh);
+                albedo = _Color.rgb * grain * (0.90 + 0.20 * Rough(g / 13)) * lerp(1.06, 0.92, fresh);
                 smoothness = _Smooth;
                 float shift = Noise(float2(q.y / 1.7, 3)) + 0.5 * Noise(float2(q.y / 0.45, 9));
 
@@ -108,17 +108,17 @@ Shader "Rosel/Worn"
                 float left = _Kind < 1.5 ? INNER + (h.x > 0.5 ? LANE : 0) + 0.25 + 0.6 * h.y : 0.5 + 2 * h.y;
                 float2 low = float2(left, row * cell + 2 + 5 * h.x), high = low + float2(h.y > 0.6 ? 2.9 : 1.3, 1.5 + 9 * h.y);
                 float2 edge = q + 0.03 * (shift - 0.75);
-                half patched = Hash(float2(row, 4.1)) < 0.30 ? Within(edge, low, high) : 0;
+                half patched = Hash(float2(row, 4.1)) < 0.12 ? Within(edge, low, high) : 0;
                 half rim = patched * (1 - Within(edge, low + 0.05, high - 0.05));
-                albedo *= 1 - 0.30 * patched;
+                albedo *= 1 - 0.20 * patched;
                 // Sealed cracks: along the joint between the lanes, and across at uneven distances
                 float joint = q.x - (_Kind < 1.5 ? INNER + LANE + 0.42 : 3) - 0.09 * (shift - 0.75);
-                half tar = Line(joint, 0.022) * smoothstep(0.40, 0.55, Noise(float2(q.y / 23, 31)));
+                half tar = Line(joint, 0.022) * smoothstep(0.62, 0.75, Noise(float2(q.y / 23, 31)));
                 float every = 13, k = floor(q.y / every);
                 float wander = 0.5 * (Noise(float2(q.x / 1.1, k)) - 0.5) + 0.16 * (Noise(float2(q.x / 0.22, k + 7)) - 0.5);
                 float across = q.y - every * (k + 0.2 + 0.6 * Hash(float2(k, 5.5))) - wander;
                 float ends = 9 * Hash(float2(k, 6.6));
-                tar = max(tar, Line(across, 0.014 + 0.012 * Noise(q * 3)) * (Hash(float2(k, 2.2)) < 0.55) * smoothstep(-0.4, 0.4, k % 2 ? q.x - ends : 9.5 - ends - q.x));
+                tar = max(tar, Line(across, 0.014 + 0.012 * Noise(q * 3)) * (Hash(float2(k, 2.2)) < 0.20) * smoothstep(-0.4, 0.4, k % 2 ? q.x - ends : 9.5 - ends - q.x));
                 tar = max(tar, rim);
 
                 if (_Kind < 1.5)

@@ -467,7 +467,7 @@ public static partial class DriveDemoScene
                 StopSign(plates, steel, foot, towards, aside, stop);
             }
         }
-        Material m = Worn("SideRoad", 2, new Color(0.41f, 0.40f, 0.39f), new Vector2(10f, 12f), 0.15f), g = Scanned(D100Generated, "Track", "Gravel.jpg", "GravelNormal.png", 0.03f);
+        Material m = Worn("SideRoad", 2, new Color(0.32f, 0.31f, 0.305f), new Vector2(10f, 12f), 0.15f), g = Scanned(D100Generated, "Track", "Gravel.jpg", "GravelNormal.png", 0.03f);
         g.color = new Color(0.86f, 0.88f, 0.90f);
         Material edge = AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/Verge.mat");
         void Save(string name, Faces3 f, Material with) { if (f.At.Count > 0) SaveMesh(name, root, with, f.At.ToArray(), f.Uv.ToArray(), f.Triangles, false); }

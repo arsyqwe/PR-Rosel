@@ -71,10 +71,11 @@ public static partial class DriveDemoScene
                 if (outside != HillRoad.Edge.Wall) continue;
                 const float face = HillRoad.OuterRail + HillRoad.Layby + 0.2f;
                 bool Walled(int j) => j >= 0 && j < road.Count - 1 && road.EdgeAt(j, side, true) == HillRoad.Edge.Wall && Closed(road, j, side, true);
-                float High(int j)                                  // of the wall at a station: runs down into the ground at its ends
+                bool Mouth(int j) => j >= 0 && j < road.Count - 1 && !Closed(road, j, side, true);
+                float High(int j)                                  // of the wall at a station: runs down into the ground at its ends, stops upright at a side road
                 {
                     int k = 0;
-                    while (k < 4 && Walled(j + k) && Walled(j - 1 - k)) k++;
+                    while (k < 4 && (Walled(j + k) || Mouth(j + k)) && (Walled(j - 1 - k) || Mouth(j - 1 - k))) k++;
                     return Mathf.Min(2.6f, 0.65f * k);
                 }
                 float[] high = { High(i), High(i + 1) };
@@ -94,12 +95,16 @@ public static partial class DriveDemoScene
                 int first = stone.Uv.Count;
                 stone.Outward(within, 4f, run1, front[0], front[1], top[1], top[0]);
                 stone.Outward(within, 4f, run1, top[0], top[1], crest[1], crest[0]);
-                for (int k = first; k < stone.Uv.Count; k++)        // the picture runs on from station to station
+                int faces = stone.Uv.Count;
+                for (int k = 0; k < 2; k++)
+                    if (Mouth(k == 0 ? i - 1 : i + 1))               // its end beside the side road, with the bank behind
+                        stone.Outward(On(0.5f, face + 3f, 0f), 2.3f, crest[k] - top[k], front[k], land[k] - Vector3.up * 0.5f, land[k], crest[k], top[k]);
+                for (int k = first; k < faces; k++)                 // the picture runs on from station to station
                 {
                     Vector3 q = stone.At[k];
                     float t = (q - front[0]).sqrMagnitude < (q - front[1]).sqrMagnitude ? 0f : step;
                     bool below = q == front[0] || q == front[1];
-                    stone.Uv[k] = new Vector2(along + t, below ? -0.4f : q.y - On(t / step, face, 0f).y) / 4f;
+                    stone.Uv[k] = new Vector2(along + t, below ? -0.4f : q.y - On(t / step, face, 0f).y) / 2.3f;
                 }
                 bank.Outward(within, 5f, run1, crest[0], crest[1], land[1], land[0]);
                 const float inner = HillRoad.Lane + HillRoad.OuterShoulder - 0.05f, outer = HillRoad.OuterRail + HillRoad.Layby + 0.05f;
@@ -113,15 +118,15 @@ public static partial class DriveDemoScene
                 }
             }
         var stained = new Color(0.36f, 0.35f, 0.32f);
-        yellow.Save("Kerb yellow", root, Worn("KerbYellow", 0, stained, Vector2.one * 2f, 0.12f, 0.1f, 1f, new Color(0.60f, 0.37f, 0.05f, 1f)));
-        white.Save("Kerb white", root, Worn("KerbWhite", 0, stained, Vector2.one * 2f, 0.12f, 0.1f, 1f, new Color(0.58f, 0.57f, 0.53f, 1f)));
-        plain.Save("Kerb plain", root, Worn("KerbPlain", 0, new Color(0.42f, 0.41f, 0.38f), Vector2.one * 2f, 0.08f, 0.1f));
+        yellow.Save("Kerb yellow", root, Worn("KerbYellow", 0, stained, Vector2.one * 2f, 0.12f, 0.1f, 1f, new Color(0.72f, 0.50f, 0.09f, 1f)));
+        white.Save("Kerb white", root, Worn("KerbWhite", 0, stained, Vector2.one * 2f, 0.12f, 0.1f, 1f, new Color(0.70f, 0.69f, 0.65f, 1f)));
+        plain.Save("Kerb plain", root, Worn("KerbPlain", 0, new Color(0.50f, 0.48f, 0.44f), Vector2.one * 2f, 0.08f, 0.1f));
         concrete.Save("Concrete barrier", root, Worn("Barrier", 0, new Color(0.58f, 0.57f, 0.54f), Vector2.one * 3f, 0.08f, 0.38f, 50f));
         Material rock = Scanned(D100Generated, "StoneWall", "StoneWall.jpg", "StoneWallNormal.png", 0.05f, 1.5f);
-        rock.color = new Color(1f, 0.98f, 0.95f);
+        rock.color = new Color(0.74f, 0.71f, 0.67f);
         stone.Save("Stone wall", root, rock);
         Material grass = Scanned(D100Generated, "Bank", "Meadow.jpg", "MeadowNormal.png", 0.03f);
-        grass.color = new Color(0.55f, 0.51f, 0.45f);
+        grass.color = new Color(0.50f, 0.50f, 0.38f);
         bank.Save("Bank", root, grass);
         layby.Save("Layby", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/SideRoad.mat"));
     }
