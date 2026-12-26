@@ -88,6 +88,14 @@ class VehicleParams:
 
     CyA: float = 0.0               # side force coefficient * area, per rad of airflow angle (m^2)
     T_air: float = 20.0            # (degC), when no Environment is given
+    disc_capacity_front: float = 0.0  # heat to warm one front brake disc (J/K); 0 = brakes without temperature
+    disc_capacity_rear: float = 0.0
+    disc_area_front: float = 0.0   # surface of one disc that air cools, ventilation ducts included (m^2)
+    disc_area_rear: float = 0.0
+    fade_temp: float = 400.0       # above this the pads lose friction (degC)
+    fade_rate: float = 0.0013      # share lost per K above it, at most half
+    turbo_lag: float = 0.0         # time constant of boost pressure at 2000 rpm (s), shorter at higher revs; 0 = no turbo
+    na_torque_nm: float = 0.0      # torque the engine makes before the turbos help (Nm)
     oil_heat_fraction: float = 0.10  # share of engine power that ends up in the oil
     oil_friction_share: float = 0.0  # share of the engine drag power (engine_drag_nm) that heats the oil
     oil_heat_capacity: float = 40000.0  # oil + metal it heats (J/K)

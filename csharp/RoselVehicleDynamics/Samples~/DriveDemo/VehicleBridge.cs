@@ -86,9 +86,14 @@ namespace Rosel.VehicleDynamics.DriveDemo
                     Vector3 at = startPosition + startRotation * new Vector3(-(float)Y, 0f, (float)X);
                     return track.At(at.x, at.z);
                 };
-            double air = airTemperature ?? model.Env.T_air;
-            Simulation = cold ? new VehicleSimulation(model, withAids, 0.0, air, air) : new VehicleSimulation(model, withAids);
-            if (airTemperature != null) AirTemperature = air;
+            if (airTemperature != null)   // before the start state: brakes begin at air temperature
+            {
+                model.Env.T_air = airTemperature.Value;
+                model.Env.rho_air = null;
+            }
+            double air = model.Env.T_air;
+            Simulation = cold ? new VehicleSimulation(model, withAids, 0.0, air, air, 0.0)
+                : new VehicleSimulation(model, withAids, boost: 0.0);
             if (before != null && Simulation.Aids != null)
             {
                 Simulation.Aids.Esp = before.Esp;

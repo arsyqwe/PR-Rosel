@@ -24,12 +24,15 @@ from .tire import slip_force
 
 # State vector layout
 X, Y, PSI, VX, VY, R, Z, PHI, THETA, DZ, DPHI, DTHETA = range(12)
-W, SX, SY, T_TIRE, T_OIL, BZ, ZU, DZU, T_SURF = 12, 16, 20, 24, 28, 29, 33, 37, 41   # first index of each block
-N_STATES = 45
+W, SX, SY, T_TIRE, T_OIL, BZ, ZU, DZU, T_SURF, BOOST, T_DISC = 12, 16, 20, 24, 28, 29, 33, 37, 41, 45, 46   # first index of each block
+N_STATES = 50
 WHEELS = ("FL", "FR", "RL", "RR")
 
 V_LOW = 2.5      # m/s, below this the tire gets extra damping (it is a pure spring at rest)
 KV_LOW = 3000.0  # N s/m, that damping at standstill
+DISC_SHARE = 0.95  # of the brake heat; the rest goes into the pads (judgement)
+DISC_H, DISC_H_SPEED = 8.0, 2.2  # W/m^2/K at rest and per m/s; fins of a ventilated disc: 78 at 1025 rpm (McPhee and Johnson, 2007)
+DISC_RADIATION = 0.3 * 5.67e-8   # W/m^2/K^4 of the cooled area: only the two faces radiate
 DEMAND_FADE = 4.0  # s, how long the automatic remembers a hard driven car (judgement)
 BRAKE_WINDUP = 0.02  # rad, elastic wind-up before a brake slides; lets it hold a stopped car
 RAD_S_TO_RPM = 60.0 / (2.0 * math.pi)
@@ -80,14 +83,17 @@ class FourWheelModel:
             p.max_brake_force * (1 - p.brake_bias_front) * p.tire_rear.radius / 2)
 
     # ------------------------------------------------------------------ set-up
-    def initial_state(self, v=0.0, T_tire=None, T_oil=90.0):
-        """Straight running at speed v (m/s), wheels rolling freely, tires at T_opt by default."""
+    def initial_state(self, v=0.0, T_tire=None, T_oil=90.0, boost=1.0):
+        """Straight running at speed v (m/s), wheels rolling freely, tires at T_opt by default.
+        boost: 1 = turbos already spinning, as in a start with launch control; 0 = asleep."""
         s = np.zeros(N_STATES)
         s[VX] = v
         for i, t in enumerate(self.tires):
             s[W + i] = v / t.radius
             s[T_TIRE + i] = s[T_SURF + i] = t.T_opt if T_tire is None else T_tire
         s[T_OIL] = T_oil
+        s[BOOST] = boost
+        s[T_DISC:T_DISC + 4] = self.env.T_air
         if self.fixed_gear is None:
             self.gear = self._best_gear(v)
         self.shift_until, self.next_shift_ok = -1.0, 0.0
@@ -155,7 +161,7 @@ class FourWheelModel:
                 self.shift_until = t + self.p.shift_time
                 self.next_shift_ok = self.shift_until + 0.2
 
-    def _engine(self, w_axle, throttle, T_oil, shifting):
+    def _engine(self, w_axle, throttle, T_oil, shifting, boost=1.0):
         """Return (axle torque, engine inertia seen at the axle, rpm, engine power)."""
         p = self.p
         if self.gear == 0:
@@ -171,7 +177,11 @@ class FourWheelModel:
         clutch_slips = rpm < hold
         rpm_e = max(rpm, hold)
         derate = max(0.5, 1.0 - max(0.0, T_oil - p.oil_limit) / 40.0)
-        torque = throttle * self._full_torque(rpm_e) * derate
+        torque = throttle * self._full_torque(rpm_e)
+        if p.turbo_lag > 0.0:   # the throttle acts at once, the part above na_torque_nm waits for boost
+            base = min(self._full_torque(rpm_e), p.na_torque_nm)
+            torque = throttle * base + min(throttle, boost) * (self._full_torque(rpm_e) - base)
+        torque *= derate
         if not clutch_slips:
             torque -= (1.0 - throttle) * p.engine_drag_nm
         power = max(torque, 0.0) * rpm_e / RAD_S_TO_RPM
@@ -293,9 +303,18 @@ class FourWheelModel:
             z = s[BZ + i] / BRAKE_WINDUP
             dz = (w - abs(w) * z) * min(1.0, 10.0 / max(abs(w), 1e-9))
             d[BZ + i] = dz
-            T_b = brakes[i] * self.brake_torque[i // 2]
+            T_disc = s[T_DISC + i]
+            fade = 1.0 - min(0.5, p.fade_rate * max(0.0, T_disc - p.fade_temp))
+            T_b = brakes[i] * self.brake_torque[i // 2] * fade
             M_brake = T_b * z + math.sqrt(T_b / BRAKE_WINDUP * p.wheel_inertia) * dz
             load_torque[i] = fx * t.radius + M_roll + M_brake
+
+            capacity, area = ((p.disc_capacity_front, p.disc_area_front) if axle == 0 else
+                              (p.disc_capacity_rear, p.disc_area_rear))
+            if capacity > 0.0:
+                lost = area * ((DISC_H + DISC_H_SPEED * abs(vx)) * (T_disc - env.T_air)
+                               + DISC_RADIATION * ((T_disc + 273.15) ** 4 - (env.T_air + 273.15) ** 4))
+                d[T_DISC + i] = (DISC_SHARE * max(0.0, M_brake * w) - lost) / capacity
 
             q_slip, q_roll = max(0.0, fx * slide_x + fy * slide_y), M_tire * w
             P_slip += fx * slide_x + fy * slide_y - Mz_tire * r
@@ -315,7 +334,7 @@ class FourWheelModel:
         Jw = p.wheel_inertia
         d[W], d[W + 1] = -load_torque[0] / Jw, -load_torque[1] / Jw
         wl, wr = s[W + 2], s[W + 3]
-        T_axle, J_eng, rpm, P_engine = self._engine((wl + wr) / 2, throttle, s[T_OIL], shifting)
+        T_axle, J_eng, rpm, P_engine = self._engine((wl + wr) / 2, throttle, s[T_OIL], shifting, s[BOOST])
         # The differential shares the engine: its inertia acts on the mean speed only,
         # and the limited-slip torque only on the speed difference.
         driving = T_axle <= 0.0 if self.gear < 0 else T_axle >= 0.0
@@ -346,6 +365,9 @@ class FourWheelModel:
             d[ZU + i] = s[DZU + i]
             d[DZU + i] = (Fz[i] - up[i]) / self.mu[i] - g_z
 
+        if p.turbo_lag > 0.0:   # exhaust flow, and so the push on the turbine, grows with engine speed
+            d[BOOST] = (throttle - s[BOOST]) * max(rpm, 1000.0) / (2000.0 * p.turbo_lag)
+
         # --- Oil ---------------------------------------------------------------------------
         cooler = max(p.oil_leak, min(1.0, (s[T_OIL] - p.oil_thermostat) / p.oil_thermostat_range))
         cooling = cooler * (p.oil_cool_base + p.oil_cool_speed * abs(vx)) * (s[T_OIL] - env.T_air)
@@ -369,7 +391,8 @@ class FourWheelModel:
         """Fixed-step RK4. driver(t, state) -> (steer_rad, throttle, brake); held for one step."""
         names = ["X", "Y", "psi", "vx", "vy", "r", "z", "phi", "theta", "dz", "dphi", "dtheta"]
         names += [f"{k}_{w}" for k in ("w", "sx", "sy", "T") for w in WHEELS] + ["T_oil"]
-        names += [f"{k}_{w}" for k in ("brake_windup", "zu", "dzu", "Ts") for w in WHEELS]
+        names += [f"{k}_{w}" for k in ("brake_windup", "zu", "dzu", "Ts") for w in WHEELS] + ["boost"]
+        names += [f"Td_{w}" for w in WHEELS]
         s = np.array(state0, dtype=float)
         states, log = [], {k: [] for k in ("t", "steer", "throttle", "brake")}
         for n in range(int(round(t_end / dt)) + 1):

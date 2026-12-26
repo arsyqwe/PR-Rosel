@@ -1,6 +1,6 @@
 // Replays manoeuvres recorded by tests/test_csharp.py and compares every state at every step.
 // Usage: ParityCheck <folder>. Each manoeuvre is a name.txt (settings) and a name.bin (doubles:
-// steer, throttle, brake, 45 states, rpm, gear, steering torque per row).
+// steer, throttle, brake, 50 states, rpm, gear, steering torque per row).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
