@@ -28,10 +28,15 @@ namespace Rosel.VehicleDynamics.DriveDemo
             public float[] Half;      // half width at each point (m)
         }
 
+        /// <summary>What stands along an edge of the road.</summary>
+        public enum Edge : byte { None, Steel, Concrete, Wall, Kerb, PaintedKerb }
+        public const float Layby = 3.5f;                          // m of extra tarmac in front of a stone wall, estimated
+
         static readonly (double, double) Gravel = (0.6, 0.02);   // grip, extra rolling resistance of a village track: a judgement
         const float Cell = 10f, Reach = 8f;                      // m; side roads are found up to Reach beyond their edge
         const double Opening = 1.5;                              // m of guard rail left out beside a side road
         SideRoad[] sideRoads;
+        byte[] edges;                                            // per station: right side, left side, median; empty = steel everywhere
         List<(int road, int point)>[] near;                      // pieces of side road per cell of the height grid's area
         int nearColumns, nearRows;
         enum Zone { Eastbound, Westbound, Median, Outside }
@@ -72,6 +77,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
             nearColumns = (int)(columns * cell / Cell) + 1;
             nearRows = (int)(rows * cell / Cell) + 1;
             near = new List<(int, int)>[nearColumns * nearRows];
+            edges = new byte[0];
             if (joining == null) { sideRoads = new SideRoad[0]; return; }
             using var r = new BinaryReader(new MemoryStream(joining.bytes));
             sideRoads = new SideRoad[r.ReadInt32()];
@@ -95,6 +101,25 @@ namespace Rosel.VehicleDynamics.DriveDemo
                             (near[z * nearColumns + x] ??= new List<(int, int)>()).Add((k, i));
                 }
             }
+            edges = r.ReadBytes(3 * Count);
+        }
+
+        /// <summary>What stands at the outer edge or along the median; side: -1 or 1.</summary>
+        public Edge EdgeAt(int i, int side, bool outer)
+        {
+            Load();
+            int k = 3 * i + (outer ? (side > 0 ? 0 : 1) : 2);
+            return k < edges.Length ? (Edge)edges[k] : Edge.Steel;
+        }
+
+        /// <summary>Metres from the middle of the carriageway to the outer rail or wall.</summary>
+        public float OuterEdge(int i, int side) => OuterRail + (EdgeAt(i, side, true) == Edge.Wall ? Layby : 0f);
+
+        /// <summary>Can a car leave the carriageway here: no rail or wall, or an opening for a side road?</summary>
+        bool Passable(int i, double t, double d, bool outer)
+        {
+            Edge e = EdgeAt(i, d < 0 ? -1 : 1, outer);
+            return e == Edge.None || e == Edge.Kerb || e == Edge.PaintedKerb || Open(i, t, d, outer);
         }
 
         static int Column(double v, double from, int count) => Math.Max(0, Math.Min(count - 1, (int)((v - from) / Cell)));
@@ -212,7 +237,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         {
             Locate(x, z, out int i, out double t, out double d);
             double gap = Mix(i, Math.Max(0, Math.Min(1, t)), 4), off = Math.Abs(d) - gap;
-            if (t >= 0 && t <= 1 && off > -Lane - InnerShoulder && off < Lane + OuterShoulder) return (1.0, 0.0);
+            if (t >= 0 && t <= 1 && off > -Lane - InnerShoulder && off < OuterEdge(i, d < 0 ? -1 : 1) - 0.5) return (1.0, 0.0);
             return ToSideRoad(x, z, out SideRoad side) > 0 ? RoadEnvironment.Grass : side.Tarmac ? (1.0, 0.0) : Gravel;
         }
 
@@ -225,8 +250,9 @@ namespace Rosel.VehicleDynamics.DriveDemo
             double gap = Mix(i, t, 4), off = zone == Zone.Eastbound ? d - gap : zone == Zone.Westbound ? -d - gap : Math.Abs(d) - gap;
             bool outer = zone == Zone.Outside || zone != Zone.Median && off > 0;
             // Past the rail is away from the side the car is on
-            double depth = zone == Zone.Outside ? OuterRail - off : zone == Zone.Median ? off - InnerRail : outer ? off - OuterRail : InnerRail - off;
-            if (depth <= 0 || depth > RailReach || Open(i, t, d, outer)) return (0.0, 0.0, 0.0);
+            double wall = OuterEdge(i, d < 0 ? -1 : 1);
+            double depth = zone == Zone.Outside ? wall - off : zone == Zone.Median ? off - InnerRail : outer ? off - wall : InnerRail - off;
+            if (depth <= 0 || depth > RailReach || Passable(i, t, d, outer)) return (0.0, 0.0, 0.0);
             double ax = Get(i + 1, 0) - Get(i, 0), az = Get(i + 1, 1) - Get(i, 1), length = Math.Sqrt(ax * ax + az * az);
             bool towardsMiddle = zone == Zone.Median || zone != Zone.Outside && outer;
             double way = (towardsMiddle ? -1.0 : 1.0) * Side(d) / length;
@@ -251,12 +277,12 @@ namespace Rosel.VehicleDynamics.DriveDemo
         public override void Follow(double x, double z, bool placed = false)
         {
             Locate(x, z, out int i, out double t, out double d);
-            double u = Math.Max(0, Math.Min(1, t)), off = Math.Abs(d) - Mix(i, u, 4);
-            Zone now = off > OuterRail ? Zone.Outside : off < InnerRail ? Zone.Median : d > 0 ? Zone.Eastbound : Zone.Westbound;
+            double u = Math.Max(0, Math.Min(1, t)), off = Math.Abs(d) - Mix(i, u, 4), wall = OuterEdge(i, d < 0 ? -1 : 1);
+            Zone now = off > wall ? Zone.Outside : off < InnerRail ? Zone.Median : d > 0 ? Zone.Eastbound : Zone.Westbound;
             if (now == zone) return;
             // Through an opening, or so far past the rail that it has given way
-            double past = Math.Min(Math.Abs(off - OuterRail), Math.Abs(off - InnerRail));
-            if (placed || t != u || past > RailReach || Open(i, u, d, off > 0)) zone = now;
+            double past = Math.Min(Math.Abs(off - wall), Math.Abs(off - InnerRail));
+            if (placed || t != u || past > RailReach || Passable(i, u, d, off > 0)) zone = now;
         }
 
         /// <summary>Height above the untouched ground: positive on an embankment.</summary>
