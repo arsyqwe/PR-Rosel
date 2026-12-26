@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from car_twin import DriverAids, Environment, VehicleParams, FourWheelModel, simulate, G  # noqa: E402
+from car_twin.environment import GRASS  # noqa: E402
 from car_twin.fourwheel import SX, T_DISC, T_OIL, T_SURF, T_TIRE, VX, W, WHEELS  # noqa: E402
 from car_twin.tire import lateral_force, slip_force  # noqa: E402
 
@@ -428,6 +429,39 @@ def test_full_throttle_kicks_down_and_braking_holds_the_gear():
     m = FourWheelModel(COUPE)
     r = m.simulate(lambda t, s: (0, 1, 0) if t < 3 else (0, 0, 0.3), m.initial_state(20.0), 5.0)
     assert r["gear"][3000:].max() <= r["gear"][2999]
+
+
+def test_spinning_wheel_is_cooled_by_its_own_speed():
+    """The cooling was measured on a drum: the tire turned and the car stood still."""
+    def lost(vx, wheel_speed):
+        m = FourWheelModel(plain(C63), gear=0)
+        rate = []
+        for T_air in (20.0, 0.0):                    # same sliding heat, only the air differs
+            m.env.T_air = T_air
+            s = m.initial_state(vx, T_tire=80.0)
+            s[W + 2] = wheel_speed / C63.tire_rear.radius
+            rate.append(m.derivatives(s, (0, 0, 0))[0][T_SURF + 2] * C63.tire_rear.surface_capacity)
+        return (rate[0] - rate[1]) / 20.0
+    rolling = lost(25.0, 25.0)
+    close(rolling, 14.4 + 1.44 * 25.0, 1e-6, "cooling while rolling at 90 km/h (W/K)")
+    close(lost(0.0, 25.0), rolling, 1e-6, "cooling while spinning on the spot (W/K)")
+    close(lost(25.0, 0.0), rolling, 1e-6, "cooling of a locked wheel (W/K)")
+
+
+def test_wheelspin_on_grass_does_not_cook_the_tire():
+    """Soft ground shears itself, so most of the heat stays there: far less than the lower grip alone would explain."""
+    def heating(ground):
+        m = FourWheelModel(COUPE)
+        if ground:
+            m.env.ground = lambda X, Y: ground
+        s = m.initial_state(10.0, T_tire=m.env.T_air)   # no cooling at air temperature
+        s[W + 2] = s[W + 3] = 20.0 / COUPE.tire_rear.radius
+        s[SX + 2] = s[SX + 3] = 0.5
+        d, info = m.derivatives(s, (0, 0, 0))
+        return d[T_SURF + 2] / info["Fx_RL"]            # per newton
+    road, grass = heating(None), heating(GRASS)
+    print(f"   surface heating per kN: road {1000 * road:.2f}, grass {1000 * grass:.2f} K/s")
+    assert 0 < grass < 0.5 * road
 
 
 def test_corner_heats_the_surface_long_before_the_body():

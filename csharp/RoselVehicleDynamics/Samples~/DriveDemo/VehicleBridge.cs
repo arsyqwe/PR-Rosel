@@ -40,6 +40,9 @@ namespace Rosel.VehicleDynamics.DriveDemo
         double pending;
         string json;
         bool withAids;
+        // Tire at the start, above the air (K): settled driving, between 80 and 105 km/h measured 19.7 and 23.6
+        // (examples/tire_warmup.py). The best temperature for grip, 75 degC, is only reached by driving hard
+        const double TireWarmth = 22.0;
         double? airTemperature;   // null: the day given in the car file
 
         void Awake()
@@ -115,7 +118,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
             }
             double air = model.Env.T_air;
             Simulation = cold ? new VehicleSimulation(model, withAids, 0.0, air, air, 0.0)
-                : new VehicleSimulation(model, withAids, boost: 0.0);
+                : new VehicleSimulation(model, withAids, 0.0, air + TireWarmth, boost: 0.0);
             if (Simulation.Aids != null) Simulation.Aids.Sport = before != null ? before.Sport : sportMode;
             if (before != null && Simulation.Aids != null)
             {

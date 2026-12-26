@@ -44,7 +44,7 @@ class TireParams:
     surface_to_body: float = 113.0  # heat flow between the two (W/K)
     slip_heat_fraction: float = 0.61  # share of sliding power heating the surface (rest: road)
     cool_base: float = 14.4        # surface cooling at standstill (W/K)
-    cool_speed: float = 1.44       # extra cooling per m/s (W/K per m/s)
+    cool_speed: float = 1.44       # extra cooling per m/s of the car or the tread (W/K per m/s)
     roll_temp: float = 0.0         # rolling resistance gained per K below 45 degC (1/K)
 
     def mu(self, Fz: float) -> float:

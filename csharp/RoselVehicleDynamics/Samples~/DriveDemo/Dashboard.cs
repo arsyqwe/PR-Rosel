@@ -60,13 +60,13 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
         public static StringBuilder Tires(StringBuilder b, VehicleSimulation sim)
         {
-            b.Clear().Append("<color=#A8B4C0>Lastik<pos=27%>Isı<pos=44%>Basınç<pos=66%>Tutuş<pos=84%>Fren</color>");
+            b.Clear().Append("<color=#A8B4C0>Lastik<pos=24%>Yüzey<pos=40%>İç<pos=53%>Basınç<pos=71%>Tutuş<pos=86%>Fren</color>");
             for (int i = 0; i < 4; i++)
             {
                 TireParams t = sim.Model.Tires[i];
                 double T = sim.State[FourWheelModel.T_SURF + i], body = sim.State[FourWheelModel.T_TIRE + i];
-                b.AppendFormat("\n{0}<pos=27%>{1:0}°C<pos=44%>{2:0.0} bar<pos=66%>%{3:0}<pos=84%>{4:0}°C", WheelNames[i], T,
-                    t.Pressure(body) / 100.0, 100.0 * t.ThermalGrip(T, body) * sim.Telemetry.groundGrip[i], sim.State[FourWheelModel.T_DISC + i]);
+                b.AppendFormat("\n{0}<pos=24%>{1:0}°C<pos=40%>{5:0}°C<pos=53%>{2:0.0} bar<pos=71%>%{3:0}<pos=86%>{4:0}°C", WheelNames[i], T,
+                    t.Pressure(body) / 100.0, 100.0 * t.ThermalGrip(T, body) * sim.Telemetry.groundGrip[i], sim.State[FourWheelModel.T_DISC + i], body);
             }
             return b;
         }

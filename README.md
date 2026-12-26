@@ -145,6 +145,11 @@ Each tire has two temperatures: a thin surface that sets the grip, and the body 
 by about 13 K in a five second corner and cools again on the straight, while the body moves by 1 K; a published track test
 shows the same pattern (Vehicles 2024, 6, 1637). Surface mass, heat flow to the body and the share of sliding heat are
 scaled from a Formula One tire model that was fitted to track data (W. J. West, University of Pretoria).
+A spinning wheel is cooled by its own speed, as on the drum of the measurement, and on soft ground only a quarter of the
+sliding heat reaches the tire (a judgement). Ten seconds of wheelspin on the spot still bring the surface to about 240 degC;
+no measurement was found to check that.
+The Unity demo starts with tires as warm as in steady driving (22 K above the air), not at their best temperature of 75 degC:
+0-100 km/h then takes 4.25 s instead of 4.12 s. The figures in the tables are for tires at 75 degC.
 Known weakness: in a made-up lap at over 200 kW mean power the front tires settle near 100 degC and the rear near 115 degC,
 or 100 - 125 degC if every stop is a full one. ABS and traction control now aim at 80% of the slip where the tire's own
 curve peaks (a judgement: the peak is at 13.5% slip, and NHTSA report DOT HS 809 747 gives 10 - 20% for dry asphalt and
