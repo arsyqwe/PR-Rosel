@@ -28,6 +28,7 @@ namespace Rosel.VehicleDynamics
 
         public TireParams tire_front, tire_rear;
 
+        public double overhang_front, overhang_rear, body_width;   // m, for guard rails; width 0 = touches nothing
         public double roll_inertia = double.NaN, pitch_inertia = double.NaN;
         public double spring_front = double.NaN, spring_rear = double.NaN;
         public double damper_front = double.NaN, damper_rear = double.NaN, roll_stiffness = double.NaN;

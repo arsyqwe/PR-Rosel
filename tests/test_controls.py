@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from car_twin import VehicleParams, FourWheelModel, DriverAids, Environment, G  # noqa: E402
-from car_twin.environment import GRASS  # noqa: E402
+from car_twin.environment import GRASS, RAIL_STIFFNESS  # noqa: E402
 from car_twin.fourwheel import VX  # noqa: E402
 from car_twin.tire import slip_force  # noqa: E402
 
@@ -179,6 +179,37 @@ def test_height_is_paid_for_with_speed():
     print(f"   top at {r['X'][top]:.0f} m: lost {lost / (P.mass * G * height):.3f} of m g h; back down at {r['vx'][-1]:.2f} m/s")
     assert abs(r["X"][top] - length / 2) < 3 and math.isclose(lost, P.mass * G * height, rel_tol=0.02)
     assert abs(r["vx"][-1] - 25.0) < 0.1
+
+
+def crash(speed, angle, seconds, distance=3.0, car=COUPE):
+    """Roll into a rail along X at Y = distance, at an angle (deg), hands off."""
+    m = FourWheelModel(car, gear=0, env=Environment(barrier=lambda X, Y: (Y - distance, 0.0, -1.0)))
+    s = m.initial_state(speed)
+    s[2] = math.radians(angle)
+    return m.simulate(lambda t, s: (0, 0, 0), s, seconds)
+
+
+def test_rail_stops_a_car_head_on():
+    v = 5.0
+    r = crash(v, 90, 3.0, distance=10.0)
+    front = r["Y"] + COUPE.a + COUPE.overhang_front - 10.0
+    theory = v * math.sqrt(COUPE.mass / (2 * RAIL_STIFFNESS))      # a spring at each front corner
+    print(f"   head-on at {v * 3.6:.0f} km/h: rail gives {front.max():.2f} m, theory {theory:.2f} m; bounces back at {-r['vx'][-1] * 3.6:.1f} km/h")
+    assert math.isclose(front.max(), theory, rel_tol=0.08)
+    assert 0.2 * v < -r["vx"][-1] < 0.45 * v                       # most of the energy stays in the steel
+
+
+def test_rail_turns_the_car_along_the_road():
+    """The standard barrier test: 1500 kg, 110 km/h, 20 deg (EN 1317 TB32). A tested N2 rail gave way by 1.3 m."""
+    car = dataclasses.replace(COUPE, mass=1500.0)
+    r = crash(110 / 3.6, 20, 1.2, car=car)
+    speed = np.hypot(r["vx"], r["vy"])
+    course = np.degrees(r["psi"] + np.arctan2(r["vy"], r["vx"]))
+    corner = r["Y"] + (car.a + car.overhang_front) * np.sin(r["psi"]) + car.body_width / 2 * np.cos(r["psi"]) - 3.0
+    print(f"   110 km/h at 20 deg: rail gives {corner.max():.2f} m, leaves at {course[-1]:.0f} deg with {speed[-1] * 3.6:.0f} km/h")
+    assert 0.7 < corner.max() < 1.6 and -20 < course[-1] < 1 and 0.5 < speed[-1] / speed[0] < 0.95
+    energy = 0.5 * car.mass * speed ** 2 + 0.5 * car.yaw_inertia * r["r"] ** 2
+    assert (np.diff(energy[::50]) < 0.002 * energy[0]).all()       # a rail never adds energy to speak of
 
 
 def test_brakes_hold_on_a_hill():
