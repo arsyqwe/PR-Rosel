@@ -5,7 +5,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
     /// <summary>
     /// Runs the vehicle model and places the car's objects. Put it on the car's root object,
     /// at road height below the centre of gravity, facing along +Z.
-    /// The model owns the motion: no Rigidbody or WheelCollider on the car, no collisions.
+    /// The model owns the motion: no Rigidbody or WheelCollider on the car. It hits guard rails, nothing else.
     /// The road is the flat plane at the start height, or the hills of a GroundSurface.
     /// On hills the model counts metres along the road; the map is 0.3% shorter on an 8% slope, which is ignored.
     /// Model axes x forward, y left, z up become Unity z, -x, y.
@@ -89,6 +89,13 @@ namespace Rosel.VehicleDynamics.DriveDemo
                 {
                     Vector3 at = startPosition + startRotation * new Vector3(-(float)Y, 0f, (float)X);
                     return track.At(at.x, at.z);
+                };
+            if (track != null && track.HasRails)
+                model.Env.barrier = (X, Y) =>
+                {
+                    Vector3 at = startPosition + startRotation * new Vector3(-(float)Y, 0f, (float)X);
+                    (double depth, double x, double z) = track.Rail(at.x, at.z);
+                    return (depth, x * startAhead.x + z * startAhead.z, z * startAhead.x - x * startAhead.z);
                 };
             if (track != null && track.Hilly)
             {

@@ -401,7 +401,7 @@ public static partial class DriveDemoScene
             foreach (int side in new[] { -1, 1 })
                 foreach (bool outer in new[] { false, true })
                 {
-                    float Edge(int k) => side * (road.HalfGap(k) + (outer ? HillRoad.Lane + HillRoad.OuterShoulder + 0.5f : -HillRoad.Lane - HillRoad.InnerShoulder - 0.4f));
+                    float Edge(int k) => side * (road.HalfGap(k) + (outer ? HillRoad.OuterRail : HillRoad.InnerRail));
                     for (int i = from; i < Mathf.Min(from + piece, road.Count - 1); i++)
                     {
                         Vector3 a = road.Beside(i, Edge(i)), b = road.Beside(i + 1, Edge(i + 1)), ahead = (b - a).normalized;
