@@ -62,7 +62,7 @@ Three grip values were fitted to three road-test figures (0.98 g lateral, 34.4 m
 | 100-200 km/h | 8.72 s | 8.7 s (same test) |
 | 0-60 mph | 3.49 s | 3.8 s (Car and Driver); known deviation, see below |
 | 0-100 mph | 8.28 s | 8.3 s (same test) |
-| 0-150 mph | 19.42 s | 19.6 s (same test) |
+| 0-150 mph | 19.41 s | 19.6 s (same test) |
 | quarter mile | 11.77 s at 121 mph | 12.0 s at 121 mph (same test) |
 | 70-0 mph | 43.6 m | 46.0 m (same test; the two magazines differ by 5%) |
 
@@ -79,20 +79,25 @@ gets the same ride frequencies (about 1.4 Hz in front, 1.7 Hz at the rear). That
 Roll stiffness and its split between front and rear are still guesses, and the split matters most for power slides.
 
 How much the estimates matter: 48 versions of the car with the uncertain values varied
-(springs and roll stiffness 25%, dampers 40%, tire stiffness 20%, ...; ranges are judgement).
+(springs and roll stiffness 25%, dampers 40%, tire stiffness 20%, lift from none to 78 kg, ...; ranges are judgement).
 
 | | Car file | 90% of versions |
 |---|---|---|
-| 0-100 km/h | 4.10 s | 3.90 - 4.28 s |
+| 0-100 km/h | 4.10 s | 3.91 - 4.28 s |
 | 0-200 km/h | 12.8 s | 12.4 - 13.2 s |
 | 100-0 km/h | 34.4 m | 32.9 - 35.9 m |
 | max lateral | 0.98 g | 0.94 - 1.02 g |
 | roll | 3.2 deg/g | 2.6 - 3.9 deg/g |
-| lateral g, same steering step at 100 km/h | 0.39 g | 0.31 - 0.55 g |
+| lateral g, same steering step at 100 km/h | 0.39 g | 0.31 - 0.54 g |
 | yaw response time (90%) | 0.26 s | 0.21 - 0.41 s |
 | yaw overshoot | 5% | 0 - 11% |
 
 Straight-line results are solid; steering response needs driving data from a real car.
+
+**Lift.** No lift figure for the C 63 S coupe was found, so it gets the mean of close relatives measured by sport auto /
+auto motor und sport at 200 km/h: 32 kg of lift in front and 16 kg at the rear (older C 63 AMG 35/42, BMW M2 16/12,
+M2 Competition 37/12, Audi RS5 40/3, BMW M4 F82 rear 12). It makes the car understeer a little more when fast: 0.40 g
+instead of 0.41 g for the same steering at 200 km/h.
 
 **Temperatures.** Tire warm-up is fitted to a measured 235/40 R19 road tire (Chalmers University, 2024,
 `tire_warmup.py`): warming on a drum at 80 km/h and cooling at standstill. Checked on data left out of the fit,
