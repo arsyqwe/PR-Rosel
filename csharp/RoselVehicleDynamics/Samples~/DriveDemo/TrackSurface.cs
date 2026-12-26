@@ -5,7 +5,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
 {
     /// <summary>Tells the car model where the tarmac ends: a band along a closed centre line, grass elsewhere.
     /// The band is drawn once into a grid, because the model asks 16 times per millisecond.</summary>
-    public sealed class TrackSurface : MonoBehaviour
+    public sealed class TrackSurface : GroundSurface
     {
         const float Cell = 0.25f;   // m
 
@@ -27,7 +27,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         }
 
         /// <summary>Grip and extra rolling resistance of the ground at a world position.</summary>
-        public (double grip, double rolling) At(float x, float z)
+        public override (double grip, double rolling) At(float x, float z)
         {
             if (paved == null) Draw();
             if (columns == 0) return (1.0, 0.0);   // no usable track: tarmac everywhere

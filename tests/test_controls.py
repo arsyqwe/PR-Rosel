@@ -141,6 +141,46 @@ def test_slopes():
     assert math.isclose(r["ax"][-1], -F / (P.mass + J), rel_tol=0.005), (r["ax"][-1], -F / (P.mass + J))
 
 
+def test_terrain_with_a_constant_slope_is_a_sloped_plane():
+    drive = lambda t, s: (0.03, 0.5, 0)  # noqa: E731
+    plane = Environment(slope_x=0.06, slope_y=0.02)
+    hill = Environment(terrain=lambda X, Y: (0.06, 0.02))
+    a, b = (FourWheelModel(P, env=e).simulate(drive, FourWheelModel(P).initial_state(20.0), 3.0) for e in (plane, hill))
+    assert abs(a["X"][-1] - b["X"][-1]) < 1e-9 and abs(a["Fz_FL"][-1] - b["Fz_FL"][-1]) < 1e-6
+
+
+def test_car_gets_light_over_a_crest_and_heavy_in_a_dip():
+    """On a parabola z = -x^2 / 2R the road pushes with m (g - v^2 / R) at the top."""
+    radius, v = 400.0, 30.0
+    total = {}
+    for name, bend in (("flat", 0.0), ("crest", -1 / radius), ("dip", 1 / radius)):
+        m = FourWheelModel(P, gear=0, env=Environment(terrain=lambda X, Y: (bend * X, 0.0)))
+        s = m.initial_state(v)
+        s[0] = -90.0
+        r = m.simulate(lambda t, s: (0, 0, 0), s, 6.0, stop=lambda t, s: s[0] > 0)
+        total[name] = sum(r[f"Fz_{w}"][-1] for w in ("FL", "FR", "RL", "RR")), r["vx"][-1]
+    for name, sign in (("crest", -1), ("dip", 1)):
+        load, speed = total[name]
+        change, theory = load - total["flat"][0], sign * P.mass * speed ** 2 / radius
+        print(f"   {name}: load changes {change / P.mass / G:+.3f} of the weight, theory {theory / P.mass / G:+.3f}")
+        assert math.isclose(change, theory, rel_tol=0.03)
+
+
+def test_height_is_paid_for_with_speed():
+    """Rolling over a hill without air or rolling drag: v^2 / 2 + g h stays the same."""
+    car = dataclasses.replace(P, CdA=0.0, ClA=0.0, crr=0.0)
+    height, length = 8.0, 300.0
+    k = 2 * math.pi / length
+    m = FourWheelModel(car, gear=0, env=Environment(terrain=lambda X, Y: (height / 2 * k * math.sin(k * X), 0.0)))
+    r = m.simulate(lambda t, s: (0, 0, 0), m.initial_state(25.0), 30.0, stop=lambda t, s: s[0] > length)
+    J = 2 * P.wheel_inertia * (1 / P.tire_front.radius ** 2 + 1 / P.tire_rear.radius ** 2)
+    top = int(np.argmin(r["vx"]))
+    lost = 0.5 * (P.mass + J) * (25.0 ** 2 - r["vx"][top] ** 2)
+    print(f"   top at {r['X'][top]:.0f} m: lost {lost / (P.mass * G * height):.3f} of m g h; back down at {r['vx'][-1]:.2f} m/s")
+    assert abs(r["X"][top] - length / 2) < 3 and math.isclose(lost, P.mass * G * height, rel_tol=0.02)
+    assert abs(r["vx"][-1] - 25.0) < 0.1
+
+
 def test_brakes_hold_on_a_hill():
     m = FourWheelModel(P, gear=0, env=Environment(slope_x=0.15))
     r = m.simulate(lambda t, s: (0, 0, 0.5), m.initial_state(0.0), 6.0)

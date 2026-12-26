@@ -19,9 +19,18 @@ class Environment:
     slope_x: float = 0.0       # rise/run of the road plane along world X (0.05 = 5% uphill)
     slope_y: float = 0.0       # rise/run along world Y (banking / crossfall)
     load_factor: float = 1.0   # weight pressing on the road: > 1 in a dip, < 1 over a crest
+    # Hills: f(X, Y) -> (slope_x, slope_y), added to the two slopes above. The model works out crests and dips itself
+    terrain: Optional[Callable[[float, float], tuple]] = None
     road_height: Optional[Callable[[float, float], float]] = None  # bumps: f(X, Y) in m
     ground: Optional[Callable[[float, float], tuple]] = None  # surface under a wheel: f(X, Y) -> (grip, extra crr)
     rho_air: float = None      # fixed air density (kg/m^3); None = from T_air and altitude
+
+    def slope(self, X, Y):
+        """Rise/run of the road along world X and Y at a place."""
+        if self.terrain is None:
+            return self.slope_x, self.slope_y
+        a, b = self.terrain(X, Y)
+        return self.slope_x + a, self.slope_y + b
 
     @property
     def density(self) -> float:

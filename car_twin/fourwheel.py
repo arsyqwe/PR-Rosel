@@ -223,10 +223,20 @@ class FourWheelModel:
         F_drag, F_side = q * p.CdA * air_x, -q * p.CyA * air_y
         F_down = 0.5 * env.density * p.ClA * air_x * air_x
         # Gravity on a sloped road plane: part pulls along the road, the rest presses on it
-        n = 1.0 / math.sqrt(1.0 + env.slope_x ** 2 + env.slope_y ** 2)
-        g_x = -G * n * (env.slope_x * cp + env.slope_y * sp)
-        g_y = -G * n * (-env.slope_x * sp + env.slope_y * cp)
+        slope_x, slope_y = env.slope(s[X], s[Y])
+        n = 1.0 / math.sqrt(1.0 + slope_x ** 2 + slope_y ** 2)
+        g_x = -G * n * (slope_x * cp + slope_y * sp)
+        g_y = -G * n * (-slope_x * sp + slope_y * cp)
         g_z = G * n * env.load_factor
+        if env.terrain is not None:   # following a crest or dip takes v^2 * curvature of the road
+            go_x, go_y = vx * cp - vy * sp, vx * sp + vy * cp
+            speed = math.hypot(go_x, go_y)
+            if speed > 0.1:
+                go_x, go_y = go_x / speed, go_y / speed
+                ahead = env.slope(s[X] + go_x, s[Y] + go_y)
+                behind = env.slope(s[X] - go_x, s[Y] - go_y)
+                bend = 0.5 * ((ahead[0] - behind[0]) * go_x + (ahead[1] - behind[1]) * go_y)
+                g_z += speed * speed * bend * n ** 3
 
         # --- Suspension: wheel travel, spring/damper/anti-roll bar forces, tire loads ---
         travel, dtravel, F_susp, Fz = [0.0] * 4, [0.0] * 4, [0.0] * 4, [0.0] * 4

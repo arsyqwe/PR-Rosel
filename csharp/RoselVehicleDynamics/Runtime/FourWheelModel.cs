@@ -258,10 +258,23 @@ namespace Rosel.VehicleDynamics
             double fDrag = q * p.CdA * airX, fSide = -q * p.CyA * airY;
             double fDown = 0.5 * density * p.ClA * airX * airX;
             // Gravity on a sloped road plane
-            double n = 1.0 / Math.Sqrt(1.0 + env.slope_x * env.slope_x + env.slope_y * env.slope_y);
-            double gx = -G * n * (env.slope_x * cp + env.slope_y * sp);
-            double gy = -G * n * (-env.slope_x * sp + env.slope_y * cp);
+            (double slopeX, double slopeY) = env.Slope(s[X], s[Y]);
+            double n = 1.0 / Math.Sqrt(1.0 + slopeX * slopeX + slopeY * slopeY);
+            double gx = -G * n * (slopeX * cp + slopeY * sp);
+            double gy = -G * n * (-slopeX * sp + slopeY * cp);
             double gz = G * n * env.load_factor;
+            if (env.terrain != null)   // following a crest or dip takes v^2 * curvature of the road
+            {
+                double goX = vx * cp - vy * sp, goY = vx * sp + vy * cp, speed = Math.Sqrt(goX * goX + goY * goY);
+                if (speed > 0.1)
+                {
+                    goX /= speed;
+                    goY /= speed;
+                    (double x, double y) ahead = env.Slope(s[X] + goX, s[Y] + goY), behind = env.Slope(s[X] - goX, s[Y] - goY);
+                    double bend = 0.5 * ((ahead.x - behind.x) * goX + (ahead.y - behind.y) * goY);
+                    gz += speed * speed * bend * n * n * n;
+                }
+            }
 
             // Suspension
             double[] travel = o.travel, Fz = o.Fz, camber = o.camber;
