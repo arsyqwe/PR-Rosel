@@ -94,7 +94,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         {
             if (!a.Esp) { a.Esp = true; a.Sport = false; }
             else if (!a.Sport) a.Sport = true;
-            else a.Esp = a.Sport = false;
+            else a.Esp = false;   // the traction control keeps its sport setting
         }
 
         public static double NextAirTemperature(double now) => now >= 40.0 ? -10.0 : Math.Floor(now / 10.0 + 1.0) * 10.0;

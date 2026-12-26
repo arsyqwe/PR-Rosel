@@ -33,7 +33,7 @@ class TireParams:
     relax_length_y: float = 0.3    # same for cornering (m)
     # Thermal model. mu0 is the peak at T_opt / p_opt; zero losses = no temperature effect.
     T_opt: float = 80.0            # best compound temperature (degC)
-    grip_loss_temp: float = 0.0    # fraction of grip lost 50 K away from T_opt
+    grip_loss_temp: float = 0.0    # fraction of grip lost 50 K away from T_opt; hotter than that costs no more
     p_cold: float = 240.0          # gauge pressure at 20 degC (kPa)
     p_opt: float = 300.0           # best hot gauge pressure (kPa)
     grip_loss_press: float = 0.0   # fraction of grip lost 50 kPa away from p_opt
@@ -85,7 +85,8 @@ class TireParams:
 
     def thermal_grip(self, T: float, T_body: float = None) -> float:
         """Grip multiplier (0.5..1) from surface temperature and pressure (T_body; None = T)."""
-        g_T = 1.0 - self.grip_loss_temp * ((T - self.T_opt) / 50.0) ** 2
+        # The measured force curve already holds the heat of its own slide, so the loss stops growing 50 K above (judgement)
+        g_T = 1.0 - self.grip_loss_temp * (min(T - self.T_opt, 50.0) / 50.0) ** 2
         g_p = 1.0 - self.grip_loss_press * ((self.pressure(T if T_body is None else T_body) - self.p_opt) / 50.0) ** 2
         return max(0.5, max(0.0, g_T) * max(0.0, g_p))
 

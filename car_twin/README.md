@@ -124,7 +124,7 @@ because the brakes are about twice as strong as the tires need.
 
 **Grass.** Each wheel feels the ground under it (`Environment.ground`). Grip on short dry grass is 38% of dry asphalt, fitted to
 measured stops with ABS (0.43 - 0.50 g, Bartlett and Wright, ARJ 18(3), 2008, read in a forum summary); the model gives 0.46 g.
-Not used in the fit: locked wheels from 40 km/h on short dry rye-grass, 16.8 m in the model against 17 m measured (Cenek et al.,
+Not used in the fit: locked wheels from 40 km/h on short dry rye-grass, 16.7 m in the model against 17 m measured (Cenek et al.,
 New Zealand; another car). Rolling resistance on grass (0.05 extra) is a judgement. Wet or long grass is not modelled.
 
 **Lift.** No lift figure for the C 63 S coupe was found, so it gets the mean of close relatives measured by sport auto /
@@ -151,8 +151,10 @@ by about 13 K in a five second corner and cools again on the straight, while the
 shows the same pattern (Vehicles 2024, 6, 1637). Surface mass, heat flow to the body and the share of sliding heat are
 scaled from a Formula One tire model that was fitted to track data (W. J. West, University of Pretoria).
 A spinning wheel is cooled by its own speed, as on the drum of the measurement, and on soft ground only a quarter of the
-sliding heat reaches the tire (a judgement). Ten seconds of wheelspin on the spot still bring the surface to about 240 degC;
-no measurement was found to check that.
+sliding heat reaches the tire (a judgement). The loss of grip stops growing 50 K above the best temperature (a judgement): the force curve was
+measured on a sliding tire and already holds the heat of that slide. Before, a locked wheel lost half its grip, and 130-0 km/h without
+ABS took 100 m; now 75 m, 77% of the braking with ABS (the measured tire kept 80% at 79% slip). With ABS nothing changed.
+Ten seconds of power slide without aids now bring the surface to about 350 degC, probably too hot; no measurement was found to check that.
 The Unity demo starts with tires as warm as in steady driving (22 K above the air), not at their best temperature of 75 degC:
 0-100 km/h then takes 4.21 s instead of 4.08 s. The figures in the tables are for tires at 75 degC.
 Known weakness: in a made-up lap at over 200 kW mean power the front tires settle near 100 degC and the rear near 115 degC,
