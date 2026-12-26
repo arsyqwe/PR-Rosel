@@ -94,6 +94,8 @@ class VehicleParams:
     disc_area_rear: float = 0.0
     fade_temp: float = 400.0       # above this the pads lose friction (degC)
     fade_rate: float = 0.0013      # share lost per K above it, at most half
+    kickdown_delay: float = 0.0    # the automatic waits this long before each downshift (s)
+    downshift_step: int = 9        # and changes down by at most this many gears at once
     turbo_lag: float = 0.0         # time constant of boost pressure at 2000 rpm (s), shorter at higher revs; 0 = no turbo
     na_torque_nm: float = 0.0      # torque the engine makes before the turbos help (Nm)
     oil_heat_fraction: float = 0.10  # share of engine power that ends up in the oil

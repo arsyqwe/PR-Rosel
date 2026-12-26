@@ -43,6 +43,8 @@ namespace Rosel.VehicleDynamics
         public double T_air = 20.0;
         public double disc_capacity_front, disc_capacity_rear, disc_area_front, disc_area_rear;   // J/K and m^2 per disc
         public double fade_temp = 400.0, fade_rate = 0.0013;
+        public double kickdown_delay;                 // s before each downshift of the automatic
+        public double downshift_step = 9;             // most gears it changes down at once
         public double turbo_lag, na_torque_nm;        // s at 2000 rpm (0 = no turbo), Nm before the turbos help
         public double oil_heat_fraction = 0.10, oil_friction_share, oil_heat_capacity = 40000.0;
         public double oil_cool_base = 40.0, oil_cool_speed = 4.4, oil_limit = 130.0;

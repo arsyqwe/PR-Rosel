@@ -60,6 +60,7 @@ class FourWheelModel:
         self.next_shift_ok = 0.0
         self.demand, self.demand_t = 0.0, None   # what the automatic remembers of the throttle pedal
         self.pedal = None
+        self.downshift_at = None   # when the downshift asked for will start
 
         self.x = (p.a, p.a, -p.b, -p.b)
         tf, tr = p.track_front / 2, p.track_rear / 2
@@ -97,7 +98,7 @@ class FourWheelModel:
         if self.fixed_gear is None:
             self.gear = self._best_gear(v)
         self.shift_until, self.next_shift_ok = -1.0, 0.0
-        self.demand, self.demand_t = 0.0, None
+        self.demand, self.demand_t, self.downshift_at = 0.0, None, None
         return s
 
     def _wheel_place(self, i, s):
@@ -155,6 +156,13 @@ class FourWheelModel:
             new = max(new, best) if stronger else new
         else:
             new = best if self._gear_force(best, v) > 1.03 * self._gear_force(self.gear, v) else self.gear
+        if new < self.gear and not first:
+            if self.downshift_at is None:
+                self.downshift_at = t + self.p.kickdown_delay
+            if t < self.downshift_at:
+                return
+            new = max(new, self.gear - self.p.downshift_step)
+        self.downshift_at = None
         if new != self.gear:
             self.gear = new
             if not first:   # a run may start in the right gear

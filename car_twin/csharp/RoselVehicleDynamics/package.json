@@ -1,6 +1,6 @@
 {
   "name": "com.rosel.vehicledynamics",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "displayName": "Rosel Vehicle Dynamics",
   "description": "14-DOF vehicle model with ABS, TCS and ESP. Plain C#, no engine dependency; checked step by step against the Python reference.",
   "unity": "6000.0",
