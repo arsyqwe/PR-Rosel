@@ -32,15 +32,16 @@ public static partial class DriveDemoScene
     static void D100()
     {
         var road = new GameObject("D-100").AddComponent<HillRoad>();
-        Set(road, ("data", AssetDatabase.LoadAssetAtPath<TextAsset>(D100Data + "/d100.bytes")));
+        Set(road, ("data", AssetDatabase.LoadAssetAtPath<TextAsset>(D100Data + "/d100.bytes")),
+            ("joining", AssetDatabase.LoadAssetAtPath<TextAsset>(D100Data + "/sideroads.bytes")));
         Transform root = road.transform;
 
         using var file = new BinaryReader(File.OpenRead(D100Data + "/scenery.bytes"));
         Material far = FarLand(root, file);
         NearLand(root, road);
         Skirt(root, road, far);
-        Roadside(root, road);
         Carriageways(root, road);
+        Roadside(root, road);
         Rails(root, road);
         Set(root.gameObject.AddComponent<RoadsideGrass>(), ("road", road), ("tuft", Cards(D100Generated + "/Tuft.asset", 3, 1f, 1f, 0f, 1f, 1f)),
             ("material", Leafy(D100Generated, "DryGrass", "Grass.png", new Color(0.88f, 0.85f, 0.79f), 0.05f, 0.6f, 150f)));
@@ -124,6 +125,7 @@ public static partial class DriveDemoScene
                 float over = Mathf.Abs((float)d) - road.HalfGap(k) - HillRoad.Lane - HillRoad.OuterShoulder;
                 // Under the road strips the terrain dips, so that it never pokes through
                 float dip = t < -1 || t > 2 ? 0f : 0.35f * Mathf.Clamp01((6f - over) / 2f);
+                dip = Mathf.Max(dip, 0.35f * Mathf.Clamp01(1f - (float)road.ToSideRoad(x, z, out _) / 2.5f));
                 float h = (float)road.Height(x, z) - dip;
                 metres[j, i] = h;
                 low = Mathf.Min(low, h);
@@ -228,7 +230,7 @@ public static partial class DriveDemoScene
             foreach (int side in new[] { -1, 1 })
             {
                 Ribbon("Road", root, tarmac, road, from, to, side, i => road.HalfGap(i) - HillRoad.Lane - HillRoad.InnerShoulder, wide, 0f, 0f, 1f, 12f);
-                Ribbon("Verge", root, verge, road, from, to, side, i => road.HalfGap(i) + HillRoad.Lane + HillRoad.OuterShoulder, 6.5f, 0f, -0.45f, 3f, 2.2f);
+                Ribbon("Verge", root, verge, road, from, to, side, i => road.HalfGap(i) + HillRoad.Lane + HillRoad.OuterShoulder, 6.5f, 0f, -0.45f, 3f, 2.2f, 5);     // in pieces, or it hangs above hollow ground
                 Ribbon("Median", root, median, road, from, to, side, i => 0f, 0f, 0f, 0f, 1f, 2f);
             }
         }
@@ -236,7 +238,7 @@ public static partial class DriveDemoScene
 
     /// <summary>A band beside the middle of the road, starting at a sideways distance; width 0 = as far as the tarmac.</summary>
     static void Ribbon(string name, Transform root, Material m, HillRoad road, int from, int to, int side,
-        System.Func<int, float> start, float width, float liftIn, float liftOut, float across, float tile)
+        System.Func<int, float> start, float width, float liftIn, float liftOut, float across, float tile, int pieces = 1)
     {
         var vertices = new List<Vector3>();
         var uv = new List<Vector2>();
@@ -244,20 +246,22 @@ public static partial class DriveDemoScene
         for (int i = from; i <= to; i++)
         {
             float near = start(i), far = width > 0f ? near + width : road.HalfGap(i) - HillRoad.Lane - HillRoad.InnerShoulder;
-            vertices.Add(road.Beside(i, side * near) + Vector3.up * liftIn);
-            vertices.Add(road.Beside(i, side * far) + Vector3.up * liftOut);
             float along = (float)(i * road.Spacing) / tile;
-            uv.Add(new Vector2(0f, along));
-            uv.Add(new Vector2(across, along));
-            if (i == to) break;
-            int v = 2 * (i - from);
-            triangles.AddRange(side > 0 ? new[] { v, v + 2, v + 1, v + 1, v + 2, v + 3 } : new[] { v, v + 1, v + 2, v + 1, v + 3, v + 2 });
+            for (int k = 0; k <= pieces; k++)
+            {
+                float share = (float)k / pieces;
+                vertices.Add(road.Beside(i, side * Mathf.Lerp(near, far, share)) + Vector3.up * Mathf.Lerp(liftIn, liftOut, share));
+                uv.Add(new Vector2(across * share, along));
+                if (i == to || k == pieces) continue;
+                int v = (pieces + 1) * (i - from) + k, w = v + pieces + 1;
+                triangles.AddRange(side > 0 ? new[] { v, w, v + 1, v + 1, w, w + 1 } : new[] { v, v + 1, w, v + 1, w + 1, w });
+            }
         }
         SaveMesh($"{name} {(side > 0 ? "east" : "west")}bound {from}", root, m, vertices.ToArray(), uv.ToArray(), triangles, false);
     }
 
     /// <summary>Steel guard rails along the outside and on both sides of the median, as on summer 2016 footage of this road.
-    /// Assumed to run without gaps; heights and post spacing are estimates.</summary>
+    /// Open where a side road joins; heights and post spacing are estimates.</summary>
     static void Rails(Transform root, HillRoad road)
     {
         Material metal = PaintIn(D100Generated, "Steel", new Color(0.15f, 0.147f, 0.14f), 0.24f);
@@ -274,6 +278,7 @@ public static partial class DriveDemoScene
                     float Edge(int k) => side * (road.HalfGap(k) + (outer ? HillRoad.OuterRail : HillRoad.InnerRail));
                     for (int i = from; i < Mathf.Min(from + piece, road.Count - 1); i++)
                     {
+                        if (road.RailOpen(i, 0f, side, outer) || road.RailOpen(i, 0.5f, side, outer) || road.RailOpen(i, 0.99f, side, outer)) continue;
                         Vector3 a = road.Beside(i, Edge(i)), b = road.Beside(i + 1, Edge(i + 1)), ahead = (b - a).normalized;
                         Vector3 away = Vector3.Cross(Vector3.up, ahead) * (outer ? side : -side) * 0.06f;   // from the traffic
                         float[] y = { 0.45f, 0.53f, 0.60f, 0.67f, 0.75f }, push = { 0f, -1f, 0f, -1f, 0f }; // W shape towards the traffic

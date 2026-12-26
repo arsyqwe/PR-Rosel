@@ -17,8 +17,8 @@ Mesh:
     firstVertex: 0
     vertexCount: 120
     localAABB:
-      m_Center: {x: -2938.8892, y: 18.474823, z: 268.1322}
-      m_Extent: {x: 19.078003, y: 3.5000005, z: 22.049362}
+      m_Center: {x: -2938.8892, y: 18.135635, z: 268.1322}
+      m_Extent: {x: 19.078003, y: 3.4999995, z: 22.049362}
   m_Shapes:
     vertices: []
     shapes: []
@@ -103,7 +103,7 @@ Mesh:
       m_NumItems: 360
       m_Range: 3248.1487
       m_Start: -2957.967
-      m_Data: 0e01dcea72fd0203dcea10fe0203cbea10fe0e01cbea72fdb800cbea7ffeac02cbea1dffac02dcea1dffb800dcea7ffe0e01cbea72fdb800cbea7ffeb800dcea7ffe0e01dcea72fd0203dcea10feac02dcea1dffac02cbea1dff0203cbea10feb800dcea7ffeac02dcea1dff0203dcea10fe0e01dcea72fd4001ceea11fe4901ceea14fe49014eea14fe40014eea11fe3e014eea1afe46014eea1cfe4601ceea1cfe3e01ceea1afe40014eea11fe3e014eea1afe3e01ceea1afe4001ceea11fe4901ceea14fe4601ceea1cfe46014eea1cfe49014eea14fe3e01ceea1afe4601ceea1cfe4901ceea14fe4001ceea11feda01ceea42fee301ceea45fee3014eea45feda014eea42fed8014eea4afee0014eea4dfee001ceea4dfed801ceea4afeda014eea42fed8014eea4afed801ceea4afeda01ceea42fee301ceea45fee001ceea4dfee0014eea4dfee3014eea45fed801ceea4afee001ceea4dfee301ceea45feda01ceea42fe7402ceea73fe7d02ceea75fe7d024eea75fe74024eea73fe71024eea7bfe7a024eea7efe7a02ceea7efe7102ceea7bfe74024eea73fe71024eea7bfe7102ceea7bfe7402ceea73fe7d02ceea75fe7a02ceea7efe7a024eea7efe7d024eea75fe7102ceea7bfe7a02ceea7efe7d02ceea75fe7402ceea73fee700afeaf7fe4102afea65ff41024eea65ffe7004eeaf7feb6004eea91ff10024eeaffff1002afeaffffb600afea91ffe7004eeaf7feb6004eea91ffb600afea91ffe700afeaf7fe4102afea65ff1002afeaffff10024eeaffff41024eea65ffb600afea91ff1002afeaffff4102afea65ffe700afeaf7fe0200d2ea85fc3000d2ea94fc30004eea94fc02004eea85fc00004eea8bfc2e004eea9afc2e00d2ea9afc0000d2ea8bfc02004eea85fc00004eea8bfc0000d2ea8bfc0200d2ea85fc3000d2ea94fc2e00d2ea9afc2e004eea9afc30004eea94fc0000d2ea8bfc2e00d2ea9afc3000d2ea94fc0200d2ea85fc
+      m_Data: 0e01d5ea72fd0203d5ea10fe0203c5ea10fe0e01c5ea72fdb800c5ea7ffeac02c5ea1dffac02d5ea1dffb800d5ea7ffe0e01c5ea72fdb800c5ea7ffeb800d5ea7ffe0e01d5ea72fd0203d5ea10feac02d5ea1dffac02c5ea1dff0203c5ea10feb800d5ea7ffeac02d5ea1dff0203d5ea10fe0e01d5ea72fd4001c7ea11fe4901c7ea14fe490148ea14fe400148ea11fe3e0148ea1afe460148ea1cfe4601c7ea1cfe3e01c7ea1afe400148ea11fe3e0148ea1afe3e01c7ea1afe4001c7ea11fe4901c7ea14fe4601c7ea1cfe460148ea1cfe490148ea14fe3e01c7ea1afe4601c7ea1cfe4901c7ea14fe4001c7ea11feda01c7ea42fee301c7ea45fee30148ea45feda0148ea42fed80148ea4afee00148ea4dfee001c7ea4dfed801c7ea4afeda0148ea42fed80148ea4afed801c7ea4afeda01c7ea42fee301c7ea45fee001c7ea4dfee00148ea4dfee30148ea45fed801c7ea4afee001c7ea4dfee301c7ea45feda01c7ea42fe7402c7ea73fe7d02c7ea75fe7d0248ea75fe740248ea73fe710248ea7bfe7a0248ea7efe7a02c7ea7efe7102c7ea7bfe740248ea73fe710248ea7bfe7102c7ea7bfe7402c7ea73fe7d02c7ea75fe7a02c7ea7efe7a0248ea7efe7d0248ea75fe7102c7ea7bfe7a02c7ea7efe7d02c7ea75fe7402c7ea73fee700a8eaf7fe4102a8ea65ff410248ea65ffe70048eaf7feb60048ea91ff100248eaffff1002a8eaffffb600a8ea91ffe70048eaf7feb60048ea91ffb600a8ea91ffe700a8eaf7fe4102a8ea65ff1002a8eaffff100248eaffff410248ea65ffb600a8ea91ff1002a8eaffff4102a8ea65ffe700a8eaf7fe0200cbea85fc3000cbea94fc300048ea94fc020048ea85fc000048ea8bfc2e0048ea9afc2e00cbea9afc0000cbea8bfc020048ea85fc000048ea8bfc0000cbea8bfc0200cbea85fc3000cbea94fc2e00cbea9afc2e0048ea9afc300048ea94fc0000cbea8bfc2e00cbea9afc3000cbea94fc0200cbea85fc
       m_BitSize: 16
     m_UV:
       m_NumItems: 240
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 7
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: -2938.8892, y: 18.474823, z: 268.1322}
-    m_Extent: {x: 19.078003, y: 3.5000005, z: 22.049362}
+    m_Center: {x: -2938.8892, y: 18.135635, z: 268.1322}
+    m_Extent: {x: 19.078003, y: 3.4999995, z: 22.049362}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

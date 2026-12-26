@@ -14,9 +14,10 @@ fetches the data and writes the input files; the menu *Rosel > Build D-100 Scene
 Look of the road (guard rails along both edges and the median, ripe fields, bushes): modelled by hand after the cover picture of
 "Gerede-Yeniçağa-Bolu Yolu, Temmuz 2016" by Mustafa Kemal Dalman (youtube.com/watch?v=uE3gLhMxUyE). No part of the video is used here.
 
-Estimated, not measured: lane and shoulder widths, road markings, crossfall and banking, gaps in the guard rails; storeys, colours, windows and roofs
+Estimated, not measured: lane and shoulder widths, road markings, crossfall and banking, ends of the guard rails; storeys, colours, windows and roofs
 of the houses; kind of the trees and low bushes along the rails; text and place of the road signs (villages from the map, look by hand); the filling
 station, which is moved clear of the road. SRTM is off by a few metres, so the road height is smoothed over 200 m: long climbs are right, small bumps
-and dips are missing. Junctions are not open: side roads end at the guard rail. Bridges are missing.
+and dips are missing. Side roads join as mapped (shape and place real; widths, wider mouths, markings, stop signs and the way into the filling station
+estimated). The underpass at the middle of the section is missing: its road ends at the slope. No overpass crosses this section on the map.
 
 The first download of the tree heights needs `rasterio`; everything else needs numpy and Pillow.

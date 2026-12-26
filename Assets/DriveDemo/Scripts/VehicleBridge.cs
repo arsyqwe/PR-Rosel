@@ -93,6 +93,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
                     Vector3 at = startPosition + startRotation * new Vector3(-(float)Y, 0f, (float)X);
                     return track.At(at.x, at.z);
                 };
+            track?.Follow(startPosition.x, startPosition.z, true);
             if (track != null && track.HasRails)
                 model.Env.barrier = (X, Y) =>
                 {
@@ -141,6 +142,11 @@ namespace Rosel.VehicleDynamics.DriveDemo
             pending += System.Math.Min(frameTime, MaxFrameTime);
             while (pending >= dt)
             {
+                if (track != null && track.HasRails)
+                {
+                    Vector3 at = startPosition + startRotation * new Vector3(-(float)Simulation.State[FourWheelModel.Y], 0f, (float)Simulation.State[FourWheelModel.X]);
+                    track.Follow(at.x, at.z);
+                }
                 Simulation.Step(Steer, Throttle, Brake);
                 for (int i = 0; i < 4; i++)
                     spin[i] = (spin[i] + Simulation.State[FourWheelModel.W + i] * dt) % (2.0 * System.Math.PI);

@@ -31,7 +31,6 @@ public static partial class DriveDemoScene
         using var file = new BinaryReader(File.OpenRead(D100Data + "/roadside.bytes"));
         Trees(root, road, file);
         Buildings(root, road, file);
-        SideRoads(root, road, file);
         for (int n = file.ReadInt32(); n > 0; n--) FillingStation(root, road, new Vector2(file.ReadSingle(), file.ReadSingle()));
         Signs(root, road, file);
     }
@@ -55,6 +54,7 @@ public static partial class DriveDemoScene
                 if (random.NextDouble() < 0.22)
                 {
                     Vector3 p = road.Beside(i, side * (road.HalfGap(i) + 9f + 9f * (float)random.NextDouble()));
+                    if (road.ToSideRoad(p.x, p.z, out _) < 2.0) continue;
                     trees.Add(new Vector4(p.x, p.z, 0.8f + 1.5f * (float)random.NextDouble(), BushKind));
                 }
 
@@ -321,22 +321,129 @@ public static partial class DriveDemoScene
 
     // ---- side roads, filling station, signs --------------------------------------------------------------------------
 
-    static void SideRoads(Transform root, HillRoad road, BinaryReader file)
+    /// <summary>Side roads as mapped, joined to the main road: tarmac or gravel, verges, markings and stop signs.
+    /// Place and shape are real; widths, surface, markings and signs are estimates.</summary>
+    static void SideRoads(Transform root, HillRoad road, Faces3 plates, Faces3 steel, Rect stop)
     {
-        Faces3 tarmac = new Faces3(), gravel = new Faces3();
-        for (int n = file.ReadInt32(); n > 0; n--)
+        Faces3 tarmac = new Faces3(), gravel = new Faces3(), verge = new Faces3(), paint = new Faces3();
+        int number = 0;
+        foreach (HillRoad.SideRoad s in road.SideRoads)
         {
-            float width = file.ReadSingle();
-            Faces3 to = file.ReadInt32() == 1 ? tarmac : gravel;
-            var p = new Vector2[file.ReadInt32()];
-            for (int i = 0; i < p.Length; i++) p[i] = new Vector2(file.ReadSingle(), file.ReadSingle());
-            Drape(to, road, p, width, 0.10f);
+            int n = s.At.Length;
+            var past = new float[n];                              // metres past the outer edge of the main road; negative on it
+            var main = new bool[n];
+            var along = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                road.Locate(s.At[i].x, s.At[i].y, out int k, out double t, out double d);
+                float off = Mathf.Abs((float)d) - road.HalfGap(k);
+                past[i] = t < 0 || t > 1 ? 1000f : off - HillRoad.Lane - HillRoad.OuterShoulder;
+                main[i] = past[i] < -1.2f && off > -HillRoad.Lane - HillRoad.InnerShoulder + 0.6f;
+                if (i > 0) along[i] = along[i - 1] + (s.At[i] - s.At[i - 1]).magnitude;
+            }
+            Vector2 Ahead(int i) => (s.At[Mathf.Min(i + 1, n - 1)] - s.At[Mathf.Max(i - 1, 0)]).normalized;
+            Vector3 On(int i, float off, float lift)
+            {
+                Vector2 a = Ahead(i), q = s.At[i] + new Vector2(a.y, -a.x) * off;
+                return new Vector3(q.x, (float)road.Height(q.x, q.y) + lift, q.y);
+            }
+            float above = 0.02f + 0.003f * (number++ % 5);        // where two overlap they must not flicker
+            Faces3 to = s.Tarmac ? tarmac : gravel;
+            void Strip(Faces3 f, System.Func<int, float> from, System.Func<int, float> until, int pieces, float liftFrom, float liftUntil, System.Func<float, float, Vector2> uv, System.Func<int, bool> skip)
+            {
+                for (int i = 0; i + 1 < n; i++)
+                {
+                    if (skip(i) || skip(i + 1)) continue;
+                    int v = f.At.Count;
+                    foreach (int j in new[] { i, i + 1 })
+                        for (int k = 0; k <= pieces; k++)
+                        {
+                            float share = (float)k / pieces;
+                            f.At.Add(On(j, Mathf.Lerp(from(j), until(j), share), Mathf.Lerp(liftFrom, liftUntil, share)));
+                            f.Uv.Add(uv(share, along[j]));
+                        }
+                    for (int k = 0; k < pieces; k++)
+                        f.Triangles.AddRange(new[] { v + k, v + pieces + 1 + k, v + k + 1, v + k + 1, v + pieces + 1 + k, v + pieces + 2 + k });
+                }
+            }
+            // The piece of the road picture between the lane markings, mirrored in the middle
+            Vector2 Worn(float share, float a) => new Vector2(0.475f + 0.30f * (1f - Mathf.Abs(2f * share - 1f)), a / 12f);
+            Vector2 Stones(float share, float a) => new Vector2(share * 2f, a / 3f);
+            Strip(to, i => -s.Half[i], i => s.Half[i], 6, above, above, s.Tarmac ? Worn : Stones, i => main[i]);
+            bool NearMain(int i) => past[i] < 0.5f;
+            bool Covered(int i, float side)                        // by another side road
+            {
+                Vector3 p = On(i, side * (s.Half[i] + 0.8f), 0f);
+                return road.ToSideRoad(p.x, p.z, out _) < 0.3;
+            }
+            Strip(verge, i => s.Half[i] - 0.1f, i => s.Half[i] + 3.2f, 2, 0.008f, -0.15f, Stones, i => NearMain(i) || Covered(i, 1f));
+            Strip(verge, i => -s.Half[i] - 3.2f, i => 0.1f - s.Half[i], 2, -0.15f, 0.008f, Stones, i => NearMain(i) || Covered(i, -1f));
+            float line = above + 0.012f;
+            Vector2 White(float share, float a) => Vector2.zero;
+            if (s.Tarmac && s.OneWay)
+                foreach (float side in new[] { -1f, 1f })
+                    Strip(paint, i => side * (s.Half[i] - 0.35f) - 0.06f, i => side * (s.Half[i] - 0.35f) + 0.06f, 1, line, line, White, i => past[i] < 1f || Covered(i, side));
+            else if (s.Tarmac)
+                Strip(paint, i => -0.06f, i => 0.06f, 1, line, line, White, i => past[i] < 9f || along[i] % 9f > 3.2f);
+            if (s.OneWay) continue;
+            foreach (bool first in new[] { true, false })          // give way where it meets the main road
+            {
+                int end = first ? 0 : n - 1, step = first ? 1 : -1, at = end;
+                if (past[end] > 1f) continue;
+                while (at != n - 1 - end && past[at] < 2.2f) at += step;
+                if (past[at] < 2.2f || past[at] > 100f) continue;
+                Vector2 a = first ? -Ahead(at) : Ahead(at);        // towards the main road
+                var towards = new Vector3(a.x, 0f, a.y);
+                var aside = new Vector3(a.y, 0f, -a.x);
+                if (s.Tarmac)
+                {
+                    int v = paint.At.Count;
+                    for (int k = 0; k <= 4; k++)
+                        foreach (float deep in new[] { 0f, 0.4f })
+                        {
+                            Vector3 q = On(at, 0f, 0f) + aside * Mathf.Lerp(0.2f, s.Half[at] - 0.8f, k / 4f) + towards * deep;
+                            q.y = (float)road.Height(q.x, q.z) + line;
+                            paint.At.Add(q);
+                            paint.Uv.Add(Vector2.zero);
+                            if (k == 0 || deep > 0f) continue;
+                            int b = v + 2 * k;
+                            paint.Triangles.AddRange(new[] { b - 2, b - 1, b, b, b - 1, b + 1 });
+                        }
+                }
+                Vector3 foot = On(at, 0f, 0f) + aside * (s.Half[at] + 0.9f);
+                foot.y = (float)road.Height(foot.x, foot.z);
+                StopSign(plates, steel, foot, towards, aside, stop);
+            }
         }
-        Material m = Scanned(D100Generated, "SideRoad", "Gravel.jpg", "GravelNormal.png", 0.08f), g = Scanned(D100Generated, "Track", "Gravel.jpg", "GravelNormal.png", 0.03f);
-        m.color = new Color(0.44f, 0.45f, 0.47f);
+        Material m = Scanned(D100Generated, "SideRoad", "Road.png", "RoadNormal.png", 0.12f), g = Scanned(D100Generated, "Track", "Gravel.jpg", "GravelNormal.png", 0.03f);
+        m.color = new Color(0.80f, 0.79f, 0.78f);
         g.color = new Color(0.92f, 0.86f, 0.74f);
-        if (tarmac.At.Count > 0) SaveMesh("Side roads", root, m, tarmac.At.ToArray(), tarmac.Uv.ToArray(), tarmac.Triangles, false);
-        if (gravel.At.Count > 0) SaveMesh("Tracks", root, g, gravel.At.ToArray(), gravel.Uv.ToArray(), gravel.Triangles, false);
+        Material edge = AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/Verge.mat");
+        void Save(string name, Faces3 f, Material with) { if (f.At.Count > 0) SaveMesh(name, root, with, f.At.ToArray(), f.Uv.ToArray(), f.Triangles, false); }
+        Save("Side roads", tarmac, m);
+        Save("Tracks", gravel, g);
+        Save("Side road verges", verge, edge);
+        Save("Side road markings", paint, PaintIn(D100Generated, "RoadPaint", new Color(0.62f, 0.61f, 0.58f), 0.15f));
+    }
+
+    /// <summary>Red octagon with DUR, on a post, facing a driver who comes along towards.</summary>
+    static void StopSign(Faces3 plates, Faces3 steel, Vector3 foot, Vector3 towards, Vector3 right, Rect picture)
+    {
+        const float r = 0.40f;
+        Vector3 middle = foot + Vector3.up * 2.3f;
+        var corners = new Vector3[8];
+        var uv = new Vector2[8];
+        for (int k = 0; k < 8; k++)
+        {
+            float a = (22.5f - 45f * k) * Mathf.Deg2Rad;          // clockwise for the driver
+            float x = Mathf.Cos(a), y = Mathf.Sin(a);
+            corners[k] = middle + right * (x * r) + Vector3.up * (y * r);
+            // The cell is twice as wide as high: the letters keep their shape
+            uv[k] = new Vector2(picture.center.x + 0.33f * x * picture.width, picture.center.y + 0.62f * y * picture.height * 0.78f);
+        }
+        plates.Add(corners, uv);
+        steel.Box(foot + towards * 0.05f, right, towards, 0.035f, 0.035f, foot.y - 0.5f, foot.y + 2.6f, 1f);
+        steel.Box(foot + towards * 0.02f, right, towards, 0.28f, 0.01f, middle.y - 0.28f, middle.y + 0.28f, 1f);
     }
 
     /// <summary>A strip that follows the ground.</summary>
@@ -388,7 +495,9 @@ public static partial class DriveDemoScene
         dark.Box(At(0f, 15.95f), u, v, 7.5f, 4f, y + 0.4f, y + 2.7f, 10f);
         red.Box(At(-28f, -14f), u, v, 1.3f, 0.2f, y + 5.5f, y + 8f, 10f);
         white.Box(At(-28f, -14f), u, v, 1.2f, 0.15f, y - 1f, y + 5.5f, 10f);
-        SaveMesh("Station apron", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/SideRoad.mat"), apron.At.ToArray(), apron.Uv.ToArray(), apron.Triangles, false);
+        Material concrete = Scanned(D100Generated, "Apron", "Gravel.jpg", "GravelNormal.png", 0.08f);
+        concrete.color = new Color(0.44f, 0.45f, 0.47f);
+        SaveMesh("Station apron", root, concrete, apron.At.ToArray(), apron.Uv.ToArray(), apron.Triangles, false);
         white.Save("Station white", root, PaintIn(D100Generated, "StationWhite", new Color(0.82f, 0.82f, 0.80f), 0.4f));
         red.Save("Station red", root, PaintIn(D100Generated, "StationRed", new Color(0.62f, 0.05f, 0.05f), 0.5f));
         dark.Save("Station glass", root, PaintIn(D100Generated, "StationGlass", new Color(0.03f, 0.04f, 0.05f), 0.9f));
@@ -401,8 +510,15 @@ public static partial class DriveDemoScene
         for (int i = 0; i < count; i++)
         {
             int station = file.ReadInt32(), side = file.ReadInt32();
-            bool town = file.ReadInt32() == 1;
+            int kind = file.ReadInt32();
+            if (kind == 2)
+            {
+                SideRoads(root, road, plates, steel, new Rect(i % 4 / 4f, 1f - (i / 4 + 1f) / rows, 0.25f, 1f / rows));
+                continue;
+            }
+            bool town = kind == 1;
             float w = town ? 1.9f : 1.25f, h = w / 2f, bottom = town ? 2.2f : 1.8f;
+            while (station > 3 && station < road.Count - 4 && (road.RailOpen(station, 0f, side, true) || road.RailOpen(station - 1, 0f, side, true))) station -= side;
             Vector3 foot = road.Beside(station, side * (road.HalfGap(station) + HillRoad.OuterRail + 0.9f + w));
             Vector2 a = road.Ahead(station) * side;                  // direction of travel
             Vector3 ahead = new Vector3(a.x, 0f, a.y), right = new Vector3(a.y, 0f, -a.x);

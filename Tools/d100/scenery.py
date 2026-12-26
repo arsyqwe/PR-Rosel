@@ -18,7 +18,8 @@ CANOPY = "/vsicurl/https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsge
 AROUND = 4000.0                                     # m beyond the detailed terrain in which buildings are kept
 HOUSE, SHED, MOSQUE, BARN = 0, 1, 2, 3
 FIR, FIR2, PINE, BROAD, BROAD2, BUSH, POPLAR = range(7)
-ASPHALT = {"motorway": 11, "trunk": 10, "trunk_link": 6, "secondary": 7, "tertiary": 6}
+MAIN = (17174115, 77513332, 181651573, 133614408)       # the D-100 itself
+ASPHALT = {"motorway": 11, "trunk": 8, "trunk_link": 6, "secondary": 7, "tertiary": 6}
 GRAVEL = {"residential": 4.5, "unclassified": 5, "service": 5, "track": 3}
 
 
@@ -126,29 +127,46 @@ def build(raw, out, line, half_gap, near, to_plane):
         trees.append((x[k], z[k], tall[k], kind))
     trees = np.array(trees)
 
+    tunnels = [q for e in elements if "highway" in e.get("tags", {}) and "tunnel" in e["tags"] for q in points(e)[[0, -1]]]
+    under = lambda q: min(np.hypot(*(q - t)) for t in tunnels) < 1 and distance(q) < 30  # noqa: E731
+    # Side roads as mapped, up to the lane they join. Estimated: widths, and the wider mouth at the junction
     roads = []
     for e in elements:
         kind = e.get("tags", {}).get("highway")
         width = ASPHALT.get(kind) or GRAVEL.get(kind)
-        if not width:
+        if not width or e["id"] in MAIN or "tunnel" in e["tags"]:
             continue
-        p = points(e)
-        steps = [np.linspace(a, b, max(2, int(np.hypot(*(b - a)) / 4)), endpoint=False) for a, b in zip(p, p[1:])]
-        p = np.vstack(steps + [p[-1:]])
-        for _ in range(3):                            # round the corners of the map line
-            p[1:-1] = 0.25 * p[:-2] + 0.5 * p[1:-1] + 0.25 * p[2:]
-        near_line = np.array([np.argmin(np.hypot(*(line - q).T)) for q in p])
-        free = np.array([inside(q, -6) and np.hypot(*(line[k] - q)) > half_gap[k] + 7.5 + width / 2 for q, k in zip(p, near_line)])
-        part = []
-        for q, ok in zip(p, free):
-            if ok:
-                part.append(q)
-            if (not ok or q is p[-1]) and len(part) > 2:
-                roads.append((width, kind in ASPHALT, np.array(part)))
-            if not ok:
-                part = []
-        if len(part) > 2:
-            roads.append((width, kind in ASPHALT, np.array(part)))
+        one_way, p = e["tags"].get("oneway") == "yes", points(e)
+        if under(p[0]) and under(p[-1]):              # between the two halves of an underpass
+            continue
+        if under(p[0]) or under(p[-1]):               # the underpass itself is missing: its road ends at the slope
+            allowed = lambda q: inside(q, -6) and distance(q) > 26  # noqa: E731
+        else:
+            allowed = lambda q: inside(q, -6)  # noqa: E731
+        sharp = [0]                                   # a loop mapped as one line turns back at its far end
+        for i in range(1, len(p) - 1):
+            a, b = p[i] - p[i - 1], p[i + 1] - p[i]
+            if a @ b < -0.5 * np.hypot(*a) * np.hypot(*b):
+                sharp.append(i)
+        for i, j in zip(sharp, sharp[1:] + [len(p) - 1]):
+            roads += side_road(p[i:j + 1], min(width, 6) if one_way and kind != "trunk" else width, kind in ASPHALT, one_way, line, half_gap, allowed)
+    for f in fuel:                                    # way in and out of the filling station: estimated
+        k = int(np.argmin(np.hypot(*(line - f).T)))
+        ahead = line[k + 1] - line[k - 1]
+        side = 1 if (f - line[k]) @ np.array([ahead[1], -ahead[0]]) > 0 else -1
+        for way in (-1, 1):
+            mouth = []
+            for step, off in ((17, 1.0), (13, 6.0), (7, 27.0), (4, 32.0)):
+                i = k + way * step
+                a = line[i + 1] - line[i - 1]
+                mouth.append(line[i] + np.array([a[1], -a[0]]) / np.hypot(*a) * side * (half_gap[i] + off))
+            roads += side_road(np.array(mouth), 6, True, True, line, half_gap, lambda q: inside(q, -6))
+    paths = np.vstack([np.c_[p, half] for _, _, p, half in roads])
+    clear = np.ones(len(trees), bool)
+    for a in range(0, len(trees), 5000):
+        t = trees[a:a + 5000]
+        clear[a:a + 5000] = np.min(np.hypot(t[:, None, 0] - paths[None, ::2, 0], t[:, None, 1] - paths[None, ::2, 1]) - paths[None, ::2, 2], axis=1) > 1.8
+    trees = trees[clear]
 
     # Signs: a village sign 120 m before each side road that leads to a village, towns at intervals
     villages = [(e["tags"]["name"], points(e)[0]) for e in elements if e.get("tags", {}).get("place") == "village" and "name" in e["tags"]]
@@ -170,7 +188,11 @@ def build(raw, out, line, half_gap, near, to_plane):
             signs += [(k - 24, 1, "village", name, "right" if east_side else "left"), (k + 24, -1, "village", name, "left" if east_side else "right")]
     for k in range(70, len(line) - 40, 420):
         signs += [(k, 1, "town", "Gerede|Ankara", "up"), (k + 60, -1, "town", "Yeniçağa|Bolu", "up")]
-    signs = [s for s in signs if 5 < s[0] < len(line) - 5]
+    # The crossroads with the road to Çaycuma (D750), which leaves to the north
+    cross = int(np.argmin(np.hypot(*(line - points(next(e for e in elements if e["id"] == 77513333))[-1]).T)))
+    signs = [s for s in signs if s[2] != "town" or min(abs(s[0] - cross + 60), abs(s[0] - cross - 60)) > 12]
+    signs += [(cross - 60, 1, "town", "Çaycuma|Zonguldak", "left"), (cross + 60, -1, "town", "Çaycuma|Zonguldak", "right")]
+    signs = [s for s in signs if 5 < s[0] < len(line) - 5] + [(0, 1, "stop", "DUR", "")]            # the last one is put up at every side road
     print(f"{len(buildings)} buildings ({len(local)} on the detailed terrain, {int((buildings[:, 7] == MOSQUE).sum())} mosques), {len(trees)} trees, "
           f"{len(roads)} pieces of side road, {len(fuel)} filling stations, signs: {[(s[0], s[3]) for s in signs]}")
     draw_signs(out / "signs.png", signs)
@@ -178,13 +200,35 @@ def build(raw, out, line, half_gap, near, to_plane):
     with open(out / "roadside.bytes", "wb") as f:
         f.write(struct.pack("<i", len(trees)) + trees.astype("<f4").tobytes())
         f.write(struct.pack("<i", len(buildings)) + buildings.astype("<f4").tobytes())
-        f.write(struct.pack("<i", len(roads)))
-        for width, tarmac, p in roads:
-            f.write(struct.pack("<fii", width, tarmac, len(p)) + p.astype("<f4").tobytes())
         f.write(struct.pack("<i", len(fuel)) + np.array(fuel).reshape(-1, 2).astype("<f4").tobytes())
         f.write(struct.pack("<i", len(signs)))
         for k, side, kind, _, _ in signs:
-            f.write(struct.pack("<iii", k, side, kind == "town"))
+            f.write(struct.pack("<iii", k, side, ("village", "town", "stop").index(kind)))
+    with open(out / "sideroads.bytes", "wb") as f:
+        f.write(struct.pack("<i", len(roads)))
+        for tarmac, one_way, p, half in roads:
+            f.write(struct.pack("<iii", tarmac, one_way, len(p)) + np.c_[p, half].astype("<f4").tobytes())
+
+
+def side_road(p, width, tarmac, one_way, line, half_gap, inside):
+    """Pieces of one mapped road inside the area: points every 1.5 m and the half width at each."""
+    steps = [np.linspace(a, b, max(2, int(np.hypot(*(b - a)) / 1.5)), endpoint=False) for a, b in zip(p, p[1:])]
+    p = np.vstack(steps + [p[-1:]])
+    for _ in range(12):                               # round the corners of the map line
+        p[1:-1] = 0.25 * p[:-2] + 0.5 * p[1:-1] + 0.25 * p[2:]
+    k = np.array([np.argmin(np.hypot(*(line - q).T)) for q in p])
+    beyond = np.hypot(*(line[k] - p).T) - half_gap[k] - 5.5               # past the edge of the main road
+    mouth = np.where(beyond > -2.5, np.clip(1 - beyond / 12, 0, 1) ** 2, 0)
+    half = width / 2 + (1.0 if one_way else 3.5) * mouth
+    parts, start, ok = [], None, [inside(q) for q in p] + [False]
+    for i, good in enumerate(ok):
+        if good and start is None:
+            start = i
+        if not good and start is not None:
+            if i - start > 2:
+                parts.append((tarmac, one_way, p[start:i], half[start:i]))
+            start = None
+    return parts
 
 
 def draw_signs(path, signs):
@@ -195,6 +239,10 @@ def draw_signs(path, signs):
     draw = ImageDraw.Draw(sheet)
     for i, (_, _, kind, text, arrow) in enumerate(signs):
         x, y = 512 * (i % 4), 256 * (i // 4)
+        if kind == "stop":
+            draw.rectangle((x, y, x + 511, y + 255), fill=(178, 14, 22))
+            draw.text((x + 256, y + 128), text, font=ImageFont.truetype("arialbd.ttf", 150), fill=(250, 250, 250), anchor="mm")
+            continue
         back, ink = ((0, 72, 150), (250, 250, 250)) if kind == "town" else ((245, 245, 242), (15, 15, 15))
         draw.rectangle((x, y, x + 511, y + 255), fill=ink)
         draw.rounded_rectangle((x + 9, y + 9, x + 502, y + 246), 22, fill=back)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -16,6 +17,25 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
         [Tooltip("Stations and height grid (d100.bytes)")]
         [SerializeField] TextAsset data;
+        [Tooltip("Roads that join or cross this one (sideroads.bytes); may be empty")]
+        [SerializeField] TextAsset joining;
+
+        /// <summary>A road that joins or crosses the main road.</summary>
+        public sealed class SideRoad
+        {
+            public bool Tarmac, OneWay;
+            public Vector2[] At;
+            public float[] Half;      // half width at each point (m)
+        }
+
+        static readonly (double, double) Gravel = (0.6, 0.02);   // grip, extra rolling resistance of a village track: a judgement
+        const float Cell = 10f, Reach = 8f;                      // m; side roads are found up to Reach beyond their edge
+        const double Opening = 1.5;                              // m of guard rail left out beside a side road
+        SideRoad[] sideRoads;
+        List<(int road, int point)>[] near;                      // pieces of side road per cell of the height grid's area
+        int nearColumns, nearRows;
+        enum Zone { Eastbound, Westbound, Median, Outside }
+        Zone zone;
 
         float[] stations;   // per station: x, z, height, grade, half distance between the carriageways, crossfall right and left side
         const int Fields = 7;
@@ -44,6 +64,62 @@ namespace Rosel.VehicleDynamics.DriveDemo
             cell = r.ReadSingle();
             ground = new float[columns * rows];
             for (int i = 0; i < ground.Length; i++) ground[i] = r.ReadSingle();
+            LoadSideRoads();
+        }
+
+        void LoadSideRoads()
+        {
+            nearColumns = (int)(columns * cell / Cell) + 1;
+            nearRows = (int)(rows * cell / Cell) + 1;
+            near = new List<(int, int)>[nearColumns * nearRows];
+            if (joining == null) { sideRoads = new SideRoad[0]; return; }
+            using var r = new BinaryReader(new MemoryStream(joining.bytes));
+            sideRoads = new SideRoad[r.ReadInt32()];
+            for (int k = 0; k < sideRoads.Length; k++)
+            {
+                var road = sideRoads[k] = new SideRoad { Tarmac = r.ReadInt32() == 1, OneWay = r.ReadInt32() == 1 };
+                int n = r.ReadInt32();
+                road.At = new Vector2[n];
+                road.Half = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    road.At[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
+                    road.Half[i] = r.ReadSingle();
+                }
+                for (int i = 0; i + 1 < n; i++)
+                {
+                    Vector2 a = Vector2.Min(road.At[i], road.At[i + 1]), b = Vector2.Max(road.At[i], road.At[i + 1]);
+                    float far = Math.Max(road.Half[i], road.Half[i + 1]) + Reach;
+                    for (int z = Column(a.y - far, z0, nearRows); z <= Column(b.y + far, z0, nearRows); z++)
+                        for (int x = Column(a.x - far, x0, nearColumns); x <= Column(b.x + far, x0, nearColumns); x++)
+                            (near[z * nearColumns + x] ??= new List<(int, int)>()).Add((k, i));
+                }
+            }
+        }
+
+        static int Column(double v, double from, int count) => Math.Max(0, Math.Min(count - 1, (int)((v - from) / Cell)));
+
+        public SideRoad[] SideRoads { get { Load(); return sideRoads; } }
+
+        /// <summary>Metres to the edge of the nearest side road, negative on it; infinite where none is near.</summary>
+        public double ToSideRoad(double x, double z, out SideRoad road)
+        {
+            Load();
+            road = null;
+            double best = double.PositiveInfinity;
+            List<(int road, int point)> pieces = near[Column(z, z0, nearRows) * nearColumns + Column(x, x0, nearColumns)];
+            if (pieces == null) return best;
+            foreach ((int k, int i) in pieces)
+            {
+                SideRoad s = sideRoads[k];
+                double ax = s.At[i].x, az = s.At[i].y, dx = s.At[i + 1].x - ax, dz = s.At[i + 1].y - az;
+                double t = Math.Max(0, Math.Min(1, ((x - ax) * dx + (z - az) * dz) / Math.Max(1e-9, dx * dx + dz * dz)));
+                double ex = x - ax - t * dx, ez = z - az - t * dz;
+                double edge = Math.Sqrt(ex * ex + ez * ez) - s.Half[i] - t * (s.Half[i + 1] - s.Half[i]);
+                // Where two overlap, tarmac wins over gravel
+                if (road != null && edge < 0 && best < 0 ? s.Tarmac && !road.Tarmac : edge < best) (best, road) = (edge, s);
+            }
+            return best;
         }
 
         double Get(int i, int field) => stations[i * Fields + field];
@@ -136,7 +212,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         {
             Locate(x, z, out int i, out double t, out double d);
             double gap = Mix(i, Math.Max(0, Math.Min(1, t)), 4), off = Math.Abs(d) - gap;
-            return t >= 0 && t <= 1 && off > -Lane - InnerShoulder && off < Lane + OuterShoulder ? (1.0, 0.0) : RoadEnvironment.Grass;
+            if (t >= 0 && t <= 1 && off > -Lane - InnerShoulder && off < Lane + OuterShoulder) return (1.0, 0.0);
+            return ToSideRoad(x, z, out SideRoad side) > 0 ? RoadEnvironment.Grass : side.Tarmac ? (1.0, 0.0) : Gravel;
         }
 
         public override bool HasRails => true;
@@ -145,11 +222,41 @@ namespace Rosel.VehicleDynamics.DriveDemo
         {
             Locate(x, z, out int i, out double t, out double d);
             if (t < 0 || t > 1) return (0.0, 0.0, 0.0);
-            double off = Math.Abs(d) - Mix(i, t, 4), depth = Math.Max(off - OuterRail, InnerRail - off);
-            if (depth <= 0 || depth > RailReach) return (0.0, 0.0, 0.0);
+            double gap = Mix(i, t, 4), off = zone == Zone.Eastbound ? d - gap : zone == Zone.Westbound ? -d - gap : Math.Abs(d) - gap;
+            bool outer = zone == Zone.Outside || zone != Zone.Median && off > 0;
+            // Past the rail is away from the side the car is on
+            double depth = zone == Zone.Outside ? OuterRail - off : zone == Zone.Median ? off - InnerRail : outer ? off - OuterRail : InnerRail - off;
+            if (depth <= 0 || depth > RailReach || Open(i, t, d, outer)) return (0.0, 0.0, 0.0);
             double ax = Get(i + 1, 0) - Get(i, 0), az = Get(i + 1, 1) - Get(i, 1), length = Math.Sqrt(ax * ax + az * az);
-            double way = (off > 0 ? -1.0 : 1.0) * (d < 0 ? -1.0 : 1.0) / length;   // outer rail: towards the middle, inner rail: away from it
+            bool towardsMiddle = zone == Zone.Median || zone != Zone.Outside && outer;
+            double way = (towardsMiddle ? -1.0 : 1.0) * Side(d) / length;
             return (depth, way * az, -way * ax);
+        }
+
+        /// <summary>Which way out from the middle; on a carriageway fixed, so that a wide slide does not flip it.</summary>
+        double Side(double d) => zone == Zone.Eastbound ? 1.0 : zone == Zone.Westbound ? -1.0 : d < 0 ? -1.0 : 1.0;
+
+        /// <summary>True where a side road goes through the guard rail.</summary>
+        bool Open(int i, double t, double d, bool outer)
+        {
+            double ax = Get(i + 1, 0) - Get(i, 0), az = Get(i + 1, 1) - Get(i, 1), length = Math.Sqrt(ax * ax + az * az);
+            // Just behind the rail: a side road that ends on the carriageway does not open the median
+            double at = (d < 0 ? -1.0 : 1.0) * (Mix(i, t, 4) + (outer ? OuterRail + 1.5 : InnerRail - 1.5)) / length;
+            return ToSideRoad(Get(i, 0) + t * ax + az * at, Get(i, 1) + t * az - ax * at, out _) < Opening;
+        }
+
+        /// <summary>Is the guard rail left out here? side: -1 or 1, share: 0..1 between two stations.</summary>
+        public bool RailOpen(int i, float share, int side, bool outer) { Load(); return Open(Math.Min(i, Count - 2), share, side, outer); }
+
+        public override void Follow(double x, double z, bool placed = false)
+        {
+            Locate(x, z, out int i, out double t, out double d);
+            double u = Math.Max(0, Math.Min(1, t)), off = Math.Abs(d) - Mix(i, u, 4);
+            Zone now = off > OuterRail ? Zone.Outside : off < InnerRail ? Zone.Median : d > 0 ? Zone.Eastbound : Zone.Westbound;
+            if (now == zone) return;
+            // Through an opening, or so far past the rail that it has given way
+            double past = Math.Min(Math.Abs(off - OuterRail), Math.Abs(off - InnerRail));
+            if (placed || t != u || past > RailReach || Open(i, u, d, off > 0)) zone = now;
         }
 
         /// <summary>Height above the untouched ground: positive on an embankment.</summary>
