@@ -477,6 +477,20 @@ def test_selector_from_reverse_to_drive_with_the_throttle_held():
     assert jerk[990:].max() < 60
 
 
+def test_sliding_tire_keeps_its_grip_when_hot():
+    """A summer tire braked at 70 km/h kept 80% of its peak force at 79% slip (examples/road_tire_shape.py), with all the
+    heat of that slide in it. A longer slide may cost a little more, but the grip must not collapse."""
+    def braking(v, abs_on):
+        m = FourWheelModel(COUPE)
+        r = m.simulate(DriverAids(m, abs=abs_on, tcs=False, esp=False)(lambda t, s: (0, 0, 1)), m.initial_state(v), 9.0,
+                       stop=lambda t, s: s[VX] < 0.3)
+        return v * v / (2 * r["X"][-1]), r["Ts_FL"].max()
+    for v in (100 / 3.6, 130 / 3.6):
+        (locked, hot), (best, _) = braking(v, False), braking(v, True)
+        print(f"   {v * 3.6:.0f}-0 km/h: locked wheels brake {100 * locked / best:.0f}% as hard as ABS, surface up to {hot:.0f} degC")
+        assert 0.70 < locked / best < 0.85
+
+
 def test_spinning_wheel_is_cooled_by_its_own_speed():
     """The cooling was measured on a drum: the tire turned and the car stood still."""
     def lost(vx, wheel_speed):

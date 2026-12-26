@@ -62,7 +62,8 @@ namespace Rosel.VehicleDynamics
         /// <summary>Grip multiplier (0.5..1): the surface temperature sets the rubber, the body temperature the pressure.</summary>
         public double ThermalGrip(double surface, double body)
         {
-            double a = (surface - T_opt) / 50.0, b = (Pressure(body) - p_opt) / 50.0;
+            // The measured force curve already holds the heat of its own slide, so the loss stops growing 50 K above (judgement)
+            double a = Math.Min(surface - T_opt, 50.0) / 50.0, b = (Pressure(body) - p_opt) / 50.0;
             double gT = 1.0 - grip_loss_temp * a * a, gP = 1.0 - grip_loss_press * b * b;
             return Math.Max(0.5, Math.Max(0.0, gT) * Math.Max(0.0, gP));
         }
