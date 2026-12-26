@@ -46,6 +46,19 @@ namespace Rosel.VehicleDynamics
         /// <summary>Rolling resistance relative to the warm tire, measured from 24 to 45 degC.</summary>
         public double RollingFactor(double T) => Math.Exp(roll_temp * (45.0 - Math.Min(Math.Max(T, 24.0), 45.0)));
 
+        /// <summary>Total slip (cornering scale) with the most force; infinite if the curve never drops.</summary>
+        public double PeakSlip()
+        {
+            if (C <= 1.0) return double.PositiveInfinity;
+            double top = Math.Tan(Math.PI / (2.0 * C)), lo = 0.0, hi = 1e3;
+            for (int i = 0; i < 60; i++)
+            {
+                double x = 0.5 * (lo + hi);
+                if (x - E * (x - Math.Atan(x)) < top) lo = x; else hi = x;
+            }
+            return hi / B;
+        }
+
         /// <summary>Grip multiplier (0.5..1): the surface temperature sets the rubber, the body temperature the pressure.</summary>
         public double ThermalGrip(double surface, double body)
         {

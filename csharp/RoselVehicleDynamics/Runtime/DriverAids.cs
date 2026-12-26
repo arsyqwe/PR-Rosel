@@ -5,7 +5,7 @@ namespace Rosel.VehicleDynamics
     /// <summary>ABS, traction control and stability control: port of car_twin/controls.py.</summary>
     public sealed class DriverAids
     {
-        const double TargetSlip = 0.15, Kp = 4.0, Ki = 25.0, MinSpeed = 1.5;
+        const double PeakShare = 0.8, MaxSlip = 0.15, Kp = 4.0, Ki = 25.0, MinSpeed = 1.5;
         const double YawDeadband = 0.06, YawGain = 12.0, BetaLimit = 0.07, BetaGain = 40.0;
         const double TauBrake = 0.015, TauEngine = 0.03;
         const double G = VehicleParams.G;
@@ -22,12 +22,15 @@ namespace Rosel.VehicleDynamics
         readonly FourWheelModel m;
         readonly double understeer, grip;
         readonly double[] brakeLimit = { 1, 1, 1, 1 }, wheelSpeed = new double[4], demand = new double[4];
+        readonly double[] slipLimit = new double[4];
         double throttleLimit = 1.0, yawRef;
 
         public DriverAids(FourWheelModel model)
         {
             m = model;
             VehicleParams p = m.P;
+            for (int i = 0; i < 4; i++)
+                slipLimit[i] = Math.Min(PeakShare * m.Tires[i].PeakSlip(), MaxSlip * m.Tires[i].slip_stiffness_x);
             double cf = 2 * p.tire_front.CorneringStiffness(m.StaticLoad[0]);
             double cr = 2 * p.tire_rear.CorneringStiffness(m.StaticLoad[2]);
             understeer = Math.Max(0.0, p.mass / p.wheelbase * (p.b / cf - p.a / cr));
@@ -50,7 +53,8 @@ namespace Rosel.VehicleDynamics
             return x < 0 ? -y : y;
         }
 
-        static double SlipTarget(double sy) => Math.Max(0.04, Math.Sqrt(Math.Max(0.0, TargetSlip * TargetSlip - sy * sy)));
+        double SlipTarget(int i, double sy) =>
+            Math.Max(0.04, Math.Sqrt(Math.Max(0.0, slipLimit[i] * slipLimit[i] - sy * sy)) / m.Tires[i].slip_stiffness_x);
 
         double YawMoment(double[] s, double steer, double dt)
         {
@@ -100,7 +104,7 @@ namespace Rosel.VehicleDynamics
                 {
                     double c = i < 2 ? Math.Cos(steer) : 1.0, sn = i < 2 ? Math.Sin(steer) : 0.0;
                     double hub = (s[VX] - m.WheelY[i] * s[R]) * c + (s[VY] + m.WheelX[i] * s[R]) * sn;
-                    double error = SlipTarget(s[SY + i]) - (hub - wheelSpeed[i]) / Math.Max(Math.Abs(hub), 1.0);
+                    double error = SlipTarget(i, s[SY + i]) - (hub - wheelSpeed[i]) / Math.Max(Math.Abs(hub), 1.0);
                     brakeLimit[i] = Math.Max(0.0, Math.Min(want + 0.05, brakeLimit[i] + Ki * error * dt));
                     double allowed = Math.Max(0.0, brakeLimit[i] + Kp * error);
                     if (allowed < want) { want = allowed; AbsActive = true; }
@@ -114,7 +118,7 @@ namespace Rosel.VehicleDynamics
                 double way = m.Gear < 0 ? -1.0 : 1.0;
                 int i = way * wheelSpeed[2] > way * wheelSpeed[3] ? 2 : 3;
                 double hub = s[VX] - m.WheelY[i] * s[R];
-                double error = SlipTarget(s[SY + i]) - way * (wheelSpeed[i] - hub) / Math.Max(Math.Abs(wheelSpeed[i]), 3.0);
+                double error = SlipTarget(i, s[SY + i]) - way * (wheelSpeed[i] - hub) / Math.Max(Math.Abs(wheelSpeed[i]), 3.0);
                 throttleLimit = Math.Max(0.0, Math.Min(throttle + 0.05, throttleLimit + Ki * 0.4 * error * dt));
                 double allowed = Math.Max(0.0, throttleLimit + Kp * error);
                 if (allowed < throttle) { throttle = allowed; TcsActive = true; }

@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT))
 
 from car_twin import VehicleParams, FourWheelModel, DriverAids, Environment, G  # noqa: E402
 from car_twin.fourwheel import VX  # noqa: E402
+from car_twin.tire import slip_force  # noqa: E402
 
 P = VehicleParams.from_json(ROOT / "cars" / "c63s_w205.json")
 
@@ -27,6 +28,17 @@ def test_abs_stops_shorter_without_locking():
     assert on["X"][-1] < 0.95 * off["X"][-1]
     moving = on["vx"] > 5
     assert min(on["sx_" + w][moving].min() for w in ("FL", "FR", "RL", "RR")) > -0.35
+
+
+def test_slip_control_stays_below_the_peak_of_the_tire():
+    """More slip than at the peak only makes heat: no shorter stop, less steering."""
+    for car in ("c63s_w205", "c63s_coupe_c205", "example_fs_car"):
+        p = VehicleParams.from_json(ROOT / "cars" / f"{car}.json")
+        peak = max((i / 1000 for i in range(10, 400)), key=lambda x: slip_force(x, 0.0, p.tire_front.Fz0, p.tire_front)[0])
+        r = drive(lambda t, s: (0, 0, 1), 100 / 3.6, 1.5, gear=0, p=p)
+        slip = -r["sx_FL"][500:].mean()
+        print(f"   {car}: ABS holds {slip:.3f} slip, the tire peaks at {peak:.3f}")
+        assert 0.6 * peak < slip < 0.95 * peak
 
 
 def test_abs_on_snow_uses_the_available_grip():
