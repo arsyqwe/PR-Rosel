@@ -6,7 +6,7 @@ using UnityEngine;
 
 /// <summary>D-100 state road from Yeniçağa towards Gerede: 6.8 km built from open map data (see Tools/d100).
 /// Real: road line, carriageway spacing, terrain, satellite colours, building outlines.
-/// Estimated: lane and shoulder widths, markings, banking, guard rails, trees.</summary>
+/// From summer 2016 footage: guard rails, ripe fields, bushes. Estimated: lane and shoulder widths, markings, banking, trees.</summary>
 public static partial class DriveDemoScene
 {
     const string D100Data = "Assets/D100/Data", D100Generated = "Assets/D100/Generated";
@@ -157,7 +157,7 @@ public static partial class DriveDemoScene
 
         // The satellite picture gives the colour (10 m per pixel), two fine textures mixed in give the detail near the car
         Texture2D picture = Satellite("near");
-        Material soil = Textured("D100Soil", 512, 512, 0f, (x, y, noise) => new Color(0.42f, 0.34f, 0.23f) * (0.35f + 0.9f * Patches(x, y, 512) + 0.4f * noise));
+        Material soil = Textured("D100Soil", 512, 512, 0f, (x, y, noise) => new Color(0.66f, 0.53f, 0.29f) * (0.5f + 0.6f * Patches(x, y, 512) + 0.35f * noise));
         Material grass = Textured("D100Grass", 512, 512, 0f, (x, y, noise) => new Color(0.27f, 0.31f, 0.15f) * (0.3f + Patches(x, y, 512) + 0.4f * noise));
         land.terrainLayers = new[]
         {
@@ -176,15 +176,26 @@ public static partial class DriveDemoScene
             }
         land.SetAlphamaps(0, 0, mix);
 
-        land.treePrototypes = new[] { new TreePrototype { prefab = Tree(0) }, new TreePrototype { prefab = Tree(1) } };
+        land.treePrototypes = new[] { new TreePrototype { prefab = Tree(0) }, new TreePrototype { prefab = Tree(1) }, new TreePrototype { prefab = Tree(2) } };
+        var bushes = new System.Random(8);                        // beside the road, 3 to 9 m behind the rail
+        var all = new List<Vector3>(trees);
+        for (int i = 2; i + 2 < road.Count; i++)
+            foreach (int side in new[] { -1, 1 })
+                if (bushes.NextDouble() < 0.35)
+                {
+                    Vector3 p = road.Beside(i, side * (road.HalfGap(i) + 9f + 6f * (float)bushes.NextDouble()));
+                    all.Add(                                      // negative size: a bush
+                        new Vector3(p.x, p.z, -0.5f - 0.7f * (float)bushes.NextDouble()));
+                }
+        trees = all.ToArray();
         var stand = new TreeInstance[trees.Length];
         for (int i = 0; i < trees.Length; i++)
         {
             float shade = 0.8f + 0.2f * Mathf.Repeat(trees[i].z * 37f, 1f);
             stand[i] = new TreeInstance
             {
-                position = new Vector3((trees[i].x - Near.x) / Near.width, 0f, (trees[i].y - Near.y) / Near.height), prototypeIndex = i % 3 == 0 ? 1 : 0,
-                widthScale = trees[i].z, heightScale = trees[i].z, rotation = trees[i].z * 50f, color = Color.white * shade, lightmapColor = Color.white
+                position = new Vector3((trees[i].x - Near.x) / Near.width, 0f, (trees[i].y - Near.y) / Near.height), prototypeIndex = trees[i].z < 0f ? 2 : i % 3 == 0 ? 1 : 0,
+                widthScale = Mathf.Abs(trees[i].z), heightScale = Mathf.Abs(trees[i].z), rotation = trees[i].z * 50f, color = Color.white * shade, lightmapColor = Color.white
             };
         }
         land.SetTreeInstances(stand, true);
@@ -215,7 +226,7 @@ public static partial class DriveDemoScene
         return layer;
     }
 
-    /// <summary>Kind 0: broad-leaved, kind 1: pine. About 8 m tall.</summary>
+    /// <summary>Kind 0: broad-leaved, kind 1: pine, about 8 m tall. Kind 2: bush, 1.5 m.</summary>
     static GameObject Tree(int kind)
     {
         var vertices = new List<Vector3>();
@@ -240,8 +251,14 @@ public static partial class DriveDemoScene
                     into.AddRange(new[] { q, q + around + 1, q + 1, q + 1, q + around + 1, q + around + 2 });
                 }
         }
-        Blob(new Vector3(0f, 1.5f, 0f), new Vector3(0.18f, 2.2f, 0.18f), 5, 1, 0f, wood, true);
-        if (kind == 0)
+        Blob(new Vector3(0f, kind == 2 ? 0f : 1.5f, 0f), kind == 2 ? Vector3.one * 0.1f : new Vector3(0.18f, 2.2f, 0.18f), 5, 1, 0f, wood, true);
+        if (kind == 2)
+        {
+            Blob(new Vector3(0f, 0.6f, 0f), new Vector3(1.0f, 0.9f, 0.9f), 8, 5, 0.6f, leaves, false);
+            Blob(new Vector3(0.8f, 0.4f, 0.3f), new Vector3(0.7f, 0.7f, 0.8f), 7, 4, 0.6f, leaves, false);
+            Blob(new Vector3(-0.6f, 0.4f, -0.5f), new Vector3(0.8f, 0.6f, 0.7f), 7, 4, 0.6f, leaves, false);
+        }
+        else if (kind == 0)
         {
             Blob(new Vector3(0f, 4.8f, 0f), new Vector3(2.0f, 2.6f, 2.0f), 9, 6, 0.4f, leaves, false);
             Blob(new Vector3(1.1f, 3.9f, 0.5f), new Vector3(1.4f, 1.5f, 1.4f), 7, 5, 0.4f, leaves, false);
@@ -251,7 +268,7 @@ public static partial class DriveDemoScene
             for (int k = 0; k < 4; k++)
                 Blob(new Vector3(0f, 2.6f + 1.5f * k, 0f), new Vector3(2.0f - 0.42f * k, 1.4f, 2.0f - 0.42f * k), 9, 1, 0.35f, leaves, true);
 
-        string name = kind == 0 ? "Broadleaf" : "Pine";
+        string name = kind == 0 ? "Broadleaf" : kind == 1 ? "Pine" : "Bush";
         var mesh = new Mesh { name = name, subMeshCount = 2 };
         mesh.SetVertices(vertices);
         mesh.SetUVs(0, vertices.ConvertAll(v => new Vector2(v.x, v.y)));
@@ -262,7 +279,7 @@ public static partial class DriveDemoScene
         AssetDatabase.DeleteAsset($"{D100Generated}/{name}.asset");
         AssetDatabase.CreateAsset(mesh, $"{D100Generated}/{name}.asset");
         Material bark = PaintIn(D100Generated, "Bark", new Color(0.22f, 0.17f, 0.12f), 0f),
-            green = PaintIn(D100Generated, name + "Leaves", kind == 0 ? new Color(0.17f, 0.25f, 0.09f) : new Color(0.08f, 0.17f, 0.09f), 0f);
+            green = PaintIn(D100Generated, name + "Leaves", kind == 0 ? new Color(0.17f, 0.25f, 0.09f) : kind == 1 ? new Color(0.08f, 0.17f, 0.09f) : new Color(0.24f, 0.29f, 0.12f), 0f);
         bark.enableInstancing = green.enableInstancing = true;
         var o = new GameObject(name);
         o.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -334,7 +351,7 @@ public static partial class DriveDemoScene
             return new Color(g, g, g * 0.985f);
         });
         Material verge = Textured("D100Verge", 256, 256, 0f, (x, y, noise) => new Color(0.40f, 0.36f, 0.29f) * (0.6f + 0.8f * noise));
-        Material median = Textured("D100Median", 256, 256, 0f, (x, y, noise) => new Color(0.36f, 0.35f, 0.20f) * (0.55f + 0.9f * noise));
+        Material median = Textured("D100Median", 256, 256, 0f, (x, y, noise) => new Color(0.40f, 0.36f, 0.22f) * (0.55f + 0.9f * noise));
 
         for (int from = 0; from < road.Count - 1; from += 100)
         {
@@ -370,47 +387,42 @@ public static partial class DriveDemoScene
         SaveMesh($"{name} {(side > 0 ? "east" : "west")}bound {from}", root, m, vertices.ToArray(), uv.ToArray(), triangles, false);
     }
 
-    /// <summary>Guard rails where the road stands more than 1.5 m above the ground, marker posts elsewhere. Placement is a guess.</summary>
+    /// <summary>Steel guard rails along the outside and on both sides of the median, as on summer 2016 footage of this road.
+    /// Assumed to run without gaps; heights and post spacing are estimates.</summary>
     static void Rails(Transform root, HillRoad road)
     {
-        var steel = (new List<Vector3>(), new List<int>());
-        var white = (new List<Vector3>(), new List<int>());
-        void Post((List<Vector3>, List<int>) m, Vector3 at, Vector3 ahead, float half, float tall)
+        Material metal = PaintIn(D100Generated, "Steel", new Color(0.52f, 0.54f, 0.55f), 0.35f);
+        metal.SetFloat("_Cull", 0f);                              // the rail is a single sheet, seen from both sides
+        metal.doubleSidedGI = true;
+        const int piece = 100;                                    // stations per mesh, so that hidden ones are not drawn
+        for (int from = 0; from + 1 < road.Count; from += piece)
         {
-            Vector3 r = Vector3.Cross(Vector3.up, ahead) * half, f = ahead * half, up = Vector3.up * tall;
-            Vector3[] c = { at - r - f, at - r + f, at + r + f, at + r - f };
-            for (int k = 0; k < 4; k++) Quad(m, c[(k + 1) % 4], c[k], c[(k + 1) % 4] + up, c[k] + up);
+            var steel = (new List<Vector3>(), new List<int>());
+            foreach (int side in new[] { -1, 1 })
+                foreach (bool outer in new[] { false, true })
+                {
+                    float Edge(int k) => side * (road.HalfGap(k) + (outer ? HillRoad.Lane + HillRoad.OuterShoulder + 0.5f : -HillRoad.Lane - HillRoad.InnerShoulder - 0.4f));
+                    for (int i = from; i < Mathf.Min(from + piece, road.Count - 1); i++)
+                    {
+                        Vector3 a = road.Beside(i, Edge(i)), b = road.Beside(i + 1, Edge(i + 1)), ahead = (b - a).normalized;
+                        Vector3 away = Vector3.Cross(Vector3.up, ahead) * (outer ? side : -side) * 0.06f;   // from the traffic
+                        float[] y = { 0.45f, 0.53f, 0.60f, 0.67f, 0.75f }, push = { 0f, -1f, 0f, -1f, 0f }; // W shape towards the traffic
+                        for (int k = 0; k < 4; k++)
+                        {
+                            Vector3 low = Vector3.up * y[k] + away * push[k], high = Vector3.up * y[k + 1] + away * push[k + 1];
+                            Quad(steel, a + low, b + low, a + high, b + high);
+                        }
+                        foreach (float t in new[] { 0f, 0.5f })
+                        {
+                            Vector3 at = Vector3.Lerp(a, b, t) - Vector3.up * 0.3f + away * 1.5f;
+                            Vector3 r = Vector3.Cross(Vector3.up, ahead) * 0.05f, f = ahead * 0.05f, up = Vector3.up;
+                            Vector3[] c = { at - r - f, at - r + f, at + r + f, at + r - f };
+                            for (int k = 0; k < 4; k++) Quad(steel, c[(k + 1) % 4], c[k], c[(k + 1) % 4] + up, c[k] + up);
+                        }
+                    }
+                }
+            SaveMesh($"Guard rails {from}", root, metal, steel.Item1.ToArray(), null, steel.Item2, true, true);
         }
-        foreach (int side in new[] { -1, 1 })
-            for (int i = 0; i + 1 < road.Count; i++)
-            {
-                float Edge(int k) => side * (road.HalfGap(k) + HillRoad.Lane + HillRoad.OuterShoulder + 0.6f);
-                bool High(int k)
-                {
-                    for (int q = Mathf.Max(0, k - 4); q <= Mathf.Min(road.Count - 1, k + 4); q++)
-                    {
-                        Vector3 p = road.Beside(q, Edge(q)), down = road.Beside(q, Edge(q) + side * 16f);
-                        if (p.y - down.y > 1.5f) return true;
-                    }
-                    return false;
-                }
-                Vector3 a = road.Beside(i, Edge(i)), b = road.Beside(i + 1, Edge(i + 1)), ahead = (b - a).normalized;
-                if (High(i))
-                {
-                    Vector3 out_ = Vector3.Cross(Vector3.up, ahead) * side * 0.06f;
-                    float[] y = { 0.45f, 0.53f, 0.60f, 0.67f, 0.75f }, push = { 0f, -1f, 0f, -1f, 0f };   // W shape towards the road
-                    for (int k = 0; k < 4; k++)
-                    {
-                        Vector3 low = Vector3.up * y[k] + out_ * push[k], high = Vector3.up * y[k + 1] + out_ * push[k + 1];
-                        Quad(steel, a + low, b + low, a + high, b + high);
-                        Quad(steel, b + low, a + low, b + high, a + high);
-                    }
-                    Post(steel, a - Vector3.up * 0.3f + out_ * 1.5f, ahead, 0.05f, 1.0f);
-                }
-                else if (i % 10 == 0) Post(white, a - Vector3.up * 0.2f, ahead, 0.06f, 1.1f);
-            }
-        SaveMesh("Guard rails", root, PaintIn(D100Generated, "Steel", new Color(0.60f, 0.62f, 0.63f), 0.45f), steel.Item1.ToArray(), null, steel.Item2, true);
-        SaveMesh("Marker posts", root, Paint("Board", Color.white, 0.1f), white.Item1.ToArray(), null, white.Item2, true);
     }
 
     static Material PaintIn(string folder, string name, Color color, float smoothness)
@@ -424,13 +436,14 @@ public static partial class DriveDemoScene
         return m;
     }
 
-    static void SaveMesh(string name, Transform root, Material material, Vector3[] vertices, Vector2[] uv, List<int> triangles, bool shadows)
+    static void SaveMesh(string name, Transform root, Material material, Vector3[] vertices, Vector2[] uv, List<int> triangles, bool shadows, bool compress = false)
     {
         var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, vertices = vertices };
         if (uv != null) mesh.uv = uv;
         mesh.SetTriangles(triangles, 0);
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
+        if (compress) MeshUtility.SetMeshCompression(mesh, ModelImporterMeshCompression.Medium);   // within about 1 cm
         string path = $"{D100Generated}/{name}.asset";
         AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(mesh, path);
