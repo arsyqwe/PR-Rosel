@@ -212,7 +212,6 @@ def build(raw, out, line, half_gap, near, to_plane):
             f.write(struct.pack("<iii", tarmac, one_way, len(p)) + np.c_[p, half].astype("<f4").tobytes())
         f.write(observed.rails(line).tobytes())
     observed.draw_boards(out / "boards.png")
-    observed.draw_stones(out / "stones.png")
 
 
 def side_road(p, width, tarmac, one_way, line, half_gap, inside):

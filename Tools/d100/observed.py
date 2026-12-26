@@ -91,25 +91,3 @@ def draw_boards(path):
         y = 560 + 150 * i
         d.polygon([(1680, y + 130), (1856, y), (2032, y + 130), (2032, y + 200), (1856, y + 70), (1680, y + 200)], fill=(20, 20, 20))
     sheet.save(path)
-
-
-def draw_stones(path):
-    """Rubble wall, drawn: 4 x 4 m, repeats in both directions."""
-    from PIL import Image
-    random, n, m = np.random.default_rng(5), 1024, 19
-    gy, gx = np.mgrid[0:m, 0:m]
-    seeds = (np.c_[gx.ravel(), gy.ravel()] + 0.5 + random.uniform(-0.38, 0.38, (m * m, 2))) * n / m
-    tone = random.uniform(0.62, 1.0, m * m)[:, None] * (np.array([196, 189, 176]) + random.uniform(-4, 4, (m * m, 3)))
-    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
-    first, second, owner = np.full((n, n), 1e9, np.float32), np.full((n, n), 1e9, np.float32), np.zeros((n, n), int)
-    for k, (sx, sy) in enumerate(seeds):
-        dx, dy = np.abs(x - sx), np.abs(y - sy)
-        d = np.hypot(np.minimum(dx, n - dx), 1.25 * np.minimum(dy, n - dy))
-        nearer = d < first
-        second = np.where(nearer, first, np.minimum(second, d))
-        first, owner = np.where(nearer, d, first), np.where(nearer, k, owner)
-    joint = np.clip((second - first) / 11, 0, 1)[..., None]
-    grain = random.normal(0, 7, (n, n, 1))
-    stone = tone[owner] * (0.72 + 0.28 * np.clip((second - first) / 45, 0, 1)[..., None])
-    picture = joint * stone + (1 - joint) * np.array([92, 87, 79]) + grain
-    Image.fromarray(np.clip(picture, 0, 255).astype(np.uint8)).save(path)

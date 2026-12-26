@@ -45,8 +45,7 @@ public static partial class DriveDemoScene
         Rails(root, road);
         Kerbs(root, road);
         Furniture(root, road);
-        Set(root.gameObject.AddComponent<RoadsideGrass>(), ("road", road), ("tuft", Cards(D100Generated + "/Tuft.asset", 3, 1f, 1f, 0f, 1f, 1f)),
-            ("material", Leafy(D100Generated, "DryGrass", "Grass.png", new Color(0.52f, 0.67f, 0.42f), 0.05f, 0.6f, 150f)));
+        Lawn(root, road);
     }
 
     static Texture2D Satellite(string name)
@@ -89,7 +88,7 @@ public static partial class DriveDemoScene
                 if (Inside(Flat(vertices[v]), 205f) && Inside(Flat(vertices[v + columns + 1]), 205f)) continue;
                 triangles.AddRange(new[] { v, v + columns, v + 1, v + 1, v + columns, v + columns + 1 });
             }
-        Material m = PaintIn(D100Generated, "FarLand", new Color(0.60f, 0.80f, 0.47f), 0f);
+        Material m = PaintIn(D100Generated, "FarLand", new Color(0.80f, 0.86f, 0.66f), 0f);
         m.mainTexture = Satellite("far");
         SaveMesh("Far land", root, m, vertices, uv, triangles, false);
         return m;
@@ -146,10 +145,10 @@ public static partial class DriveDemoScene
         Texture2D picture = Satellite("near");
         ground.terrainLayers = new[]
         {
-            Layer("Satellite", picture, new Vector2(Near.width, Near.height), new Color(0.47f, 0.67f, 0.34f)),
+            Layer("Satellite", picture, new Vector2(Near.width, Near.height), new Color(0.46f, 0.53f, 0.37f)),
             Layer("Soil", Picture("Field.jpg"), Vector2.one * 3.1f, new Color(0.46f, 0.58f, 0.36f), Picture("FieldNormal.png", normal: true)),
-            Layer("Grass", Picture("Meadow.jpg"), Vector2.one * 7f, new Color(0.54f, 0.68f, 0.44f), Picture("MeadowNormal.png", normal: true)),
-            Layer("Stubble", Picture("Stubble.jpg"), Vector2.one * 41f, new Color(0.50f, 0.68f, 0.37f), Picture("StubbleNormal.png", normal: true))
+            Layer("Grass", Picture("Meadow.jpg"), Vector2.one * 7f, new Color(0.56f, 0.52f, 0.44f), Picture("MeadowNormal.png", normal: true)),
+            Layer("Stubble", Picture("Stubble.jpg"), Vector2.one * 41f, new Color(0.52f, 0.58f, 0.40f), Picture("StubbleNormal.png", normal: true))
         };
         var mix = new float[a, a, 4];
         for (int j = 0; j < a; j++)
@@ -157,10 +156,10 @@ public static partial class DriveDemoScene
             {
                 Color c = picture.GetPixelBilinear((i + 0.5f) / a, (j + 0.5f) / a);
                 float green = Mathf.Clamp01(0.5f + 12f * (c.g - c.r));
-                mix[j, i, 0] = 0.40f;
-                mix[j, i, 1] = 0.28f * (1f - green);
-                mix[j, i, 2] = 0.28f * green;
-                mix[j, i, 3] = 0.32f;
+                mix[j, i, 0] = 0.38f;
+                mix[j, i, 1] = 0.12f * (1f - green);
+                mix[j, i, 2] = 0.38f + 0.12f * green;
+                mix[j, i, 3] = 0.12f;
             }
         ground.SetAlphamaps(0, 0, mix);
 
@@ -191,9 +190,9 @@ public static partial class DriveDemoScene
         return layer;
     }
 
-    // Columns of Trees.png: fir, fir, pine, broad-leaved, broad-leaved, bush, poplar. Share of the column used, and height of the tree in m
+    // Columns of Trees.png (see Tools/art/build_plants.py): fir, fir, fir, broad-leaved, broad-leaved, bush, poplar. Share of the column used, and height of the tree in m
     static readonly (float wide, float high, float metres)[] Kinds =
-        { (0.68f, 0.988f, 15f), (0.895f, 0.988f, 13f), (0.748f, 0.988f, 11f), (0.953f, 0.511f, 7.5f), (0.953f, 0.318f, 6.5f), (0.953f, 0.316f, 2.4f), (0.594f, 0.988f, 14f) };
+        { (0.98f, 0.89f, 13f), (0.98f, 0.96f, 14f), (0.98f, 0.71f, 11f), (0.98f, 0.60f, 7.5f), (0.98f, 0.39f, 6.5f), (0.98f, 0.61f, 2.4f), (0.83f, 0.99f, 14f) };
 
     static GameObject Tree(int kind, string folder)
     {
@@ -203,7 +202,7 @@ public static partial class DriveDemoScene
         Mesh mesh = Cards($"{folder}/{name}.asset", 3, metres * 0.5f * wide / high, metres, middle - half, middle + half, high);
         var o = new GameObject(name);
         o.AddComponent<MeshFilter>().sharedMesh = mesh;
-        o.AddComponent<MeshRenderer>().sharedMaterial = Leafy(folder, "Trees", "Trees.png", new Color(0.72f, 0.80f, 0.70f), 0.006f, 0.5f, 0f);
+        o.AddComponent<MeshRenderer>().sharedMaterial = Leafy(folder, "Trees", "Trees.png", LeafTint, 0.006f, 0.5f, 0f);
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(o, $"{folder}/{name}.prefab");
         Object.DestroyImmediate(o);
         return prefab;
@@ -224,7 +223,7 @@ public static partial class DriveDemoScene
         Material median = Scanned(D100Generated, "Median", "Meadow.jpg", "MeadowNormal.png", 0.05f);
         tarmac.color = new Color(0.74f, 0.74f, 0.75f);
         verge.color = new Color(0.78f, 0.78f, 0.76f);
-        median.color = new Color(0.58f, 0.68f, 0.46f);
+        median.color = new Color(0.58f, 0.58f, 0.50f);
         Material sand = Scanned(D100Generated, "Sand", "Gravel.jpg", "GravelNormal.png", 0.05f);
         sand.color = new Color(0.86f, 0.83f, 0.78f);
         for (int from = 0, to; from < road.Count - 1; from = to)      // soil and grass between kerbs, sand between rails
@@ -274,7 +273,7 @@ public static partial class DriveDemoScene
     /// Open where a side road joins; heights and post spacing are estimates.</summary>
     static void Rails(Transform root, HillRoad road)
     {
-        Material metal = PaintIn(D100Generated, "Steel", new Color(0.20f, 0.19f, 0.17f), 0.12f);
+        Material metal = PaintIn(D100Generated, "Steel", new Color(0.34f, 0.33f, 0.31f), 0.2f);
         metal.SetFloat("_Metallic", 0.2f);
         metal.SetFloat("_Cull", 0f);                              // the rail is a single sheet, seen from both sides
         metal.doubleSidedGI = true;

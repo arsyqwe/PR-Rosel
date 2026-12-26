@@ -111,15 +111,15 @@ public static partial class DriveDemoScene
             }
         yellow.Save("Kerb yellow", root, PaintIn(D100Generated, "KerbYellow", new Color(0.72f, 0.50f, 0.08f), 0.15f));
         white.Save("Kerb white", root, PaintIn(D100Generated, "KerbWhite", new Color(0.66f, 0.65f, 0.61f), 0.15f));
-        Material grey = Scanned(D100Generated, "Concrete", "Gravel.jpg", "GravelNormal.png", 0.08f, 0.25f);
-        grey.color = new Color(0.86f, 0.92f, 0.98f);
+        Material grey = Scanned(D100Generated, "Concrete", "Concrete.jpg", "ConcreteNormal.png", 0.08f);
+        grey.color = new Color(0.92f, 0.92f, 0.92f);
         plain.Save("Kerb plain", root, grey);
         concrete.Save("Concrete barrier", root, grey);
-        Material rock = PaintIn(D100Generated, "StoneWall", new Color(0.80f, 0.78f, 0.74f), 0.05f);
-        rock.mainTexture = Drawn("stones.png", true);
+        Material rock = Scanned(D100Generated, "StoneWall", "StoneWall.jpg", "StoneWallNormal.png", 0.05f, 1.5f);
+        rock.color = new Color(1f, 0.98f, 0.95f);
         stone.Save("Stone wall", root, rock);
         Material grass = Scanned(D100Generated, "Bank", "Meadow.jpg", "MeadowNormal.png", 0.03f);
-        grass.color = new Color(0.50f, 0.64f, 0.38f);
+        grass.color = new Color(0.62f, 0.60f, 0.48f);
         bank.Save("Bank", root, grass);
         layby.Save("Layby", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/SideRoad.mat"));
     }

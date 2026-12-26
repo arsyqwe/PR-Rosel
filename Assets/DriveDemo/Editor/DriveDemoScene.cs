@@ -249,10 +249,16 @@ public static partial class DriveDemoScene
         return m;
     }
 
-    static void Set(Object target, params (string field, Object value)[] values)
+    static void Set(Object target, params (string field, object value)[] values)
     {
         var so = new SerializedObject(target);
-        foreach (var (field, value) in values) so.FindProperty(field).objectReferenceValue = value;
+        foreach (var (field, value) in values)
+        {
+            SerializedProperty p = so.FindProperty(field);
+            if (!(value is Object[] many)) { p.objectReferenceValue = (Object)value; continue; }
+            p.arraySize = many.Length;
+            for (int i = 0; i < many.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = many[i];
+        }
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 }

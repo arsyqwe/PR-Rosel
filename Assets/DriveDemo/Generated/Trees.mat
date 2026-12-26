@@ -35,6 +35,6 @@ Material:
     - _Sway: 0.006
     - _Through: 0.5
     m_Colors:
-    - _BaseColor: {r: 0.72, g: 0.8, b: 0.7, a: 1}
+    - _BaseColor: {r: 1, g: 1.05, b: 0.85, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

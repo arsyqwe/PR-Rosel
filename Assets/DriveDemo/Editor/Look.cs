@@ -34,16 +34,16 @@ public static partial class DriveDemoScene
         RenderSettings.skybox = box;
         RenderSettings.ambientMode = AmbientMode.Trilight;
         Color Softer(Color c) => Color.Lerp(c, Color.white * c.grayscale, 0.55f);      // light bounced off dry land is less blue than the sky
-        RenderSettings.ambientSkyColor = Softer(above) * 1.1f;
-        RenderSettings.ambientEquatorColor = Softer(level) * 1.1f;
-        RenderSettings.ambientGroundColor = new Color(0.30f, 0.25f, 0.17f);
+        RenderSettings.ambientSkyColor = Softer(above) * 1.75f;
+        RenderSettings.ambientEquatorColor = Softer(level) * 1.6f;
+        RenderSettings.ambientGroundColor = new Color(0.36f, 0.34f, 0.24f);
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
         RenderSettings.customReflectionTexture = SkyCube("SkyAndGround.hdr", readable: false);
         RenderSettings.fog = true;                              // haze: takes on the colour of the sky low down
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogColor = Color.Lerp(level, above, 0.35f);
-        RenderSettings.fogDensity = 1.1f / view;
-        Debug.Log($"Sky: sun {Mathf.Asin(toSun.y) * Mathf.Rad2Deg:0} deg high, light from above {above}, from the side {level}");
+        RenderSettings.fogDensity = 2.2f / view;
+        Debug.Log($"Sky: sun {Mathf.Asin(toSun.y) * Mathf.Rad2Deg:0} deg high at {Mathf.Atan2(toSun.x, toSun.z) * Mathf.Rad2Deg:0} deg from north, light from above {above}, from the side {level}");
 
         var volume = new GameObject("Camera effects").AddComponent<Volume>();
         volume.isGlobal = true;
@@ -59,10 +59,11 @@ public static partial class DriveDemoScene
         importer.generateCubemap = TextureImporterGenerateCubemap.Cylindrical;
         var settings = new TextureImporterSettings();
         importer.ReadTextureSettings(settings);
-        settings.cubemapConvolution = TextureImporterCubemapConvolution.Specular;
+        settings.cubemapConvolution = file == "Sky.hdr" ? TextureImporterCubemapConvolution.None : TextureImporterCubemapConvolution.Specular;
         settings.readable = readable;
         importer.SetTextureSettings(settings);
-        importer.maxTextureSize = 2048;
+        importer.maxTextureSize = 4096;
+        importer.mipmapEnabled = file != "Sky.hdr";
         importer.textureCompression = readable ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
         importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Cubemap>(path);
@@ -119,9 +120,9 @@ public static partial class DriveDemoScene
         bloom.intensity.Override(0.25f);
         bloom.scatter.Override(0.6f);
         var colour = Add<ColorAdjustments>();
-        colour.postExposure.Override(0.55f);
-        colour.contrast.Override(6f);
-        colour.saturation.Override(4f);
+        colour.postExposure.Override(0.25f);
+        colour.contrast.Override(8f);
+        colour.saturation.Override(12f);
         Add<Vignette>().intensity.Override(0.18f);
         EditorUtility.SetDirty(profile);
         return profile;

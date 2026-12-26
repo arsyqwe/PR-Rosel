@@ -59,8 +59,15 @@ public static partial class DriveDemoScene
                 }
 
         var chunks = new Dictionary<Vector2Int, Leaves>();
+        var close = new List<float>();                            // for the TreeField; the others become cards in fixed meshes
         foreach (Vector4 t in trees)
         {
+            road.Locate(t.x, t.y, out _, out _, out double aside);
+            if (Mathf.Abs((float)aside) < 260f)
+            {
+                close.AddRange(new[] { t.x, Ground(road, t.x, t.y) - 0.02f * t.z, t.y, t.z * (0.9f + 0.2f * (float)random.NextDouble()), t.w, 360f * (float)random.NextDouble() });
+                continue;
+            }
             var key = new Vector2Int(Mathf.FloorToInt(t.x / 500f), Mathf.FloorToInt(t.y / 500f));
             if (!chunks.TryGetValue(key, out Leaves m)) chunks[key] = m = new Leaves();
             int kind = (int)t.w;
@@ -86,8 +93,9 @@ public static partial class DriveDemoScene
                 m.Triangles.AddRange(new[] { v, v + 2, v + 1, v + 1, v + 2, v + 3 });
             }
         }
-        Material leaves = Leafy(D100Generated, "Trees", "Trees.png", new Color(0.72f, 0.80f, 0.70f), 0.006f, 0.5f, 0f);
+        Material leaves = Leafy(D100Generated, "Trees", "Trees.png", LeafTint, 0.006f, 0.5f, 0f);
         leaves.SetFloat("_Baked", 1f);
+        PlantTrees(root, close);
         foreach (var (key, m) in chunks)
         {
             var mesh = new Mesh { name = $"Trees {key.x} {key.y}", indexFormat = IndexFormat.UInt32 };
@@ -96,7 +104,7 @@ public static partial class DriveDemoScene
             mesh.SetUVs(0, m.Uv);
             mesh.SetUVs(1, m.Sway);
             mesh.SetTriangles(m.Triangles, 0);
-            Place(mesh, root, leaves, true).isStatic = false;
+            Place(mesh, root, leaves, false).isStatic = false;           // farther than shadows reach
         }
     }
 
@@ -417,7 +425,7 @@ public static partial class DriveDemoScene
         }
         Material m = Scanned(D100Generated, "SideRoad", "Road.png", "RoadNormal.png", 0.12f), g = Scanned(D100Generated, "Track", "Gravel.jpg", "GravelNormal.png", 0.03f);
         m.color = new Color(0.80f, 0.79f, 0.78f);
-        g.color = new Color(0.92f, 0.86f, 0.74f);
+        g.color = new Color(0.86f, 0.88f, 0.90f);
         Material edge = AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/Verge.mat");
         void Save(string name, Faces3 f, Material with) { if (f.At.Count > 0) SaveMesh(name, root, with, f.At.ToArray(), f.Uv.ToArray(), f.Triangles, false); }
         Save("Side roads", tarmac, m);

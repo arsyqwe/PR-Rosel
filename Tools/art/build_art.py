@@ -1,9 +1,8 @@
 """Make the textures of the D-100 scene from CC0 material by Poly Haven (polyhaven.com).
 
-    py build_art.py <raw folder> <output folder> [sky road ground trees grass stubble houses]    missing raw files are downloaded
+    py build_art.py <raw folder> <output folder> [sky road ground walls stubble houses]    missing raw files are downloaded
 
-Road, shoulder and field surfaces are blended from scanned textures; trees are cut out of Poly Haven's renders of
-their tree models; grass blades are drawn here."""
+Road, shoulder, field and wall surfaces are blended from scanned textures. Plants: see build_plants.py."""
 import json
 import math
 import subprocess
@@ -14,7 +13,8 @@ import cv2
 import numpy as np
 
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2])
-SKY = "kloofendal_48d_partly_cloudy_puresky"
+SKY = "sunflowers_puresky"
+SKY_TURN = 212                                      # degrees clockwise
 LANE, INNER, OUTER = 3.5, 1.0, 2.0                  # m, as in HillRoad.cs
 rng = np.random.default_rng(4)
 
@@ -105,113 +105,33 @@ def ground():
     dark, light = np.array([0.16, 0.30, 0.40]), np.array([0.50, 0.74, 0.88])
     save("Field.jpg", dark + g[..., None] * (light - dark))
     save("FieldNormal.png", tile(scan("forrest_ground_01", "nor_gl"), n, n, 1, 1))
-    meadow = tile(scan("aerial_grass_rock", "Diffuse"), n, n, 1, 1)
-    pale = meadow.mean(axis=2, keepdims=True) * np.array([0.72, 1.06, 1.12])
-    save("Meadow.jpg", np.clip((0.35 * meadow + 0.65 * pale) * 1.25, 0, 1))
-    save("MeadowNormal.png", tile(scan("aerial_grass_rock", "nor_gl"), n, n, 1, 1))
+    # Early summer meadow: leafy grass with thin, stony places
+    n = 2048
+    lush, thin = tile(scan("leafy_grass", "Diffuse"), n, n, 2, 2), tile(scan("grass_path_2", "Diffuse"), n, n, 2, 2)
+    m = np.clip((cv2.GaussianBlur(noise(n, n, 7, 7), (0, 0), 12) - 0.60) * 5 + 1.2 * (lush.mean(axis=2) - lush.mean()), 0, 0.75)[..., None]
+    g = lush.mean(axis=2, keepdims=True)
+    green = 0.35 * lush + 0.65 * g * np.array([0.52, 1.22, 0.98])
+    save("Meadow.jpg", np.clip((green * (1 - m) + 0.95 * thin * m) * 1.15, 0, 1))
+    save("MeadowNormal.png", tile(scan("leafy_grass", "nor_gl"), n, n, 2, 2) * (1 - m) + tile(scan("grass_path_2", "nor_gl"), n, n, 2, 2) * m)
+    n = 1024
     gravel = tile(scan("gravelly_sand", "Diffuse"), n, n, 1, 1)
     save("Gravel.jpg", 0.92 * grey(gravel, 0.47, 1.0, (0.86, 0.98, 1.05)) + 0.08 * gravel)
     save("GravelNormal.png", tile(scan("gravelly_sand", "nor_gl"), n, n, 1, 1))
 
 
-def spread_colour(image):
-    """Fill the transparent part with the nearest leaf colour, so that edges do not turn dark in the distance."""
-    colour, alpha = image[..., :3], image[..., 3:]
-    out, weight = colour * alpha, alpha.copy()
-    result, found = out.copy(), alpha.copy()
-    for k in range(1, 8):
-        s = 2.0 ** k
-        o, w = cv2.GaussianBlur(out, (0, 0), s), cv2.GaussianBlur(weight, (0, 0), s)[..., None]
-        fill = o / np.maximum(w, 1e-5)
-        use = (found < 0.02) & (w > 1e-4)
-        result = np.where(use, fill * 1.0, result)
-        found = np.where(use, 1.0, found)
-    solid = np.where(alpha > 0.02, colour, result)
-    return np.dstack([solid, alpha])
-
-
-def poplar(tree):
-    """A tall narrow crown, put together from pieces of a broad-leaved one."""
-    crown = tree[:int(tree.shape[0] * 0.5)]
-    out = np.zeros((1400, 420, 4), np.float32)
-    cv2.line(out, (210, 1399), (210, 500), (0.16, 0.20, 0.24, 1.0), 16, cv2.LINE_AA)
-    for k in range(170):
-        t = 1 - k / 170                               # from the bottom up, so that upper leaves lie in front
-        half = 135 * math.sin(math.pi * min(1, (1 - t) * 0.93 + 0.07)) ** 0.6
-        size = int(rng.uniform(70, 130))
-        a, b = rng.integers(0, crown.shape[0] - 170), rng.integers(crown.shape[1] // 4, 3 * crown.shape[1] // 4 - 170)
-        piece = cv2.resize(crown[a:a + 170, b:b + 170], (size, size), interpolation=cv2.INTER_AREA)
-        yy, xx = np.mgrid[-1:1:size * 1j, -1:1:size * 1j]
-        piece[..., 3] *= np.clip((1 - np.hypot(xx, yy)) * 3, 0, 1)
-        x = int(210 + rng.uniform(-0.75, 0.75) * half - size / 2)
-        y = int(20 + 1080 * t + rng.uniform(-20, 20))
-        x, y = min(max(x, 0), 420 - size), min(max(y, 0), 1400 - size)
-        shade = 0.62 + 0.5 * rng.random()
-        cell, m = out[y:y + size, x:x + size], piece[..., 3:]
-        cell[..., :3] = cell[..., :3] * (1 - m) + piece[..., :3] * shade * m
-        cell[..., 3:] = np.maximum(cell[..., 3:], m)
-    return out
-
-
-def trees():
-    """Trees side by side in one picture: three firs or pines, two broad-leaved, a bush and a poplar."""
-    def render(name):
-        path = fetch(f"https://cdn.polyhaven.com/asset_img/primary/{name}.png?height=1400", name + "_render.png")
-        return cv2.imread(str(path), cv2.IMREAD_UNCHANGED).astype(np.float32) / 255
-
-    def pieces(image, count):
-        columns = (image[..., 3] > 0.1).sum(axis=0) > 0
-        count_, labels, stats, _ = cv2.connectedComponentsWithStats((cv2.dilate(image[..., 3], np.ones((9, 9))) > 0.1).astype(np.uint8))
-        best = sorted(range(1, count_), key=lambda k: -stats[k, 4])[:count]
-        for k in sorted(best, key=lambda k: stats[k, 0]):
-            x, y, w, h = stats[k, :4]
-            cut = image[y:y + h, x:x + w].copy()
-            cut[..., 3] *= labels[y:y + h, x:x + w] == k
-            yield cut
-    cuts = list(pieces(render("fir_tree_01"), 2)) + [c[:, :int(c.shape[1] * 0.36)] for c in pieces(render("pine_tree_01"), 1)]
-    cuts += [c for name in ("island_tree_01", "island_tree_02") for c in pieces(render(name), 1)]
-    bush = cuts[3][:int(cuts[3].shape[0] * 0.62)].copy()      # the crown alone
-    cuts.append(bush)
-    cuts.append(poplar(cuts[3]))
-    w, h = 512, 1024
-    sheet = np.zeros((h, len(cuts) * w, 4), np.float32)
-    shape = []
-    for k, cut in enumerate(cuts):
-        scale = min((w - 24) / cut.shape[1], (h - 12) / cut.shape[0])
-        small = cv2.resize(cut, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-        b, a = small.shape[:2]
-        x = k * w + (w - a) // 2
-        sheet[h - b:h, x:x + a] = small
-        shape.append((a / w, b / h))
-    print("tree cards, share of width and height used:", [(round(a, 3), round(b, 3)) for a, b in shape])
-    sheet[..., :3] = np.clip(sheet[..., :3] * 1.25, 0, 1)
-    save("Trees.png", spread_colour(sheet))
-
-
-def grass():
-    """A clump of dry grass, 1 m wide and 1 m high: tall in the middle, thin and low towards the sides."""
-    n, big = 512, 2048
-    picture = np.zeros((big, big, 4), np.float32)
-    for k in range(260):
-        side = np.clip(rng.normal(0, 0.17), -0.42, 0.42)
-        x0 = (0.5 + side) * big
-        tall = rng.uniform(0.35, 0.97) * big * math.exp(-(side / 0.27) ** 2)
-        lean = (rng.normal(0, 0.10) + 0.35 * side) * big * tall / big
-        depth = k / 260
-        base = np.array([0.42, 0.60, 0.68]) if rng.random() < 0.72 else np.array([0.30, 0.50, 0.49])
-        colour = base * rng.uniform(0.85, 1.12) * (0.72 + 0.35 * depth)
-        t = np.linspace(0, 1, 24)
-        x, y = x0 + lean * t ** 2, big - 1 - tall * t
-        wide = rng.uniform(4, 9) * (1 - 0.85 * t)
-        shape = np.r_[np.c_[x - wide, y], np.c_[x + wide, y][::-1]].astype(np.int32)
-        cv2.fillPoly(picture, [shape], (*colour.tolist(), 1.0), cv2.LINE_AA)
-        if rng.random() < 0.35 and tall > 0.4 * big:
-            angle = math.degrees(math.atan2(lean * 2, tall))
-            cv2.ellipse(picture, (int(x[-1]), int(y[-1])), (9, 42), angle, 0, 360, (*(np.array([0.48, 0.67, 0.76]) * (0.8 + 0.3 * depth)).tolist(), 1.0), -1, cv2.LINE_AA)
-    small = cv2.resize(picture, (n, n), interpolation=cv2.INTER_AREA)
-    small[..., :3] /= np.maximum(small[..., 3:], 1e-3)
-    small[..., :3] *= (0.78 + 0.22 * np.linspace(1, 0, n)[:, None])[..., None]
-    save("Grass.png", spread_colour(np.clip(small, 0, 1)))
+def walls():
+    """Rubble wall of pale limestone, and weathered concrete."""
+    stone = scan("rock_wall_12", "Diffuse")
+    g = cv2.GaussianBlur(stone.mean(axis=2).astype(np.float32), (0, 0), 2)
+    # The scan shows dark stones in pale mortar; along this road it is the other way round
+    low, high = np.percentile(g, (20, 85))
+    face = np.clip((high - 0.12 * (high - low) - g) / (0.35 * (high - low)), 0, 1)[..., None]
+    broad = cv2.GaussianBlur(stone.mean(axis=2).astype(np.float32), (0, 0), 40)[..., None]
+    pale = 0.78 * (0.55 + 0.45 * stone / stone.mean(axis=2, keepdims=True)) * (0.45 + 0.55 * stone.mean(axis=2, keepdims=True) / low) * (broad / broad.mean()) ** 0.7
+    save("StoneWall.jpg", np.clip(pale * face + 1.0 * stone * (1 - face), 0, 0.9))
+    save("StoneWallNormal.png", scan("rock_wall_12", "nor_gl"))
+    save("Concrete.jpg", grey(scan("concrete_wall_008", "Diffuse"), 0.60, 1.2, (0.94, 0.99, 1.0)))
+    save("ConcreteNormal.png", scan("concrete_wall_008", "nor_gl"))
 
 
 def stubble():
@@ -304,10 +224,15 @@ def houses():
 
 def sky():
     files = json.loads(fetch(f"https://api.polyhaven.com/files/{SKY}", SKY + ".json").read_text())
-    path = fetch(files["hdri"]["4k"]["hdr"]["url"], SKY + "_4k.hdr")
-    (OUT / "Sky.hdr").write_bytes(path.read_bytes())
+    path = fetch(files["hdri"]["8k"]["hdr"]["url"], SKY + "_8k.hdr")
+    whole = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    # Turned so that the sun stands in the west-south-west: behind a driver heading for Gerede
+    whole = np.roll(whole, round(SKY_TURN / 360 * whole.shape[1]), axis=1)
+    g = whole.mean(axis=2, keepdims=True)
+    whole = np.maximum(g + 1.35 * (whole - g), 0).astype(np.float32)        # a deeper blue, as a camera shows it
+    cv2.imwrite(str(OUT / "Sky.hdr"), cv2.resize(whole, (6144, 3072), interpolation=cv2.INTER_AREA))
     # For reflections: the same sky above sunlit dry ground, because the picture has sky below the horizon too
-    small = cv2.resize(cv2.imread(str(path), cv2.IMREAD_UNCHANGED), (1024, 512), interpolation=cv2.INTER_AREA)
+    small = cv2.resize(whole, (1024, 512), interpolation=cv2.INTER_AREA)
     down = np.clip((np.arange(512) - 254) / 6, 0, 1)[:, None, None]
     ground = np.array([0.13, 0.20, 0.25]) * (1 - 0.45 * np.clip((np.arange(512) - 256) / 256, 0, 1))[:, None, None]
     cv2.imwrite(str(OUT / "SkyAndGround.hdr"), (small * (1 - down) + ground * down).astype(np.float32))
@@ -316,6 +241,6 @@ def sky():
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    steps = dict(sky=sky, road=road, ground=ground, trees=trees, grass=grass, stubble=stubble, houses=houses)
+    steps = dict(sky=sky, road=road, ground=ground, walls=walls, stubble=stubble, houses=houses)
     for name in sys.argv[3:] or steps:
         steps[name]()
