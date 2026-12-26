@@ -18,7 +18,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         [SerializeField] Material blades;
         [SerializeField] Mesh[] stones;
         [SerializeField] Material stone;
-        [SerializeField] float nearRange = 26f;
+        [SerializeField] float nearRange = 20f;
         [Tooltip("How far tufts are drawn (m)")]
         [SerializeField] float range = 150f;
 
