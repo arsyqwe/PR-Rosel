@@ -17,8 +17,8 @@ Mesh:
     firstVertex: 0
     vertexCount: 48
     localAABB:
-      m_Center: {x: -1573.9369, y: 121.24754, z: -333.32422}
-      m_Extent: {x: 68.04004, y: 8.433411, z: 68.064896}
+      m_Center: {x: -1573.9369, y: 170.49086, z: -333.32422}
+      m_Extent: {x: 68.04004, y: 6.7699738, z: 68.064896}
   m_Shapes:
     vertices: []
     shapes: []
@@ -101,9 +101,9 @@ Mesh:
   m_CompressedMesh:
     m_Vertices:
       m_NumItems: 144
-      m_Range: 1771.6578
+      m_Range: 1819.2378
       m_Start: -1641.9769
-      m_Data: 6013ffff52b36a13ffff73b39f13daff64b39513daff42b36b13ffff76b37413ffff98b3aa13daff88b3a013daff67b3380034fea7b7590034feb3b76c000ffe7fb74b000ffe73b75b0034feb4b77c0034fec1b790000ffe8db76f000ffe80b70110b3fe99b6f90fb3fe77b6c30fd8fe83b6cb0fd8fea5b6f90fb3fe74b6f10fb3fe52b6bb0fd8fe5eb6c30fd8fe80b67d0ec3fe6bb48d0ec3fe8bb4be0e9efe72b4af0e9efe52b48e0ec3fe8db49e0ec3feacb4cf0e9efe93b4c00e9efe74b464100efeeec665100efecbc62d10e9fdcac62d10e9fdedc665100efec8c665100efea5c62e10e9fda4c62d10e9fdc7c60100b4fdbcbf2400b4fdbbbf23008ffd84bf00008ffd84bf2600b4fdbbbf4900b4fdbbbf49008ffd83bf26008ffd84bf
+      m_Data: de12ffffa1aee812ffffc2ae1c13dbffb3ae1213dbff92aee912ffffc4aef212ffffe5ae2613dbffd6ae1d13dbffb5ae3600a7fed9b25600a7fee5b26a0083feb3b24a0083fea7b25900a7fee6b27900a7fef2b28c0083fec0b26c0083feb4b2960fa7fed2b18e0fa7feb1b15a0fccfebdb1610fccfedeb18e0fa7feafb1870fa7fe8db1520fccfe99b1590fccfebab11c0e97feb3af2b0e97fed2af5c0e73febaaf4c0e73fe9baf2d0e97fed4af3c0e97fef3af6c0e73fedaaf5d0e73febcaff60f5bfebac1f70f5bfe98c1c10f37fe97c1c00f37feb9c1f70f5bfe95c1f80f5bfe73c1c20f37fe72c1c10f37fe94c101003bfeb8ba23003bfeb8ba220017fe82ba000017fe82ba25003bfeb8ba48003bfeb7ba470017fe81ba250017fe82ba
       m_BitSize: 16
     m_UV:
       m_NumItems: 96
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 6
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: -1573.9369, y: 121.24754, z: -333.32422}
-    m_Extent: {x: 68.04004, y: 8.433411, z: 68.064896}
+    m_Center: {x: -1573.9369, y: 170.49086, z: -333.32422}
+    m_Extent: {x: 68.04004, y: 6.7699738, z: 68.064896}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

@@ -2,12 +2,12 @@
 
     py build_d100.py <raw folder> <output folder>          (add --download to fetch raw files that are missing)
 
-Road line: (c) OpenStreetMap contributors, ODbL. Height: NASA SRTM, tiles from AWS Terrain Tiles.
+Road line: (c) OpenStreetMap contributors, ODbL. Height: Copernicus DEM GLO-30 (ESA),
+checked against NASA SRTM.
 Satellite picture: Sentinel-2 cloudless 2016 by EOX, contains modified Copernicus Sentinel data, CC BY 4.0.
 
 Measured: road line, distance between the carriageways, general height. Estimated: crossfall and banking,
 see scenery.py for what stands beside the road."""
-import gzip
 import json
 import math
 import struct
@@ -15,6 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 import landcover
@@ -22,11 +23,11 @@ import scenery
 
 LAT0, LON0 = 40.78, 32.10                       # world origin; x = east, z = north (m)
 KX, KZ = 111320 * math.cos(math.radians(LAT0)), 111050
-NEAR = (-3700.0, -1500.0, 3100.0, 1900.0)       # x0, z0, x1, z1 of the detailed terrain
+NEAR = (-7300.0, -2100.0, 3100.0, 1900.0)       # x0, z0, x1, z1 of the detailed terrain
 FAR = (-13000.0, -9000.0, 13000.0, 9000.0)
 EAST, WEST = (17174115, 77513332), (181651573, 133614408)   # OSM ways of the two carriageways
-X_FROM, X_TO, DS = -3550.0, 2950.0, 5.0
-HEIGHT_SMOOTH = 200.0                           # m; SRTM is off by a few metres, a road is not that bumpy
+X_FROM, X_TO, DS = -7000.0, 2950.0, 5.0
+HEIGHT_SMOOTH = 80.0                            # m; one pixel is 30 m wide and also sees trees and banks beside the road
 
 
 def lonlat(box):
@@ -45,22 +46,31 @@ def download(raw):
     ids = ",".join(map(str, EAST + WEST))
     q = f"[out:json][timeout:80];way(id:{ids});out body geom;"
     get("https://overpass-api.de/api/interpreter", "osm.json", "data=" + q)
-    for tile in ("N40E031", "N40E032"):
-        get(f"https://s3.amazonaws.com/elevation-tiles-prod/skadi/N40/{tile}.hgt.gz", tile + ".hgt.gz")
-    for name, box, size in (("near", NEAR, (4096, 2048)), ("far", FAR, (2048, 1418))):
+    for east in ("031", "032"):
+        name = f"Copernicus_DSM_COG_10_N40_00_E{east}_00_DEM"
+        get(f"https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif", f"copernicus_{east}.tif")
+    if not (raw / "copernicus.npz").exists():
+        import rasterio                              # only needed for this download
+        with rasterio.open(raw / "copernicus_031.tif") as a, rasterio.open(raw / "copernicus_032.tif") as b:
+            t, both = a.transform, np.hstack([a.read(1), b.read(1)])
+        w, s, e, n = lonlat((FAR[0] - 2000, FAR[1] - 2000, FAR[2] + 2000, FAR[3] + 2000))
+        i0, i1, j0, j1 = int((t.f - n) / t.a), int((t.f - s) / t.a), int((w - t.c) / t.a), int((e - t.c) / t.a)
+        np.savez_compressed(raw / "copernicus.npz", height=both[i0:i1, j0:j1], west=t.c + (j0 + 0.5) * t.a, north=t.f - (i0 + 0.5) * t.a, step=t.a)
+    for name, box, size in (("near", NEAR, (4096, 1576)), ("far", FAR, (2048, 1418))):
         get("https://tiles.maps.eox.at/wms?service=WMS&version=1.1.1&request=GetMap&layers=s2cloudless&styles=&srs=EPSG:4326"
             f"&bbox={','.join(f'{v:.6f}' for v in lonlat(box))}&width={size[0]}&height={size[1]}&format=image/jpeg", name + ".jpg")
 
 
 class Height:
+    """Copernicus GLO-30, bilinear between the middles of its pixels."""
     def __init__(self, raw):
-        t = [np.frombuffer(gzip.open(raw / f"N40E0{e}.hgt.gz").read(), ">i2").reshape(3601, 3601).astype(float) for e in (31, 32)]
-        self.t = np.hstack([t[0], t[1][:, 1:]])   # one picture, 31 to 33 degrees east
+        d = np.load(raw / "copernicus.npz")
+        self.t, self.west, self.north, self.step = d["height"].astype(float), float(d["west"]), float(d["north"]), float(d["step"])
 
     def __call__(self, x, z):
-        r = (41 - (LAT0 + np.asarray(z) / KZ)) * 3600
-        c = (LON0 + np.asarray(x) / KX - 31) * 3600
-        i, j = r.astype(int), c.astype(int)
+        r = (self.north - (LAT0 + np.asarray(z) / KZ)) / self.step
+        c = (LON0 + np.asarray(x) / KX - self.west) / self.step
+        i, j = np.floor(r).astype(int), np.floor(c).astype(int)
         a, b = r - i, c - j
         t = self.t
         return (1 - a) * ((1 - b) * t[i, j] + b * t[i, j + 1]) + a * ((1 - b) * t[i + 1, j] + b * t[i + 1, j + 1])
@@ -129,6 +139,7 @@ def main():
     # From the straight map lines: the curve swings past them where the carriageways part at the junction
     plain_east, plain_west = (resample(carriageway(ids), 1.0) for ids in (EAST, WEST))
     half_gap = gauss(0.5 * (side(plain_east) - side(plain_west)), 8.0)
+    half_gap = gauss(np.maximum(half_gap, 5.4), 4.0)               # room for a narrow kerbed median in the town: estimated
     heading = np.unwrap(np.arctan2(ahead[:, 0], ahead[:, 1]))      # like Unity's yaw: positive = to the right
     bend = gauss(np.gradient(heading, DS), 6.0)
 
@@ -147,24 +158,29 @@ def main():
 
     print(f"road {len(line) * DS / 1000:.2f} km, height {height.min():.0f}..{height.max():.0f} m, grade {100 * grade.min():.1f}..{100 * grade.max():.1f} %, "
           f"tightest radius {1 / np.abs(bend).max():.0f} m, carriageways {2 * half_gap.min():.1f}..{2 * half_gap.max():.1f} m apart, "
-          f"SRTM minus smoothed: rms {np.std(raw_height - height):.1f} m, tightest crest/dip {1 / np.abs(np.gradient(grade, DS)).max():.0f} m")
+          f"data minus smoothed: rms {np.std(raw_height - height):.1f} m, tightest crest/dip {1 / np.abs(np.gradient(grade, DS)).max():.0f} m")
 
     def grid(box, cell, smooth):
         xs, zs = np.arange(box[0], box[2] + cell / 2, cell), np.arange(box[1], box[3] + cell / 2, cell)
         gx, gz = np.meshgrid(xs, zs)
         h = gauss(gauss(dem(gx, gz), smooth / cell).T, smooth / cell).T
+        for shore, level in lakes:                    # a shallow bed below the water
+            pixels = np.round((shore - [box[0], box[1]]) / cell).astype(np.int32)
+            bed = cv2.fillPoly(np.zeros(h.shape, np.uint8), [pixels], 1) > 0
+            h[bed] = np.minimum(h[bed], level - 1.5)
         return struct.pack("<iifff", len(xs), len(zs), box[0], box[1], cell) + (h - base).astype("<f4").tobytes()
 
+    lakes = scenery.lakes(raw, out, lambda lon, lat: ((lon - LON0) * KX, (lat - LAT0) * KZ), dem, base)
     print(f"height 0 in the scene = {base:.0f} m above sea level")
     scenery.build(raw, out, line, half_gap, NEAR, lambda lon, lat: ((lon - LON0) * KX, (lat - LAT0) * KZ))
 
     with open(out / "d100.bytes", "wb") as f:
         f.write(struct.pack("<iff", len(line), DS, base))
         f.write(np.c_[line, height - base, grade, half_gap, cross_east, cross_west].astype("<f4").tobytes())
-        f.write(grid(NEAR, 20.0, 20.0))
+        f.write(grid(NEAR, 20.0, 12.0))
     with open(out / "scenery.bytes", "wb") as f:
-        f.write(grid(FAR, 50.0, 35.0))
-    landcover.build(raw, out, NEAR, FAR, dem, line, height)
+        f.write(grid(FAR, 50.0, 25.0))
+    landcover.build(raw, out, NEAR, FAR, dem, line, height, scenery.settled(raw, lambda lon, lat: ((lon - LON0) * KX, (lat - LAT0) * KZ)))
 
 
 if __name__ == "__main__":

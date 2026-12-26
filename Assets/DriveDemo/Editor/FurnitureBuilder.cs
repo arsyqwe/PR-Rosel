@@ -201,7 +201,7 @@ public static partial class DriveDemoScene
             Vector2 a = road.Ahead(i);
             var right = new Vector3(a.y, 0f, -a.x);
             if (Free(foot, 2f)) Lamp(foot, right, -1f, 1f);
-            if (road.Middle(i).x > -3150f) continue;
+            if (road.Middle(i).x > -3150f || road.Middle(i).x < -3700f) continue;
             (foot, _, right) = Spot(i, 1, HillRoad.OuterRail + 2f);
             if (Free(foot, 2f)) Lamp(foot, right, -1f);
         }

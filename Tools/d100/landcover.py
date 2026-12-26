@@ -68,11 +68,20 @@ def seen(ground, box, cell, points, tops, eyes):
     return found
 
 
-def build(raw, out, near, far, dem, line, height):
+def build(raw, out, near, far, dem, line, height, settled=()):
     masks = {}
     for name, box in (("near", near), ("far", far)):
         picture = cv2.imread(str(raw / f"{name}.jpg"))
         colour, mask = cover(picture, (box[2] - box[0]) / picture.shape[1])
+        # Between houses: trodden earth, gravel and yards with some grass (places from the map, colours estimated)
+        metres = (box[2] - box[0]) / picture.shape[1]
+        yards = np.zeros(colour.shape[:2], np.float32)
+        for outline, industrial in settled:
+            cv2.fillPoly(yards, [np.round((outline - [box[0], box[3]]) / [metres, -(box[3] - box[1]) / picture.shape[0]]).astype(np.int32)], 0.85 if industrial else 0.62)
+        blots = cv2.resize(np.random.default_rng(5).random((colour.shape[0] // 6 + 2, colour.shape[1] // 6 + 2)).astype(np.float32), colour.shape[1::-1], interpolation=cv2.INTER_CUBIC)
+        yards = (cv2.GaussianBlur(yards, (0, 0), 8 / metres) * np.clip(0.45 + 0.9 * blots, 0, 1.1) * (1 - 0.7 * mask[..., 0]))[..., None]
+        colour = colour * (1 - yards) + np.array([0.50, 0.46, 0.40], np.float32) * yards
+        mask[..., 1] *= 1 - np.minimum(1, 1.5 * yards[..., 0])                      # no rows of crops there
         cv2.imwrite(str(out / f"{name}.jpg"), (colour[..., ::-1] * 255).round().astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 93])
         cv2.imwrite(str(out / f"{name}_cover.png"), (mask[..., ::-1] * 255).round().astype(np.uint8))
         masks[name] = mask[..., 0]

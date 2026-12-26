@@ -17,8 +17,8 @@ Mesh:
     firstVertex: 0
     vertexCount: 16
     localAABB:
-      m_Center: {x: 249.29861, y: 195.56995, z: 90.143036}
-      m_Extent: {x: 2.01326, y: 0.9402237, z: 1.791481}
+      m_Center: {x: 249.29861, y: 246.16965, z: 90.143036}
+      m_Extent: {x: 2.01326, y: 0.9470215, z: 1.791481}
   m_Shapes:
     vertices: []
     shapes: []
@@ -103,18 +103,18 @@ Mesh:
       m_NumItems: 48
       m_Range: 162.96033
       m_Start: 88.351555
-      m_Data: d5f9e8a90000ffffe8a92f00fffff4a62f00d5f9f4a60000acf9f4a67205d5fff4a6a105d5ffe8a9a105acf9e8a97205d5f9f4a60000acf9f4a67205acf9e8a97205d5f9e8a90000ffffe8a92f00d5ffe8a9a105d5fff4a6a105fffff4a62f00
+      m_Data: d5f968f90000ffff68f92f00ffff6ef62f00d5f96ef60000acf96ef67205d5ff6ef6a105d5ff68f9a105acf968f97205d5f96ef60000acf96ef67205acf968f97205d5f968f90000ffff68f92f00d5ff68f9a105d5ff6ef6a105ffff6ef62f00
       m_BitSize: 16
     m_UV:
       m_NumItems: 32
-      m_Range: 1.3142691
-      m_Start: -0.6601512
-      m_Data: 0980deffa1f77f002400000900c0ff01f07fe825007a800000e2018078e801027a80801ee2a1877800000200
+      m_Range: 1.3188009
+      m_Start: -0.66468304
+      m_Data: 10a0deffa9f77f004000001000c0ff01f07fea41807a870040e2019078ea1d827a87a05ee2a99778001c0200
       m_BitSize: 11
     m_Normals:
       m_NumItems: 32
-      m_Range: 1.9991072
-      m_Start: -0.9995536
+      m_Range: 1.9991075
+      m_Start: -0.99955374
       m_Data: 83808380838083807c807c807c807c800080008000800080ff80ff80ff80ff80
       m_BitSize: 8
     m_Tangents:
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 4
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: 249.29861, y: 195.56995, z: 90.143036}
-    m_Extent: {x: 2.01326, y: 0.9402237, z: 1.791481}
+    m_Center: {x: 249.29861, y: 246.16965, z: 90.143036}
+    m_Extent: {x: 2.01326, y: 0.9470215, z: 1.791481}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

@@ -11,8 +11,8 @@ public static partial class DriveDemoScene
 {
     const string D100Data = "Assets/D100/Data", D100Generated = "Assets/D100/Generated";
     public const string D100Path = "Assets/D100/D100.unity";
-    const float StartX = -3250f;                                  // before the crossroads with the D750
-    static readonly Rect Near = new Rect(-3700f, -1500f, 6800f, 3400f), FarArea = new Rect(-13000f, -9000f, 26000f, 18000f);
+    const float StartX = -6900f;                                  // west of Yeniçağa, towards the town
+    static readonly Rect Near = new Rect(-7300f, -2100f, 10400f, 4000f), FarArea = new Rect(-13000f, -9000f, 26000f, 18000f);
 
     [MenuItem("Rosel/Build D-100 Scene")]
     public static void BuildD100()
@@ -40,6 +40,7 @@ public static partial class DriveDemoScene
         Material far = FarLand(root, file);
         NearLand(root, road);
         Skirt(root, road, far);
+        Water(root);
         Carriageways(root, road);
         Roadside(root, road);
         Rails(root, road);
@@ -114,44 +115,78 @@ public static partial class DriveDemoScene
 
     static void NearLand(Transform root, HillRoad road)
     {
-        const int n = 2049;
-        var metres = new float[n, n];
+        const int n = 2049, tiles = 2;                            // side by side from west to east
+        var metres = new float[tiles][,];
         float low = float.MaxValue, high = float.MinValue;
+        for (int tile = 0; tile < tiles; tile++)
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
             {
-                double x = Near.x + Near.width * i / (n - 1), z = Near.y + Near.height * j / (n - 1);
+                metres[tile] ??= new float[n, n];
+                double x = Near.x + Near.width / tiles * (tile + i / (n - 1.0)), z = Near.y + Near.height * j / (n - 1);
                 road.Locate(x, z, out int k, out double t, out double d);
                 float over = Mathf.Abs((float)d) - road.HalfGap(k) - HillRoad.Lane - HillRoad.OuterShoulder;
                 // Under the road strips the terrain dips, so that it never pokes through
                 float dip = t < -1 || t > 2 ? 0f : 0.35f * Mathf.Clamp01((6f - over) / 2f);
                 dip = Mathf.Max(dip, 0.35f * Mathf.Clamp01(1f - (float)road.ToSideRoad(x, z, out _) / 2.5f));
                 float h = (float)road.Height(x, z) - dip;
-                metres[j, i] = h;
+                metres[tile][j, i] = h;
                 low = Mathf.Min(low, h);
                 high = Mathf.Max(high, h);
             }
-        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) metres[j, i] = (metres[j, i] - low) / (high - low);
+        land = new Terrain[tiles];
+        AssetDatabase.DeleteAsset(D100Generated + "/NearLand.asset");
+        for (int tile = 0; tile < tiles; tile++)
+        {
+            for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) metres[tile][j, i] = (metres[tile][j, i] - low) / (high - low);
+            string path = $"{D100Generated}/NearLand {tile}.asset";
+            AssetDatabase.DeleteAsset(path);
+            var ground = new TerrainData { heightmapResolution = n, alphamapResolution = 16, baseMapResolution = 16 };
+            ground.size = new Vector3(Near.width / tiles, high - low, Near.height);
+            AssetDatabase.CreateAsset(ground, path);
+            ground.SetHeights(0, 0, metres[tile]);
 
-        string path = D100Generated + "/NearLand.asset";
-        AssetDatabase.DeleteAsset(path);
-        var ground = new TerrainData { heightmapResolution = n, alphamapResolution = 16, baseMapResolution = 16 };
-        ground.size = new Vector3(Near.width, high - low, Near.height);
-        AssetDatabase.CreateAsset(ground, path);
-        ground.SetHeights(0, 0, metres);
+            GameObject o = Terrain.CreateTerrainGameObject(ground);
+            o.name = "Near land " + tile;
+            Object.DestroyImmediate(o.GetComponent<TerrainCollider>());
+            o.transform.SetParent(root, false);
+            o.transform.position = new Vector3(Near.x + tile * Near.width / tiles, low, Near.y);
+            var terrain = land[tile] = o.GetComponent<Terrain>();
+            terrain.materialTemplate = Land();
+            terrain.drawInstanced = false;                        // Rosel/Land is a plain shader
+            terrain.heightmapPixelError = 4f;
+            terrain.basemapDistance = 20000f;                     // the simplified far material shows up white
+            terrain.allowAutoConnect = true;                      // no cracks between the tiles
+            EditorUtility.SetDirty(ground);
+        }
+    }
 
-        GameObject o = Terrain.CreateTerrainGameObject(ground);
-        o.name = "Near land";
-        Object.DestroyImmediate(o.GetComponent<TerrainCollider>());
-        o.transform.SetParent(root, false);
-        o.transform.position = new Vector3(Near.x, low, Near.y);
-        var terrain = o.GetComponent<Terrain>();
-        terrain.materialTemplate = Land();
-        terrain.drawInstanced = false;                            // Rosel/Land is a plain shader
-        terrain.heightmapPixelError = 4f;
-        terrain.basemapDistance = 20000f;                         // the simplified far material shows up white
-        land = terrain;
-        EditorUtility.SetDirty(ground);
+    /// <summary>Lakes: outline from the map, level from the height data.</summary>
+    static void Water(Transform root)
+    {
+        using var file = new BinaryReader(File.OpenRead(D100Data + "/water.bytes"));
+        Material m = PaintIn(D100Generated, "Water", new Color(0.035f, 0.075f, 0.085f), 0.90f);
+        m.SetTexture("_BumpMap", Picture("GravelNormal.png", normal: true));          // small waves
+        m.SetFloat("_BumpScale", 0.10f);
+        m.EnableKeyword("_NORMALMAP");
+        for (int n = file.ReadInt32(); n > 0; n--)
+        {
+            float level = file.ReadSingle();
+            var at = new Vector3[file.ReadInt32()];
+            var triangles = new List<int>(new int[file.ReadInt32()]);
+            var uv = new Vector2[at.Length];
+            for (int k = 0; k < at.Length; k++)
+            {
+                float x = file.ReadSingle(), z = file.ReadSingle();
+                at[k] = new Vector3(x, level, z);
+                uv[k] = new Vector2(x, z) / 9f;
+            }
+            for (int k = 0; k < triangles.Count; k++) triangles[k] = file.ReadInt32();
+            for (int k = 0; k < triangles.Count; k += 3)                                // seen from above
+                if (Vector3.Cross(at[triangles[k + 1]] - at[triangles[k]], at[triangles[k + 2]] - at[triangles[k]]).y < 0f)
+                    (triangles[k], triangles[k + 1]) = (triangles[k + 1], triangles[k]);
+            SaveMesh("Water " + n, root, m, at, uv, triangles, false);
+        }
     }
 
     /// <summary>One material for the terrain and the hills around it.</summary>

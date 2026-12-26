@@ -2,8 +2,8 @@ using Rosel.VehicleDynamics.DriveDemo;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>Markings, signs, the lorry park and the concrete works, as seen in street level pictures of this road (notes only, see
-/// Tools/d100/observed.py). Places are good to about 30 m; sizes of the plant, the lorries and their number are estimates.</summary>
+/// <summary>Markings, signs, paved ground, high voltage lines and the concrete works, as seen in street level pictures of this road (notes only, see
+/// Tools/d100/observed.py). Places are good to about 30 m; the size of the plant is an estimate.</summary>
 public static partial class DriveDemoScene
 {
     static void Details(Transform root, HillRoad road)
@@ -123,7 +123,8 @@ public static partial class DriveDemoScene
             Board(foot + Vector3.up * 2.2f, ahead, right, 0.7f, 0.7f, keep, true);
         }
 
-        LorryPark(root, road, steel);
+        PavedGround(root, road);
+        PowerLines(root, road);
         ConcreteWorks(root, road);
 
         white.Save("Markings white", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/RoadPaint.mat"));
@@ -147,112 +148,91 @@ public static partial class DriveDemoScene
             }
     }
 
-    /// <summary>Paved ground south of the road where lorries stand. Only to be seen: the car still finds grass there.</summary>
-    static void LorryPark(Transform root, HillRoad road, Faces3 steel)
+    /// <summary>Paved ground on both sides of the road where lorries stop, where the satellite picture shows bright strips.
+    /// Only to be seen: the car still finds grass there.</summary>
+    static void PavedGround(Transform root, HillRoad road)
     {
-        Faces3 lot = new Faces3(), cab = new Faces3(), dark = new Faces3(), glass = new Faces3(), rim = new Faces3();
-        Faces3[] tarps = { new Faces3(), new Faces3(), new Faces3() };
-        int first = StationAt(road, -3330f), last = StationAt(road, -3185f);
-        const float near = HillRoad.OuterRail + 3f, deep = 34f;
-        Vector3 Spot(float i, float off)
+        var lot = new Faces3();
+        foreach ((float from, float to, int side, float deep) in new[] { (-3235f, -3085f, 1, 30f), (-3350f, -3215f, -1, 28f) })
         {
-            int k = (int)i;
-            Vector3 p = Vector3.Lerp(road.Beside(k, road.HalfGap(k) + off), road.Beside(k + 1, road.HalfGap(k + 1) + off), i - k);
-            p.y = Ground(road, p.x, p.z);
-            return p;
-        }
-        for (float i = first; i < last; i += 0.5f)
-            for (float o = near; o < near + deep; o += 2f)
+            Vector3 Spot(float i, float off)
             {
-                Vector3 up = Vector3.up * 0.09f;
-                Vector3[] q = { Spot(i, o) + up, Spot(i + 0.5f, o) + up, Spot(i + 0.5f, o + 2f) + up, Spot(i, o + 2f) + up };
-                float s = i * (float)road.Spacing, t = s + 0.5f * (float)road.Spacing;
-                Vector2[] uv = { new Vector2(o, s), new Vector2(o, t), new Vector2(o + 2f, t), new Vector2(o + 2f, s) };
-                if (Vector3.Cross(q[1] - q[0], q[2] - q[0]).y < 0f) { System.Array.Reverse(q); System.Array.Reverse(uv); }
-                lot.Add(q, uv);
+                int k = (int)i;
+                Vector3 p = Vector3.Lerp(road.Beside(k, side * (road.HalfGap(k) + off)), road.Beside(k + 1, side * (road.HalfGap(k + 1) + off)), i - k);
+                p.y = Ground(road, p.x, p.z) + 0.17f;
+                return p;
             }
-        int n = 0;
-        foreach ((float along, float off) in new[] { (4f, 14f), (8f, 19f), (12.5f, 14.5f), (17.5f, 25f), (21.5f, 17.5f), (25f, 27f) })
-        {
-            if (first + along + 2 > last) continue;
-            Vector3 foot = Spot(first + along, off), front = Spot(first + along + 1.5f, off), ahead = (front - foot).normalized;
-            Lorry(foot + Vector3.up * 0.09f, ahead, tarps[n++ % 3], cab, dark, glass, rim);
+            for (float i = StationAt(road, from); i < StationAt(road, to); i += 0.5f)
+                for (float o = HillRoad.OuterRail + 2f; o < HillRoad.OuterRail + 2f + deep; o += 2f)
+                {
+                    Vector3[] q = { Spot(i, o), Spot(i + 0.5f, o), Spot(i + 0.5f, o + 2f), Spot(i, o + 2f) };
+                    float s = i * (float)road.Spacing, t = s + 0.5f * (float)road.Spacing;
+                    Vector2[] uv = { new Vector2(o, s), new Vector2(o, t), new Vector2(o + 2f, t), new Vector2(o + 2f, s) };
+                    if (Vector3.Cross(q[1] - q[0], q[2] - q[0]).y < 0f) { System.Array.Reverse(q); System.Array.Reverse(uv); }
+                    lot.Add(q, uv);
+                }
         }
-        lot.Save("Lorry park", root, Worn("Lot", 2, new Color(0.40f, 0.39f, 0.37f), Vector2.one, 0.1f));
-        Color[] colours = { new Color(0.48f, 0.075f, 0.035f), new Color(0.62f, 0.62f, 0.60f), new Color(0.05f, 0.13f, 0.32f) };
-        for (int k = 0; k < 3; k++) tarps[k].Save("Lorry tarps " + k, root, PaintIn(D100Generated, "Tarp" + k, colours[k], 0.3f));
-        cab.Save("Lorry cabs", root, PaintIn(D100Generated, "LorryCab", new Color(0.70f, 0.70f, 0.69f), 0.6f));
-        dark.Save("Lorry dark", root, PaintIn(D100Generated, "LorryDark", new Color(0.025f, 0.025f, 0.027f), 0.25f));
-        glass.Save("Lorry glass", root, PaintIn(D100Generated, "LorryGlass", new Color(0.02f, 0.025f, 0.03f), 0.92f));
-        rim.Save("Lorry rims", root, PaintIn(D100Generated, "LorryRim", new Color(0.45f, 0.45f, 0.45f), 0.5f));
+        lot.Save("Paved ground", root, Worn("Lot", 2, new Color(0.46f, 0.45f, 0.43f), Vector2.one, 0.1f));
     }
 
-    /// <summary>Tractor with a three-axle trailer: 16.5 m long, 2.55 m wide, 4 m high (the common European limits).</summary>
-    static void Lorry(Vector3 foot, Vector3 ahead, Faces3 tarp, Faces3 cab, Faces3 dark, Faces3 glass, Faces3 rim)
+    /// <summary>Lattice towers and wires of the high voltage lines. Real: place of every tower, voltage. Estimated: height and shape.</summary>
+    static void PowerLines(Transform root, HillRoad road)
     {
-        Vector3 right = Vector3.Cross(Vector3.up, ahead).normalized, up = Vector3.Cross(ahead, right).normalized;
-        Vector3 P(float x, float side, float y) => foot + ahead * x + right * side + up * y;
-        void Block(Faces3 to, float x0, float x1, float half, float y0, float y1, float side = 0f)
+        using var file = new System.IO.BinaryReader(System.IO.File.OpenRead(D100Data + "/powerlines.bytes"));
+        for (int line = file.ReadInt32(); line > 0; line--)
         {
-            Vector3 c = P((x0 + x1) / 2f, side, (y0 + y1) / 2f);
-            Vector3 Q(int a, int b, int d) => P(a < 0 ? x0 : x1, side + b * half, d < 0 ? y0 : y1);
-            to.Outward(c, 1f, ahead, Q(-1, -1, -1), Q(1, -1, -1), Q(1, -1, 1), Q(-1, -1, 1));
-            to.Outward(c, 1f, ahead, Q(-1, 1, -1), Q(1, 1, -1), Q(1, 1, 1), Q(-1, 1, 1));
-            to.Outward(c, 1f, right, Q(-1, -1, -1), Q(-1, 1, -1), Q(-1, 1, 1), Q(-1, -1, 1));
-            to.Outward(c, 1f, right, Q(1, -1, -1), Q(1, 1, -1), Q(1, 1, 1), Q(1, -1, 1));
-            to.Outward(c, 1f, ahead, Q(-1, -1, 1), Q(1, -1, 1), Q(1, 1, 1), Q(-1, 1, 1));
-            to.Outward(c, 1f, ahead, Q(-1, -1, -1), Q(1, -1, -1), Q(1, 1, -1), Q(-1, 1, -1));
-        }
-        void Wheel(float x, float side)
-        {
-            const float r = 0.5f;
-            const int sides = 18;
-            float o = side * 1.24f, i = side * 0.9f;
-            Vector3 hub = P(x, (o + i) / 2f, r);
-            Vector3 R(int k, float s, float q) => P(x + q * Mathf.Cos(2f * Mathf.PI * k / sides), s, r + q * Mathf.Sin(2f * Mathf.PI * k / sides));
-            for (int k = 0; k < sides; k++)
+            Faces3 steel = new Faces3(), wires = new Faces3();
+            float kv = file.ReadSingle(), high = kv > 300f ? 42f : 30f, arm = kv > 300f ? 9.5f : 5f;
+            var at = new Vector3[file.ReadInt32()];
+            for (int k = 0; k < at.Length; k++)
             {
-                dark.Outward(hub, 1f, right, R(k, i, r), R(k + 1, i, r), R(k + 1, o, r), R(k, o, r));
-                dark.Outward(hub, 1f, up, R(k, o, 0.29f), R(k + 1, o, 0.29f), R(k + 1, o, r), R(k, o, r));
-                rim.Outward(hub, 1f, up, P(x, o - side * 0.08f, r), R(k, o - side * 0.02f, 0.29f), R(k + 1, o - side * 0.02f, 0.29f));
+                float x = file.ReadSingle(), z = file.ReadSingle();
+                at[k] = new Vector3(x, Ground(road, x, z), z);
             }
-        }
-        // Trailer
-        Block(tarp, -12.85f, 0.75f, 1.275f, 1.25f, 4f);
-        Block(rim, -12.87f, 0.77f, 1.285f, 1.12f, 1.25f);
-        Block(dark, -12.7f, 1.2f, 0.45f, 0.85f, 1.12f);
-        foreach (float s in new[] { -1f, 1f })
-        {
-            for (float x = -12.75f; x < 0.75f; x += 2.7f) Block(rim, x - 0.03f, x + 0.03f, 0.012f, 1.25f, 4f, s * 1.28f);
-            Block(rim, -9.4f, -3.4f, 0.02f, 0.55f, 0.68f, s * 1.22f);
-            Block(rim, -9.4f, -3.4f, 0.02f, 0.85f, 0.98f, s * 1.22f);
-            foreach (float x in new[] { -12.2f, -10.9f, -9.6f, -0.9f, 2.75f }) Wheel(x, s);
-            Block(dark, -0.2f, 0f, 0.35f, 0.6f, 0.9f, s * 0.8f);
-        }
-        // Tractor: tall cab with a slanting windscreen and a wind shield on the roof
-        Block(dark, -1.9f, 3.9f, 0.5f, 0.55f, 0.95f);
-        Block(dark, 1.7f, 3.95f, 1.2f, 0.35f, 1.15f);
-        Block(cab, 1.65f, 3.7f, 1.24f, 1.1f, 2.1f);
-        Vector3 inside = P(2.6f, 0f, 2.6f);
-        Vector3[] low = { P(1.65f, -1.24f, 2.1f), P(3.7f, -1.24f, 2.1f), P(3.7f, 1.24f, 2.1f), P(1.65f, 1.24f, 2.1f) }, high = { P(1.65f, -1.2f, 3.25f), P(3.45f, -1.2f, 3.25f), P(3.45f, 1.2f, 3.25f), P(1.65f, 1.2f, 3.25f) };
-        Vector3[] roof = { P(1.7f, -1.15f, 3.9f), P(2.3f, -1.1f, 3.85f), P(2.3f, 1.1f, 3.85f), P(1.7f, 1.15f, 3.9f) };
-        for (int k = 0; k < 4; k++)
-        {
-            int j = (k + 1) % 4;
-            cab.Outward(inside, 1f, k % 2 == 0 ? ahead : right, low[k], low[j], high[j], high[k]);
-            cab.Outward(inside, 1f, k % 2 == 0 ? ahead : right, high[k], high[j], roof[j], roof[k]);
-        }
-        cab.Outward(inside, 1f, ahead, roof);
-        Vector3 Pane(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float u, float v, Vector3 lift) => Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(d, c, u), v) + lift;
-        Vector3[] Window(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float u0, float u1, float v0, float v1, Vector3 lift) => new[] { Pane(a, b, c, d, u0, v0, lift), Pane(a, b, c, d, u1, v0, lift), Pane(a, b, c, d, u1, v1, lift), Pane(a, b, c, d, u0, v1, lift) };
-        glass.Outward(inside, 1f, right, Window(low[1], low[2], high[2], high[1], 0.05f, 0.95f, 0.02f, 0.80f, ahead * 0.015f));
-        glass.Outward(inside, 1f, ahead, Window(low[1], low[0], high[0], high[1], 0.10f, 0.52f, 0.05f, 0.75f, -right * 0.015f));
-        glass.Outward(inside, 1f, ahead, Window(low[2], low[3], high[3], high[2], 0.10f, 0.52f, 0.05f, 0.75f, right * 0.015f));
-        Block(dark, 3.70f, 3.74f, 0.95f, 1.25f, 2.0f);                        // grille
-        foreach (float s in new[] { -1f, 1f })
-        {
-            Block(rim, 3.94f, 3.97f, 0.22f, 0.62f, 0.85f, s * 0.92f);         // lamps
-            Block(dark, 3.6f, 3.75f, 0.1f, 2.15f, 2.95f, s * 1.42f);          // mirrors
+            Vector3[] before = null;
+            for (int k = 0; k < at.Length; k++)
+            {
+                Vector3 d = (at[Mathf.Min(k + 1, at.Length - 1)] - at[Mathf.Max(k - 1, 0)]);
+                d.y = 0f;
+                d.Normalize();
+                Vector3 r = new Vector3(d.z, 0f, -d.x), foot = at[k];
+                bool near = Near.Contains(new Vector2(foot.x, foot.z));
+                float Half(float y) => Mathf.Lerp(0.09f * high, 0.022f * high, Mathf.Min(1f, y / (0.72f * high)));
+                Vector3 Leg(int c, float y) => foot + Vector3.up * y + (d * (c < 2 ? 1f : -1f) + r * (c % 3 == 0 ? 1f : -1f)) * Half(y);
+                const int steps = 8;
+                for (int c = 0; c < 4; c++)
+                    for (int s = 0; s < steps; s++)
+                    {
+                        float y0 = high * s / steps, y1 = high * (s + 1) / steps;
+                        Bar(steel, Leg(c, s == 0 ? -2f : y0), Leg(c, y1), 0.10f, 0.10f);
+                        if (!near) continue;
+                        Bar(steel, Leg(c, y0), Leg((c + 1) % 4, y1), 0.045f, 0.045f);
+                        Bar(steel, Leg((c + 1) % 4, y0), Leg(c, y1), 0.045f, 0.045f);
+                    }
+                var held = new Vector3[8];
+                for (int j = 0; j < 3; j++)                          // three cross-arms, a wire hangs at each end; one earth wire on top
+                    foreach (int side in new[] { 0, 1 })
+                    {
+                        float y = high * (0.72f + 0.12f * j), out_ = arm * (j == 1 ? 1f : 0.8f) * (side == 0 ? 1f : -1f);
+                        Vector3 tip = foot + Vector3.up * y + r * out_;
+                        Bar(steel, foot + Vector3.up * (y + 0.05f * high), tip, 0.08f, 0.05f);
+                        Bar(steel, foot + Vector3.up * (y - 0.01f * high), tip, 0.08f, 0.05f);
+                        held[2 * j + side] = tip - Vector3.up * (kv > 300f ? 3.2f : 1.6f);
+                        Bar(wires, tip, held[2 * j + side], 0.08f, 0.08f);
+                    }
+                held[6] = held[7] = foot + Vector3.up * (high + 0.5f);
+                float span = k > 0 ? (at[k] - at[k - 1]).magnitude : 0f;
+                if (before != null && span < 900f)
+                    for (int j = 0; j < 7; j++)
+                        for (int p = 0; p < 16; p++)
+                        {
+                            Vector3 W(float t) => Vector3.Lerp(before[j], held[j], t) + Vector3.down * (4f * span * span / 13000f * t * (1f - t));
+                            Bar(wires, W(p / 16f), W((p + 1) / 16f), 0.022f, 0.022f);
+                        }
+                before = held;
+            }
+            steel.Save($"Towers {kv:0} kV {line}", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/Galvanized.mat"));
+            wires.Save($"Wires {kv:0} kV {line}", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/DarkMetal.mat"));
         }
     }
 
@@ -313,8 +293,8 @@ public static partial class DriveDemoScene
             sheet.Box(c, ahead, right, l + 0.4f, w + 0.4f, g + high_, g + high_ + 0.25f, 3f);
         }
         Shed(-15f, 14f, 8f, 5f, 5f);
-        Shed(26f, 22f, 11f, 6f, 6.5f);
-        foreach ((float x, float side, float r, float h) in new[] { (44f, 10f, 13f, 6.5f), (62f, 26f, 22f, 11f), (88f, 30f, 19f, 9f), (74f, 6f, 9f, 4.2f) })
+        Shed(-20f, 32f, 11f, 6f, 6.5f);
+        foreach ((float x, float side, float r, float h) in new[] { (18f, 62f, 20f, 10f), (-22f, 78f, 23f, 11f), (-58f, 58f, 16f, 7.5f), (30f, 34f, 9f, 4.2f) })
         {
             Vector3 c = At(x, side, 0f);
             c.y = Ground(road, c.x, c.z);

@@ -17,7 +17,7 @@ Mesh:
     firstVertex: 0
     vertexCount: 40
     localAABB:
-      m_Center: {x: 1892.2139, y: 176.0764, z: 1477.3499}
+      m_Center: {x: 1892.2139, y: 225.85696, z: 1477.3499}
       m_Extent: {x: 7.5751343, y: 4.4567566, z: 7.899048}
   m_Shapes:
     vertices: []
@@ -101,9 +101,9 @@ Mesh:
   m_CompressedMesh:
     m_Vertices:
       m_NumItems: 120
-      m_Range: 1728.1693
-      m_Start: 171.61964
-      m_Data: 2bfed80097c2c0fdd80097c0c0fd000097c02bfe000097c2ceff000040c263ff000040c063ffd80040c0ceffd80040c22bfe000097c2ceff000040c2ceffd80040c22bfed80097c2c0fdd80097c063ffd80040c063ff000040c0c0fd000097c0cbff660031c299ff660043c1cdff660038c1ffff660026c29dfe520182c199fe52016ec199fe1d016ec19dfe1d0182c1affe1d017ec1abfe1d016ac1abfe52016ac1affe52017ec19dfe1d0182c1affe1d017ec1affe52017ec19dfe520182c199fe52016ec1abfe52016ac1abfe1d016ac199fe1d016ec1affe52017ec1abfe52016ac199fe52016ec19dfe520182c1
+      m_Range: 1678.3887
+      m_Start: 221.4002
+      m_Data: 1dfedf00c5c0affddf00b6beaffd0000b6be1dfe0000c5c0cdff00006bc05fff00005cbe5fffdf005cbecdffdf006bc01dfe0000c5c0cdff00006bc0cdffdf006bc01dfedf00c5c0affddf00b6be5fffdf005cbe5fff00005cbeaffd0000b6bec9ff69005bc096ff690066bfccff69005bbfffff690050c093fe5c01a7bf8efe5c0193bf8efe260193bf93fe2601a7bfa5fe2601a3bfa1fe26018fbfa1fe5c018fbfa5fe5c01a3bf93fe2601a7bfa5fe2601a3bfa5fe5c01a3bf93fe5c01a7bf8efe5c0193bfa1fe5c018fbfa1fe26018fbf8efe260193bfa5fe5c01a3bfa1fe5c018fbf8efe5c0193bf93fe5c01a7bf
       m_BitSize: 16
     m_UV:
       m_NumItems: 80
@@ -151,7 +151,7 @@ Mesh:
       m_BitSize: 6
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: 1892.2139, y: 176.0764, z: 1477.3499}
+    m_Center: {x: 1892.2139, y: 225.85696, z: 1477.3499}
     m_Extent: {x: 7.5751343, y: 4.4567566, z: 7.899048}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30

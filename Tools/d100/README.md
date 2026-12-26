@@ -1,6 +1,6 @@
 # D-100, Yeniçağa towards Gerede
 
-6.8 km of the divided state road, made from open data. `py build_d100.py <raw folder> ../../Assets/D100/Data --download`
+10.4 km of the divided state road, from west of the town of Yeniçağa, made from open data. `py build_d100.py <raw folder> ../../Assets/D100/Data --download`
 fetches the data and writes the input files; the menu *Rosel > Build D-100 Scene* in Unity builds the scene from them.
 
 | Source | Used for | Licence |
@@ -8,7 +8,8 @@ fetches the data and writes the input files; the menu *Rosel > Build D-100 Scene
 | © OpenStreetMap contributors | road line, distance between the carriageways, side roads, villages, mosques, filling station | ODbL, openstreetmap.org/copyright |
 | Microsoft Global ML Building Footprints | place, size and direction of 7000 buildings | ODbL |
 | High Resolution Canopy Height Maps by Meta and World Resources Institute (2024) | place and height of trees | CC BY 4.0 |
-| NASA SRTM, from AWS Terrain Tiles | height of land and road | public domain |
+| Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA) | height of land, road and lakes | free licence with this notice |
+| NASA SRTM | check of the heights | public domain |
 | Sentinel-2 cloudless 2016 by EOX (s2maps.eu), contains modified Copernicus Sentinel data | parcels, brightness and forest of the land; `landcover.py` puts early summer colours on them (estimated) and plants the forest that can be seen from the road | CC BY 4.0 |
 
 Look of the road: `observed.py` lists where steel rails, concrete barriers, the stone wall, kerbs and planting stand; `FurnitureBuilder.cs` places lamps,
@@ -20,11 +21,18 @@ picture are drawn by `observed.py`. The westbound edge was only seen from across
 Rails, barriers and the wall stop the car; kerbs are drawn only and the car drives over them without a bump. The traffic lights always show green.
 Missing: the weigh station west of the crossroads, separate turning lanes, moving traffic.
 
-`DetailsBuilder.cs` adds what the pictures show of markings (arrows, bars, the closed area beside the stone wall), signs, the lorry park and the concrete
-works. Places are good to about 30 m. Estimated: the size of the works and of the paved ground, number and places of the lorries. The lorry park is only
-drawn: the tyres still find grass there, and nothing stops the car at a lorry or a silo.
+`DetailsBuilder.cs` adds what the pictures show of markings (arrows, bars, the closed area beside the stone wall), signs, paved ground and the concrete
+works. Places are good to about 30 m. Estimated: the size of the works. The paved
+ground is where the satellite picture shows it; it is only drawn: the tyres still find grass there, and nothing stops the car at a silo.
 
-Houses (`HouseBuilder.cs`): 571 of the 7036 buildings lie within 650 m of the road and are modelled, the others are simple. Place, size and direction come
+Heights were checked against a second source: the first version used SRTM of 2000, smoothed over 200 m, and the road was up to 3.5 m (1.7 m rms) away from the
+Copernicus data. Both sources lie in the same place (no shift). Now the road follows Copernicus within 0.5 m rms. The data sees roofs and trees too.
+
+Yeniçağa: place, size and direction of the buildings, streets, mosques, filling stations, outline of the lake and the towers of the high voltage lines are
+real. Estimated: kind and storeys of the buildings, kerbs along the road through the town, the narrow median, ground between the houses. No pictures of the
+town were used, so shops, the look of single buildings and their colours are not those of the real place.
+
+Houses (`HouseBuilder.cs`): about 1560 of the 8817 buildings lie within 650 m of the road and are modelled, the others are simple. Place, size and direction come
 from the map. The kinds follow what stands along this road (long whitewashed houses of one storey, white houses of two storeys with balconies and wide
 eaves, orange tiles, chimneys, solar water heaters) and descriptions of old houses in Bolu province (stone ground floor with a plastered timber frame
 above). Three houses beside the junction at x = 2200 were matched to the pictures in kind and colour; for all others the kind is a guess from the size of the building
@@ -32,7 +40,7 @@ and the number of neighbours. The power line at the junction was seen; the spaci
 
 Estimated, not measured: lane and shoulder widths, road markings, crossfall and banking, size of kerbs, barriers, wall, lamps and boards; storeys, kind, colours, windows and roofs
 of the houses (see below); kind of the trees; text and place of the road signs (villages from the map, look by hand); the filling
-station, which is moved clear of the road. SRTM is off by a few metres, so the road height is smoothed over 200 m: long climbs are right, small bumps
+station, which is moved clear of the road. The road height is smoothed over 80 m: long climbs are right, small bumps
 and dips are missing. Side roads join as mapped (shape and place real; widths, wider mouths, markings, stop signs and the way into the filling station
 estimated). The underpass at the middle of the section is missing: its road ends at the slope. No overpass crosses this section on the map.
 

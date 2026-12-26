@@ -5,10 +5,11 @@ import numpy as np
 
 NONE, STEEL, CONCRETE, WALL, KERB, PAINTED_KERB = range(6)
 # (from x, what stands there from here on)
-EASTBOUND = [(-9999, NONE), (-3330, PAINTED_KERB), (-3140, STEEL), (-2850, NONE), (-2760, STEEL), (-2450, NONE), (-2375, STEEL), (-2190, NONE), (-1690, STEEL),
+# West of x = -4700 nothing was seen: kerbs through the town are an estimate
+EASTBOUND = [(-9999, NONE), (-6560, PAINTED_KERB), (-5030, NONE), (-3330, PAINTED_KERB), (-3140, STEEL), (-2850, NONE), (-2760, STEEL), (-2450, NONE), (-2375, STEEL), (-2190, NONE), (-1690, STEEL),
              (-1570, NONE), (-830, STEEL), (-690, CONCRETE), (-590, NONE), (-290, STEEL), (-100, NONE), (290, STEEL), (420, NONE),
              (600, STEEL), (700, NONE), (800, STEEL), (1040, CONCRETE), (1210, STEEL), (1450, NONE), (2040, WALL), (2370, STEEL)]
-WESTBOUND = [(-9999, NONE), (-2700, STEEL), (2060, NONE), (2330, STEEL)]
+WESTBOUND = [(-9999, NONE), (-6560, PAINTED_KERB), (-5030, NONE), (-2700, STEEL), (2060, NONE), (2330, STEEL)]
 MEDIAN = [(-9999, PAINTED_KERB), (-2850, KERB), (-2400, STEEL), (2060, KERB), (2340, STEEL)]
 FIR, BROAD, BUSH, POPLAR = 0, 3, 5, 6
 # (from x, to x, side: 1 = beside the eastbound lane, plants per 10 m, (kind, share, lowest, highest in m) ...)

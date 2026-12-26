@@ -12,12 +12,16 @@ public static partial class DriveDemoScene
     const float Storey = 2.9f, Bay = 3.2f;
     const int House = 0, Shed = 1, Mosque = 2, Barn = 3, BushKind = 5;
 
-    static Terrain land;
+    static Terrain[] land;
 
     /// <summary>Height of the ground: drawn terrain near the road, the coarse land outside.</summary>
     static float Ground(HillRoad road, float x, float z)
     {
-        if (Near.Contains(new Vector2(x, z))) return land.SampleHeight(new Vector3(x, 0f, z)) + land.transform.position.y;
+        if (Near.Contains(new Vector2(x, z))) 
+        {
+            Terrain tile = land[Mathf.Clamp((int)((x - Near.x) / Near.width * land.Length), 0, land.Length - 1)];
+            return tile.SampleHeight(new Vector3(x, 0f, z)) + tile.transform.position.y;
+        }
         float i = (x - farX) / farCell, j = (z - farZ) / farCell;
         int a = Mathf.Clamp((int)i, 0, farHeight.GetLength(1) - 2), b = Mathf.Clamp((int)j, 0, farHeight.GetLength(0) - 2);
         return Mathf.Lerp(Mathf.Lerp(farHeight[b, a], farHeight[b, a + 1], i - a), Mathf.Lerp(farHeight[b + 1, a], farHeight[b + 1, a + 1], i - a), j - b) - 1f;
@@ -54,7 +58,7 @@ public static partial class DriveDemoScene
                 if (random.NextDouble() < 0.45)
                 {
                     Vector3 p = road.Beside(i, side * (road.HalfGap(i) + 9f + 9f * (float)random.NextDouble()));
-                    if (road.ToSideRoad(p.x, p.z, out _) < 2.0) continue;
+                    if (road.ToSideRoad(p.x, p.z, out _) < 2.0 || side > 0 && p.x > -3245f && p.x < -3075f || side < 0 && p.x > -3360f && p.x < -3205f) continue;   // paved there
                     trees.Add(new Vector4(p.x, p.z, 0.8f + 1.5f * (float)random.NextDouble(), BushKind));
                 }
 
@@ -240,7 +244,7 @@ public static partial class DriveDemoScene
                     }
                     var key = new Vector2Int(Mathf.FloorToInt(middle.x / 500f), Mathf.FloorToInt(middle.z / 500f));
                     if (!full.TryGetValue(key, out HouseParts parts)) full[key] = parts = new HouseParts();
-                    Dwelling(parts, kind == Barn && 4f * l * w > 420f ? Home.Stable : KindOf(middle, l, w, neighbours), middle, u, v, l, w, low, floor, road.Middle(station) is var m ? new Vector3(m.x, 0f, m.y) - middle : default, Free);
+                    Dwelling(parts, kind == Barn && 4f * l * w > 420f && !(middle.x < -4700f && middle.x > -6750f) ? Home.Stable : KindOf(middle, l, w, neighbours), middle, u, v, l, w, low, floor, road.Middle(station) is var m ? new Vector3(m.x, 0f, m.y) - middle : default, Free);
                     modelled++;
                     continue;
                 }
@@ -421,15 +425,16 @@ public static partial class DriveDemoScene
             // The piece of the road picture between the lane markings, mirrored in the middle
             Vector2 Worn(float share, float a) => new Vector2(0.475f + 0.30f * (1f - Mathf.Abs(2f * share - 1f)), a / 12f);
             Vector2 Stones(float share, float a) => new Vector2(share * 2f, a / 3f);
-            Strip(to, i => -s.Half[i], i => s.Half[i], 6, above, above, s.Tarmac ? Worn : Stones, i => main[i]);
+            bool distant = Mathf.Min(past) > 300f;                 // never close to the road: simpler
+            Strip(to, i => -s.Half[i], i => s.Half[i], distant ? 2 : 6, above, above, s.Tarmac ? Worn : Stones, i => main[i]);
             bool NearMain(int i) => past[i] < 0.5f;
             bool Covered(int i, float side)                        // by another side road
             {
                 Vector3 p = On(i, side * (s.Half[i] + 0.8f), 0f);
                 return road.ToSideRoad(p.x, p.z, out _) < 0.3;
             }
-            Strip(verge, i => s.Half[i] - 0.1f, i => s.Half[i] + 3.2f, 2, 0.008f, -0.15f, Stones, i => NearMain(i) || Covered(i, 1f));
-            Strip(verge, i => -s.Half[i] - 3.2f, i => 0.1f - s.Half[i], 2, -0.15f, 0.008f, Stones, i => NearMain(i) || Covered(i, -1f));
+            Strip(verge, i => s.Half[i] - 0.1f, i => s.Half[i] + 3.2f, 2, 0.008f, -0.15f, Stones, i => distant || NearMain(i) || Covered(i, 1f));
+            Strip(verge, i => -s.Half[i] - 3.2f, i => 0.1f - s.Half[i], 2, -0.15f, 0.008f, Stones, i => distant || NearMain(i) || Covered(i, -1f));
             float line = above + 0.012f;
             Vector2 White(float share, float a) => Vector2.zero;
             if (s.Tarmac && s.OneWay)

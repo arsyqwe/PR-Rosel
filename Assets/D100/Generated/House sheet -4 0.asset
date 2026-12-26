@@ -17,7 +17,7 @@ Mesh:
     firstVertex: 0
     vertexCount: 8
     localAABB:
-      m_Center: {x: -1902.7833, y: 58.458992, z: 326.30435}
+      m_Center: {x: -1902.7833, y: 107.705, z: 326.30435}
       m_Extent: {x: 3.1971436, y: 0.53497696, z: 3.4468994}
   m_Shapes:
     vertices: []
@@ -103,7 +103,7 @@ Mesh:
       m_NumItems: 24
       m_Range: 2235.7317
       m_Start: -1905.9805
-      m_Data: 6800fee03eff5400fee0f6ffa700dfe0ffffbb00dfe047ff1400dfe035ff0000dfe0edff5400fee0f6ff6800fee03eff
+      m_Data: 6800a2e63eff5400a2e6f6ffa70083e6ffffbb0083e647ff140083e635ff000083e6edff5400a2e6f6ff6800a2e63eff
       m_BitSize: 16
     m_UV:
       m_NumItems: 16
@@ -151,7 +151,7 @@ Mesh:
       m_BitSize: 3
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: -1902.7833, y: 58.458992, z: 326.30435}
+    m_Center: {x: -1902.7833, y: 107.705, z: 326.30435}
     m_Extent: {x: 3.1971436, y: 0.53497696, z: 3.4468994}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30

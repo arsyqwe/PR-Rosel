@@ -17,8 +17,8 @@ Mesh:
     firstVertex: 0
     vertexCount: 62
     localAABB:
-      m_Center: {x: -3535.5923, y: 11.24836, z: 47.398365}
-      m_Extent: {x: 1.892334, y: 2.1506257, z: 1.9696465}
+      m_Center: {x: -3535.5923, y: 57.059547, z: 47.398365}
+      m_Extent: {x: 1.892334, y: 2.1506252, z: 1.9696465}
   m_Shapes:
     vertices: []
     shapes: []
@@ -101,13 +101,13 @@ Mesh:
   m_CompressedMesh:
     m_Vertices:
       m_NumItems: 186
-      m_Range: 3586.8525
+      m_Range: 3596.6948
       m_Start: -3537.4846
-      m_Data: 000056fdf1ff0f0056fdb7ff0f001ffdb7ff00001ffdf1ff36001ffdffff45001ffdc5ff450056fdc5ff360056fdffff00001ffdf1ff36001ffdffff360056fdffff000056fdf1ff0f0056fdb7ff450056fdc5ff45001ffdc5ff0f001ffdb7ff000056fdf1ff360056fdffff1b0062fdf8ff2a0062fdbeff450056fdc5ff0f0056fdb7ff12006bfdecff14006bfde2ff14005afde2ff12005afdecff1a005afdeeff1d005afde4ff1d006bfde4ff1a006bfdeeff12005afdecff1a005afdeeff1a006bfdeeff12006bfdecff14006bfde2ff1d006bfde4ff1d005afde4ff14005afde2ff1a006bfdeeff1d006bfde4ff14006bfde2ff12006bfdecff1a006efdd1ff1d006efdc8ff1d005bfdc8ff1a005bfdd1ff23005bfdd3ff25005bfdcaff25006efdcaff23006efdd3ff1a005bfdd1ff23005bfdd3ff23006efdd3ff1a006efdd1ff1d006efdc8ff25006efdcaff25005bfdcaff1d005bfdc8ff23006efdd3ff25006efdcaff1d006efdc8ff1a006efdd1ff
+      m_Data: 0000e7ff3eff0f00e7ff04ff0f00b1ff04ff0000b1ff3eff3600b1ff4cff4500b1ff12ff4500e7ff12ff3600e7ff4cff0000b1ff3eff3600b1ff4cff3600e7ff4cff0000e7ff3eff0f00e7ff04ff4500e7ff12ff4500b1ff12ff0f00b1ff04ff0000e7ff3eff3600e7ff4cff1b00f3ff45ff2a00f3ff0bff4500e7ff12ff0f00e7ff04ff1200fdff38ff1400fdff2fff1400ebff2fff1200ebff38ff1a00ebff3aff1c00ebff31ff1c00fdff31ff1a00fdff3aff1200ebff38ff1a00ebff3aff1a00fdff3aff1200fdff38ff1400fdff2fff1c00fdff31ff1c00ebff31ff1400ebff2fff1a00fdff3aff1c00fdff31ff1400fdff2fff1200fdff38ff1a00ffff1eff1c00ffff14ff1c00ecff14ff1a00ecff1eff2200ecff20ff2500ecff17ff2500ffff17ff2200ffff20ff1a00ecff1eff2200ecff20ff2200ffff20ff1a00ffff1eff1c00ffff14ff2500ffff17ff2500ecff17ff1c00ecff14ff2200ffff20ff2500ffff17ff1c00ffff14ff1a00ffff1eff
       m_BitSize: 16
     m_UV:
       m_NumItems: 124
-      m_Range: 4.291905
+      m_Range: 4.291904
       m_Start: -1.6396403
       m_Data: 004064cb61912d878b0900282600a098c8e162228745360010d9cda09894de62527a45763310d9ce4064975e915d7a8b89332826cd4064975e919dc3fe7f0efbffa557643b03916da37c5f8ff37d3d8e16d9285a64a368518fa3453dcef7d928dff7a668d180a34503cef7bd29dff7a67cdf80f37d038e16bd295a64a3065c8f1b703dee4dd9a83765a32c608fb3803d8e0bd9282e64a3b8508fe3423dce02da280bf8a6b8d080e34203ce02be290bf8a62ce080b380038e0bbd292e64a3065c8f1b703dee4dd9a83705
       m_BitSize: 13
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 6
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: -3535.5923, y: 11.24836, z: 47.398365}
-    m_Extent: {x: 1.892334, y: 2.1506257, z: 1.9696465}
+    m_Center: {x: -3535.5923, y: 57.059547, z: 47.398365}
+    m_Extent: {x: 1.892334, y: 2.1506252, z: 1.9696465}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

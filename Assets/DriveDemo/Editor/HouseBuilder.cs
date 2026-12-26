@@ -109,6 +109,7 @@ public static partial class DriveDemoScene
         {
             Faces3 pane = Chance(0.55f) ? to.Curtains : to.Glass, frame = kind == Home.Timber ? to.Beams : to.Frames;
             On(pane, side, t, half, bottom, top, -0.05f, 0.012f, upper);
+            if (toRoad.sqrMagnitude > 300f * 300f) return;                     // the frame is thinner than a pixel from the road
             const float bar = 0.045f;
             On(frame, side, t - half, bar, bottom - bar, top + bar, 0f, 0.035f, upper);
             On(frame, side, t + half, bar, bottom - bar, top + bar, 0f, 0.035f, upper);
@@ -126,7 +127,7 @@ public static partial class DriveDemoScene
             }
             Piece(mid, length / 2f, y + high - 0.07f, y + high, 0.045f);
             Piece(mid, length / 2f, y + 0.08f, y + 0.12f, 0.03f);
-            int n = Mathf.Max(2, Mathf.RoundToInt(length / 0.24f));
+            int n = Mathf.Max(2, Mathf.RoundToInt(length / (toRoad.sqrMagnitude > 150f * 150f ? 1.2f : 0.24f)));   // fewer posts far from the road
             for (int k = 0; k <= n; k++) Piece(Mathf.Lerp(a0, a1, (float)k / n), f == to.Iron ? 0.012f : 0.032f, y, y + high, f == to.Iron ? 0.012f : 0.032f);
         }
 
@@ -327,6 +328,8 @@ public static partial class DriveDemoScene
     {
         if (IsSeen(middle, out Home seen)) return seen;
         float area = 4f * l * w, roll = (float)At(middle + Vector3.one * 3f).NextDouble();
+        if (middle.x < -4700f && middle.x > -6750f)                      // the town of Yeniçağa: no barns, more blocks of flats
+            return area < 58f ? Home.Long : area > 260f ? Home.Block : area > 130f ? (roll < 0.6f ? Home.Block : Home.Two) : roll < 0.66f ? Home.Two : roll < 0.90f ? Home.Long : Home.Timber;
         if (area < 58f) return roll < 0.6f ? Home.Stable : Home.Long;
         if (area > 150f && neighbours > 14) return roll < 0.45f ? Home.Block : Home.Two;
         if (l > 1.75f * w) return roll < 0.76f ? Home.Long : roll < 0.82f ? Home.Stable : Home.Two;

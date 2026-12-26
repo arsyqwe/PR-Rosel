@@ -17,8 +17,8 @@ Mesh:
     firstVertex: 0
     vertexCount: 62
     localAABB:
-      m_Center: {x: -2937.58, y: 16.071135, z: 569.32733}
-      m_Extent: {x: 6.475342, y: 2.396646, z: 3.4266357}
+      m_Center: {x: -2937.58, y: 68.19964, z: 569.32733}
+      m_Extent: {x: 6.475342, y: 2.3966446, z: 3.4266357}
   m_Shapes:
     vertices: []
     shapes: []
@@ -103,7 +103,7 @@ Mesh:
       m_NumItems: 186
       m_Range: 3516.8093
       m_Start: -2944.0554
-      m_Data: e00085d7ffff000085d7d0ff00004dd7d0ffe0004dd7fffff1004dd7afff11004dd77fff110085d77ffff10085d7afffe0004dd7fffff1004dd7affff10085d7afffe00085d7ffff000085d7d0ff110085d77fff11004dd77fff00004dd7d0ffe00085d7fffff10085d7afffe90097d7d7ff080097d7a8ff110085d77fff000085d7d0ff9d00a5d7d7ff9300a5d7d5ff93008dd7d5ff9d008dd7d7ff9f008dd7ceff95008dd7ccff9500a5d7ccff9f00a5d7ceff9d008dd7d7ff9f008dd7ceff9f00a5d7ceff9d00a5d7d7ff9300a5d7d5ff9500a5d7ccff95008dd7ccff93008dd7d5ff9f00a5d7ceff9500a5d7ccff9300a5d7d5ff9d00a5d7d7ff5000a6d7c3ff4600a6d7c1ff46008fd7c1ff50008fd7c3ff52008fd7baff48008fd7b8ff4800a6d7b8ff5200a6d7baff50008fd7c3ff52008fd7baff5200a6d7baff5000a6d7c3ff4600a6d7c1ff4800a6d7b8ff48008fd7b8ff46008fd7c1ff5200a6d7baff4800a6d7b8ff4600a6d7c1ff5000a6d7c3ff
+      m_Data: e00050dbffff000050dbd0ff000018dbd0ffe00018dbfffff10018dbafff110018db7fff110050db7ffff10050dbafffe00018dbfffff10018dbaffff10050dbafffe00050dbffff000050dbd0ff110050db7fff110018db7fff000018dbd0ffe00050dbfffff10050dbafffe90062dbd7ff080062dba8ff110050db7fff000050dbd0ff9d0071dbd7ff930071dbd5ff930059dbd5ff9d0059dbd7ff9f0059dbceff950059dbccff950071dbccff9f0071dbceff9d0059dbd7ff9f0059dbceff9f0071dbceff9d0071dbd7ff930071dbd5ff950071dbccff950059dbccff930059dbd5ff9f0071dbceff950071dbccff930071dbd5ff9d0071dbd7ff500071dbc3ff460071dbc1ff46005bdbc1ff50005bdbc3ff52005bdbbaff48005bdbb8ff480071dbb8ff520071dbbaff50005bdbc3ff52005bdbbaff520071dbbaff500071dbc3ff460071dbc1ff480071dbb8ff48005bdbb8ff46005bdbc1ff520071dbbaff480071dbb8ff460071dbc1ff500071dbc3ff
       m_BitSize: 16
     m_UV:
       m_NumItems: 124
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 6
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: -2937.58, y: 16.071135, z: 569.32733}
-    m_Extent: {x: 6.475342, y: 2.396646, z: 3.4266357}
+    m_Center: {x: -2937.58, y: 68.19964, z: 569.32733}
+    m_Extent: {x: 6.475342, y: 2.3966446, z: 3.4266357}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

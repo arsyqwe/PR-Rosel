@@ -41,7 +41,7 @@ Material:
     - _Through: 0.7
     m_Colors:
     - _BaseColor: {r: 1.05, g: 1.15, b: 0.85, a: 1}
-    - _LandArea: {r: -3700, g: -1500, b: 6800, a: 3400}
+    - _LandArea: {r: -7300, g: -2100, b: 10400, a: 4000}
     - _LandMean: {r: 0.42, g: 0.47, b: 0.25, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

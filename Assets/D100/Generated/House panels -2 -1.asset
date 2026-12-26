@@ -17,8 +17,8 @@ Mesh:
     firstVertex: 0
     vertexCount: 16
     localAABB:
-      m_Center: {x: -917.71423, y: 110.01915, z: -20.626131}
-      m_Extent: {x: 33.632782, y: 1.6468697, z: 5.745346}
+      m_Center: {x: -917.71423, y: 159.13812, z: -20.626131}
+      m_Extent: {x: 33.632782, y: 1.5698547, z: 5.745346}
   m_Shapes:
     vertices: []
     shapes: []
@@ -101,9 +101,9 @@ Mesh:
   m_CompressedMesh:
     m_Vertices:
       m_NumItems: 48
-      m_Range: 1063.0131
+      m_Range: 1112.0549
       m_Start: -951.347
-      m_Data: 570072ff52df6a0072ff1bdf130034fffcde000034ff34df6c0072ff16df7f0072ffdfde280034ffc1de140034fff8de1110ffff85e12110ffff4de1c80fc1ff33e1b80fc1ff6be12210ffff49e13310ffff11e1da0fc1fff7e0ca0fc1ff2fe1
+      m_Data: 540081ff79d5660081ff44d5120046ff27d5000046ff5cd5670081ff40d5790081ff0bd5260046ffeed4140046ff23d55b0fffff93d76b0fffff5ed7160fc4ff45d7060fc4ff7ad76c0fffff5ad77c0fffff24d7270fc4ff0bd7170fc4ff41d7
       m_BitSize: 16
     m_UV:
       m_NumItems: 32
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 4
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: -917.71423, y: 110.01915, z: -20.626131}
-    m_Extent: {x: 33.632782, y: 1.6468697, z: 5.745346}
+    m_Center: {x: -917.71423, y: 159.13812, z: -20.626131}
+    m_Extent: {x: 33.632782, y: 1.5698547, z: 5.745346}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

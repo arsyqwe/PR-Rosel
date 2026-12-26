@@ -33,6 +33,7 @@ def download(raw, lonlat, near):
     get(BUILDINGS, "buildings.csv.gz")
     w, s, e, n = lonlat((near[0] - 800, near[1] - 800, near[2] + 800, near[3] + 800))
     kinds = "".join(f"way[{k}]({s},{w},{n},{e});" for k in ("landuse", "natural", "highway", "building", "amenity", "power", "waterway", "railway", "man_made"))
+    kinds += f"relation[natural=water]({s},{w},{n},{e});"
     kinds += "".join(f"node[{k}]({s},{w},{n},{e});" for k in ("place", "amenity"))
     get("https://overpass-api.de/api/interpreter", "osm_wide.json", f"data=[out:json][timeout:80];({kinds});out body geom;")
     if not (raw / "canopy.npz").exists():
@@ -62,6 +63,67 @@ def rectangle(p):
     true = abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2
     shrink = math.sqrt(min(1, true / area))
     return (middle, long * shrink, short * shrink, d) if long >= short else (middle, short * shrink, long * shrink, side)
+
+
+def settled(raw, to_plane):
+    """Outlines of the built-up land on the map: (outline, industrial?)."""
+    found = []
+    for e in json.loads((raw / "osm_wide.json").read_text(encoding="utf-8"))["elements"]:
+        use = e.get("tags", {}).get("landuse")
+        if use in ("residential", "industrial", "commercial", "retail") and "geometry" in e:
+            found.append((np.array([to_plane(q["lon"], q["lat"]) for q in e["geometry"]]), use != "residential"))
+    return found
+
+
+def triangles(p):
+    """Cut a simple outline into triangles, ear by ear (indices into p)."""
+    turn = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])  # noqa: E731
+    left = list(range(len(p)))
+    if sum(p[i - 1][0] * p[i][1] - p[i][0] * p[i - 1][1] for i in left) < 0:
+        left.reverse()
+    out = []
+    while len(left) > 3:
+        for k in range(len(left)):
+            a, b, c = left[k - 1], left[k], left[(k + 1) % len(left)]
+            if turn(p[a], p[b], p[c]) <= 0:
+                continue
+            q = p[[i for i in left if i not in (a, b, c)]].T
+            if not np.any((turn(p[a], p[b], q) >= 0) & (turn(p[b], p[c], q) >= 0) & (turn(p[c], p[a], q) >= 0)):
+                break
+        out.append((a, b, c))
+        left.pop(k)
+    return np.array(out + [tuple(left)])
+
+
+def lakes(raw, out, to_plane, dem, base):
+    """Water of more than 1 ha: outline from the map, level = the flat water in the height data. Returns outlines and levels."""
+    found = []
+    for e in json.loads((raw / "osm_wide.json").read_text(encoding="utf-8"))["elements"]:
+        if e.get("tags", {}).get("natural") != "water":
+            continue
+        ways = [[(q["lon"], q["lat"]) for q in m["geometry"]] for m in e.get("members", ()) if m.get("role") == "outer" and "geometry" in m] or [[(q["lon"], q["lat"]) for q in e.get("geometry", ())]]
+        ring = ways.pop(0)
+        while ways:                                   # the outline may come in pieces, in any direction
+            k = min(range(len(ways)), key=lambda i: min(math.dist(ring[-1], ways[i][0]), math.dist(ring[-1], ways[i][-1])))
+            w = ways.pop(k)
+            ring += w[1:] if math.dist(ring[-1], w[0]) <= math.dist(ring[-1], w[-1]) else w[-2::-1]
+        p = np.array([to_plane(*q) for q in ring])
+        if len(p) < 4:
+            continue
+        p = p[:-1] if np.allclose(p[0], p[-1]) else p
+        x, z = p.T
+        area = abs(np.dot(x, np.roll(z, -1)) - np.dot(z, np.roll(x, -1))) / 2
+        if area < 10000:
+            continue
+        level = float(np.median(dem(*(p + 0.15 * (p.mean(axis=0) - p)).T))) + 0.2
+        print(f"water {e['tags'].get('name', '')}: {area / 1e4:.0f} ha, {level:.1f} m above sea level, {len(p)} points")
+        found.append((p, level))
+    with open(out / "water.bytes", "wb") as f:
+        f.write(struct.pack("<i", len(found)))
+        for p, level in found:
+            t = triangles(p)
+            f.write(struct.pack("<fii", level - base, len(p), 3 * len(t)) + p.astype("<f4").tobytes() + t.astype("<i4").tobytes())
+    return found
 
 
 def build(raw, out, line, half_gap, near, to_plane):
@@ -169,10 +231,12 @@ def build(raw, out, line, half_gap, near, to_plane):
         t = trees[a:a + 5000]
         clear[a:a + 5000] = np.min(np.hypot(t[:, None, 0] - paths[None, ::2, 0], t[:, None, 1] - paths[None, ::2, 1]) - paths[None, ::2, 2], axis=1) > 1.8
     trees = trees[clear]
-    # The lorry park south of the road is paved
-    k = np.array([np.argmin(np.hypot(*(line - t[:2]).T)) for t in trees[trees[:, 0] < -3150]])
-    west, lot = np.nonzero(trees[:, 0] < -3150)[0], (line[:, 0] > -3345) & (line[:, 0] < -3175)
-    trees = np.delete(trees, west[lot[k] & (trees[west, 1] < line[k, 1]) & (np.hypot(*(trees[west, :2] - line[k]).T) < half_gap[k] + 46)], axis=0)
+    # Paved ground on both sides, as bright strips in the satellite picture: south from x = -3235 to -3085, north from -3350 to -3215
+    west = np.nonzero(trees[:, 0] < -3000)[0]
+    k = np.array([np.argmin(np.hypot(*(line - t[:2]).T)) for t in trees[west]])
+    south, x = trees[west, 1] < line[k, 1], line[k, 0]
+    paved = np.where(south, (x > -3245) & (x < -3075), (x > -3360) & (x < -3205)) & (np.hypot(*(trees[west, :2] - line[k]).T) < half_gap[k] + 46)
+    trees = np.delete(trees, west[paved], axis=0)
 
     # Signs: a village sign 120 m before each side road that leads to a village, towns at intervals
     villages = [(e["tags"]["name"], points(e)[0]) for e in elements if e.get("tags", {}).get("place") == "village" and "name" in e["tags"]]
@@ -198,6 +262,8 @@ def build(raw, out, line, half_gap, near, to_plane):
     cross = int(np.argmin(np.hypot(*(line - points(next(e for e in elements if e["id"] == 77513333))[-1]).T)))
     signs = [s for s in signs if s[2] != "town" or min(abs(s[0] - cross + 30), abs(s[0] - cross - 60)) > 25]
     signs += [(cross + 60, -1, "town", "Mengen|Zonguldak", "right")]
+    at = lambda x: int(np.argmin(np.abs(line[:, 0] - x)))  # noqa: E731
+    signs += [(at(-6680), 1, "village", "Yeniçağa", ""), (at(-4880), -1, "village", "Yeniçağa", "")]     # where the houses begin: estimated
     signs = [s for s in signs if 5 < s[0] < len(line) - 5] + [(0, 1, "stop", "DUR", "")]            # the last one is put up at every side road
     print(f"{len(buildings)} buildings ({len(local)} on the detailed terrain, {int((buildings[:, 7] == MOSQUE).sum())} mosques), {len(trees)} trees, "
           f"{len(roads)} pieces of side road, {len(fuel)} filling stations, signs: {[(s[0], s[3]) for s in signs]}")
@@ -210,6 +276,14 @@ def build(raw, out, line, half_gap, near, to_plane):
         f.write(struct.pack("<i", len(signs)))
         for k, side, kind, _, _ in signs:
             f.write(struct.pack("<iii", k, side, ("village", "town", "stop").index(kind)))
+    # High voltage lines: the map has a point at every tower
+    lines = [(float(e["tags"].get("voltage", "154000").split(";")[0]) / 1000, points(e)) for e in elements if e.get("tags", {}).get("power") == "line"]
+    with open(out / "powerlines.bytes", "wb") as f:
+        f.write(struct.pack("<i", len(lines)))
+        for kv, p in lines:
+            p = p[(np.abs(p[:, 0]) < 9000) & (np.abs(p[:, 1]) < 6000)]
+            print(f"power line {kv:.0f} kV: {len(p)} towers, {np.median(np.hypot(*np.diff(p, axis=0).T)):.0f} m apart")
+            f.write(struct.pack("<fi", kv, len(p)) + p.astype("<f4").tobytes())
     with open(out / "sideroads.bytes", "wb") as f:
         f.write(struct.pack("<i", len(roads)))
         for tarmac, one_way, p, half in roads:
@@ -258,6 +332,9 @@ def draw_signs(path, signs):
         shape = {"up": [(0, -80), (45, -20), (16, -20), (16, 80), (-16, 80), (-16, -20), (-45, -20)],
                  "right": [(60, 0), (5, -48), (5, -16), (-55, -16), (-55, 16), (5, 16), (5, 48)]}
         pts = shape["up"] if arrow == "up" else [(px if arrow == "right" else -px, py) for px, py in shape["right"]]
+        if not arrow:                                 # a place name
+            draw.text((x + 256, y + 128), text, font=ImageFont.truetype("arialbd.ttf", 96), fill=ink, anchor="mm")
+            continue
         draw.polygon([(ax + px, y + 128 + py) for px, py in pts], fill=ink)
         left = x + (140 if arrow != "right" else 28)
         for n, word in enumerate(lines):
