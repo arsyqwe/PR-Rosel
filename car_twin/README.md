@@ -225,7 +225,7 @@ car files. Entry point: `VehicleSimulation.Step()`, 1000 times per simulated sec
 The package sample **Drive Demo** (Package Manager > Samples > Import) drives a car object:
 `VehicleBridge` moves body and wheels, `DriverInput` reads keyboard and gamepad (1 switches ESP between
 on, sport and off, 2/3 switch TCS and ABS; it starts in sport), `Dashboard` shows speed, gear, g-forces and tires, `CarSound` makes engine and tire sound,
-`TireEffects` draws smoke and skid marks,
+`TireEffects` draws smoke and skid marks, `CarDetails` holds the brake calipers still and lights the brake lamps, `RoadsideGrass` grows grass beside a `HillRoad`,
 `TrackSurface` says where the tarmac ends. T changes the air temperature, C starts with cold oil and tires. `HillRoad` is a
 divided road through real terrain, made from map data. The car hits
 guard rails (`barrier`), nothing else.
