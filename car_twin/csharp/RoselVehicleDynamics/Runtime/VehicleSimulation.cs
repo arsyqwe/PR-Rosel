@@ -19,12 +19,13 @@ namespace Rosel.VehicleDynamics
         readonly double[] pedal = new double[4];
         long steps;
 
+        /// <summary>boost: 1 = turbos already spinning, as with launch control; 0 = engine at idle.</summary>
         public VehicleSimulation(FourWheelModel model, bool withAids = true, double speed = 0.0,
-            double? tireTemp = null, double oilTemp = 90.0)
+            double? tireTemp = null, double oilTemp = 90.0, double boost = 1.0)
         {
             Model = model;
             Aids = withAids ? new DriverAids(model) : null;
-            State = model.InitialState(speed, tireTemp, oilTemp);
+            State = model.InitialState(speed, tireTemp, oilTemp, boost);
         }
 
         /// <summary>Advance 1 ms. steer: road-wheel angle (rad, left positive); pedals 0..1.</summary>

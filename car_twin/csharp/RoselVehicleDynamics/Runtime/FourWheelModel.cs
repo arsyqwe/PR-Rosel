@@ -12,7 +12,7 @@ namespace Rosel.VehicleDynamics
         // State vector layout
         public const int X = 0, Y = 1, PSI = 2, VX = 3, VY = 4, R = 5, Z = 6, PHI = 7, THETA = 8,
             DZ = 9, DPHI = 10, DTHETA = 11, W = 12, SX = 16, SY = 20, T_TIRE = 24, T_OIL = 28,
-            BZ = 29, ZU = 33, DZU = 37, T_SURF = 41, StateCount = 45;
+            BZ = 29, ZU = 33, DZU = 37, T_SURF = 41, BOOST = 45, T_DISC = 46, StateCount = 50;
 
         const double VLow = 2.5, KvLow = 3000.0, BrakeWindup = 0.02, RadToRpm = 60.0 / (2.0 * Math.PI);
         const double G = VehicleParams.G;
@@ -72,7 +72,7 @@ namespace Rosel.VehicleDynamics
         }
 
         /// <summary>Straight running at speed v (m/s); tires at their best temperature by default.</summary>
-        public double[] InitialState(double v = 0.0, double? tireTemp = null, double oilTemp = 90.0)
+        public double[] InitialState(double v = 0.0, double? tireTemp = null, double oilTemp = 90.0, double boost = 1.0)
         {
             var s = new double[StateCount];
             s[VX] = v;
@@ -82,6 +82,8 @@ namespace Rosel.VehicleDynamics
                 s[T_TIRE + i] = s[T_SURF + i] = tireTemp ?? Tires[i].T_opt;
             }
             s[T_OIL] = oilTemp;
+            s[BOOST] = boost;   // 1 = turbos already spinning, as with launch control
+            for (int i = 0; i < 4; i++) s[T_DISC + i] = Env.T_air;
             if (FixedGear == null) Gear = BestGear(v);
             shiftUntil = -1.0;
             nextShiftOk = 0.0;
@@ -132,6 +134,8 @@ namespace Rosel.VehicleDynamics
             return best;
         }
 
+        // Brake discs: share of the heat, cooling at rest and per m/s (W/m^2/K), radiation (W/m^2/K^4)
+        const double DiscShare = 0.95, DiscH = 8.0, DiscHSpeed = 2.2, DiscRadiation = 0.3 * 5.67e-8;
         const double DemandFade = 4.0;   // s, how long the automatic remembers a hard driven car
         double demand, demandTime = double.NaN;
 
@@ -175,7 +179,7 @@ namespace Rosel.VehicleDynamics
             }
         }
 
-        void Engine(double wAxle, double throttle, double oilTemp, out double torque, out double inertia,
+        void Engine(double wAxle, double throttle, double oilTemp, double boost, out double torque, out double inertia,
             out double rpm, out double power)
         {
             torque = inertia = rpm = power = 0.0;
@@ -190,7 +194,13 @@ namespace Rosel.VehicleDynamics
             bool clutchSlips = rpm < hold;
             rpm = Math.Max(rpm, hold);
             double derate = Math.Max(0.5, 1.0 - Math.Max(0.0, oilTemp - P.oil_limit) / 40.0);
-            double T = throttle * FullTorque(rpm) * derate;
+            double full = FullTorque(rpm), T = throttle * full;
+            if (P.turbo_lag > 0.0)   // the throttle acts at once, the part above na_torque_nm waits for boost
+            {
+                double basic = Math.Min(full, P.na_torque_nm);
+                T = throttle * basic + Math.Min(throttle, boost) * (full - basic);
+            }
+            T *= derate;
             if (!clutchSlips) T -= (1.0 - throttle) * P.engine_drag_nm;
             power = Math.Max(T, 0.0) * rpm / RadToRpm;
             double eff = T >= 0 ? P.drivetrain_eff : 1.0 / P.drivetrain_eff;
@@ -338,9 +348,20 @@ namespace Rosel.VehicleDynamics
                 double z = s[BZ + i] / BrakeWindup;
                 double dz = (w - Math.Abs(w) * z) * Math.Min(1.0, 10.0 / Math.Max(Math.Abs(w), 1e-9));
                 d[BZ + i] = dz;
-                double tb = Clamp01(brake[i]) * BrakeTorque[axle];
+                double disc = s[T_DISC + i];
+                double fade = 1.0 - Math.Min(0.5, p.fade_rate * Math.Max(0.0, disc - p.fade_temp));
+                double tb = Clamp01(brake[i]) * BrakeTorque[axle] * fade;
                 double mBrake = tb * z + Math.Sqrt(tb / BrakeWindup * p.wheel_inertia) * dz;
                 loadTorque[i] = fx * t.radius + mRoll + mBrake;
+
+                double capacity = axle == 0 ? p.disc_capacity_front : p.disc_capacity_rear;
+                double area = axle == 0 ? p.disc_area_front : p.disc_area_rear;
+                if (capacity > 0.0)
+                {
+                    double hot = (disc + 273.15) * (disc + 273.15), cold = (env.T_air + 273.15) * (env.T_air + 273.15);
+                    double lost = area * ((DiscH + DiscHSpeed * Math.Abs(vx)) * (disc - env.T_air) + DiscRadiation * (hot * hot - cold * cold));
+                    d[T_DISC + i] = (DiscShare * Math.Max(0.0, mBrake * w) - lost) / capacity;
+                }
 
                 double qSlip = Math.Max(0.0, fx * slideX + fy * slideY);
                 double cooling = (t.cool_base + t.cool_speed * Math.Abs(vx)) * (surface - env.T_air);
@@ -364,7 +385,7 @@ namespace Rosel.VehicleDynamics
             double Jw = p.wheel_inertia, wl = s[W + 2], wr = s[W + 3];
             d[W] = -loadTorque[0] / Jw;
             d[W + 1] = -loadTorque[1] / Jw;
-            Engine((wl + wr) / 2, throttle, s[T_OIL], out double tAxle, out double jEng, out double rpm, out double power);
+            Engine((wl + wr) / 2, throttle, s[T_OIL], s[BOOST], out double tAxle, out double jEng, out double rpm, out double power);
             bool driving = Gear < 0 ? tAxle <= 0.0 : tAxle >= 0.0;
             double locking = driving || p.diff_lock_coast < 0.0 ? p.diff_lock : p.diff_lock_coast;
             double tLock = locking * Math.Abs(tAxle) * Math.Tanh((wl - wr) / p.diff_slip_speed);
@@ -404,6 +425,7 @@ namespace Rosel.VehicleDynamics
             // Oil
             double cooler = Math.Max(p.oil_leak, Math.Min(1.0, (s[T_OIL] - p.oil_thermostat) / p.oil_thermostat_range));
             double oilCooling = cooler * (p.oil_cool_base + p.oil_cool_speed * Math.Abs(vx)) * (s[T_OIL] - env.T_air);
+            if (p.turbo_lag > 0.0) d[BOOST] = (throttle - s[BOOST]) * Math.Max(rpm, 1000.0) / (2000.0 * p.turbo_lag);
             double friction = p.engine_drag_nm * rpm / RadToRpm;
             d[T_OIL] = (p.oil_heat_fraction * power + p.oil_friction_share * friction - oilCooling) / p.oil_heat_capacity;
 

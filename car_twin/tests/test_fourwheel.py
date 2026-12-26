@@ -13,8 +13,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from car_twin import Environment, VehicleParams, FourWheelModel, simulate, G  # noqa: E402
-from car_twin.fourwheel import SX, T_OIL, T_SURF, T_TIRE, VX, W, WHEELS  # noqa: E402
+from car_twin import DriverAids, Environment, VehicleParams, FourWheelModel, simulate, G  # noqa: E402
+from car_twin.fourwheel import SX, T_DISC, T_OIL, T_SURF, T_TIRE, VX, W, WHEELS  # noqa: E402
 from car_twin.tire import lateral_force, slip_force  # noqa: E402
 
 CARS = [VehicleParams.from_json(ROOT / "cars" / f) for f in ("c63s_w205.json", "example_fs_car.json")]
@@ -353,6 +353,42 @@ def test_cruising_uses_a_high_gear():
         shifts = np.count_nonzero(np.diff(r["gear"][1000:]))
         print(f"   {kmh} km/h: gear {r['gear'][-1]:.0f}, {r['rpm'][-1]:.0f} rpm")
         assert shifts <= 1 and r["rpm"][-1] > 1000 and (r["rpm"][-1] < 2600 or r["gear"][-1] == 7)   # 7 is the top gear
+
+
+def test_turbo_lag_in_one_gear():
+    """The lag comes from another engine (GM 2.7 turbo: 90% of peak torque after 1.93 s at 1500 rpm), nothing is
+    fitted to this car. Measured, C 63 S estate, 60-100 km/h: 3.5 s in 4th, 5.4 s in 5th gear (auto.ae listing)."""
+    def sprint(gear, car):
+        m = FourWheelModel(car, gear=gear)
+        go = hold(60)
+        r = m.simulate(DriverAids(m)(lambda t, s: go(t, s) if t < 3 else (0, 1, 0)), m.initial_state(60 / 3.6, boost=0.0), 12.0,
+                       stop=lambda t, s: t > 3.05 and s[VX] >= 100 / 3.6)
+        return r["t"][-1] - 3.0
+    no_lag = dataclasses.replace(COUPE, turbo_lag=0.0)
+    for gear, real, tol in ((4, 3.5, 0.05), (5, 5.4, 0.10)):
+        t, instant = sprint(gear, COUPE), sprint(gear, no_lag)
+        print(f"   gear {gear}, 60-100 km/h: {t:.2f} s with lag, {instant:.2f} s without, measured {real}")
+        assert abs(t / real - 1) < tol and abs(t - real) < abs(instant - real)
+
+
+def test_brake_heat_and_fade():
+    """What the car loses in kinetic energy arrives in the discs (plus tires, air and pads); hot discs brake less."""
+    m = FourWheelModel(COUPE, gear=0)
+    s0 = m.initial_state(150 / 3.6)
+    r = m.simulate(lambda t, s: (0, 0, 0.25), s0, 12.0, stop=lambda t, s: s[VX] < 1.0)
+    heat = sum(c * (r["Td_" + w][-1] - r["Td_" + w][0]) for w, c in
+               zip(WHEELS, (COUPE.disc_capacity_front,) * 2 + (COUPE.disc_capacity_rear,) * 2))
+    motion = 0.5 * COUPE.mass * (150 / 3.6) ** 2
+    print(f"   150-0 km/h: discs {r['Td_FL'][-1]:.0f} / {r['Td_RL'][-1]:.0f} degC, {100 * heat / motion:.0f}% of the kinetic energy")
+    assert 0.75 < heat / motion < 0.95
+    slow = {}
+    for T in (300.0, 700.0):
+        s = m.initial_state(100 / 3.6)
+        s[T_DISC:T_DISC + 4] = T
+        q = m.simulate(lambda t, s: (0, 0, 0.25), s, 1.0)
+        slow[T] = s[VX] - q["vx"][-1]
+        assert m.derivatives(s, (0, 0, 0))[0][T_DISC] < 0     # air cools it
+    assert slow[700.0] < 0.75 * slow[300.0]
 
 
 def test_pedal_beyond_its_stop_is_full_throttle():

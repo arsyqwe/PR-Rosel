@@ -41,6 +41,9 @@ namespace Rosel.VehicleDynamics
         public double wheel_inertia = double.NaN;
 
         public double T_air = 20.0;
+        public double disc_capacity_front, disc_capacity_rear, disc_area_front, disc_area_rear;   // J/K and m^2 per disc
+        public double fade_temp = 400.0, fade_rate = 0.0013;
+        public double turbo_lag, na_torque_nm;        // s at 2000 rpm (0 = no turbo), Nm before the turbos help
         public double oil_heat_fraction = 0.10, oil_friction_share, oil_heat_capacity = 40000.0;
         public double oil_cool_base = 40.0, oil_cool_speed = 4.4, oil_limit = 130.0;
         public double oil_thermostat = 85.0, oil_thermostat_range = 20.0, oil_leak = 0.05;

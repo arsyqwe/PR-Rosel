@@ -58,9 +58,9 @@ Three grip values were fitted to three road-test figures (0.98 g lateral, 34.4 m
 
 | | Model | Measured |
 |---|---|---|
-| 0-200 km/h | 12.82 s | 12.8 s (auto motor und sport) |
+| 0-200 km/h | 12.83 s | 12.8 s (auto motor und sport) |
 | 100-200 km/h | 8.72 s | 8.7 s (same test) |
-| 0-60 mph | 3.49 s | 3.8 s (Car and Driver); known deviation, see below |
+| 0-60 mph | 3.50 s | 3.8 s (Car and Driver); known deviation, see below |
 | 0-100 mph | 8.28 s | 8.3 s (same test) |
 | 0-150 mph | 19.41 s | 19.6 s (same test) |
 | quarter mile | 11.77 s at 121 mph | 12.0 s at 121 mph (same test) |
@@ -83,7 +83,7 @@ How much the estimates matter: 48 versions of the car with the uncertain values 
 
 | | Car file | 90% of versions |
 |---|---|---|
-| 0-100 km/h | 4.10 s | 3.90 - 4.27 s |
+| 0-100 km/h | 4.11 s | 3.91 - 4.29 s |
 | 0-200 km/h | 12.8 s | 12.4 - 13.2 s |
 | 100-0 km/h | 34.4 m | 32.9 - 35.9 m |
 | max lateral | 0.98 g | 0.94 - 1.02 g |
@@ -93,6 +93,23 @@ How much the estimates matter: 48 versions of the car with the uncertain values 
 | yaw overshoot | 5% | 2 - 11% |
 
 Straight-line results are solid; steering response needs driving data from a real car.
+
+**Turbo lag.** The throttle acts at once on the torque a 4.0 litre engine makes without boost (350 Nm, estimated); the rest
+waits for the turbos. The delay comes from another engine, GM's 2.7 litre turbo (90% of peak torque after 1.93 s at 1500 rpm),
+and was not fitted to the C 63. In-gear times of a C 63 S estate (listing at auto.ae, test not named) from 60 to 100 km/h:
+
+| | With lag | Without | Measured |
+|---|---|---|---|
+| 4th gear | 3.54 s | 3.19 s | 3.5 s |
+| 5th gear | 4.95 s | 4.50 s | 5.4 s |
+
+Still too quick: rolling starts with the automatic gearbox, 5-60 mph 3.87 s (4.3 s measured by Car and Driver), 30-50 mph 1.74 s
+(1.9 s) and 50-70 mph 2.19 s (2.9 s). A real gearbox probably takes longer to react to the pedal; the model changes down at once.
+
+**Brake heat.** Each disc has a temperature: 95% of the brake heat goes in, air and radiation take it out. Mass and surface are
+estimated from the disc sizes. Above 400 degC the pads lose friction (judgement, no measurement of these pads was found). Ten full
+stops from 200 to 80 km/h within 133 s bring the front discs to 770 degC. The stopping distance hardly changes until then,
+because the brakes are about twice as strong as the tires need.
 
 **Grass.** Each wheel feels the ground under it (`Environment.ground`). Grip on short dry grass is 38% of dry asphalt, fitted to
 measured stops with ABS (0.43 - 0.50 g, Bartlett and Wright, ARJ 18(3), 2008, read in a forum summary); the model gives 0.46 g.
