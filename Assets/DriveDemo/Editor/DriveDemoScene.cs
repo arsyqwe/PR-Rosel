@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>Builds the drive scenes from code: a race track and an empty test ground, each with a
-/// car of simple shapes, camera, sound and dashboard. Menu: Rosel. Building again overwrites them.</summary>
+/// car model, camera, sound and dashboard. Menu: Rosel. Building again overwrites them.</summary>
 public static partial class DriveDemoScene
 {
     const string Folder = "Assets/DriveDemo";
@@ -27,18 +27,7 @@ public static partial class DriveDemoScene
         Directory.CreateDirectory(Generated);
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        var sun = new GameObject("Sun").AddComponent<Light>();
-        sun.type = LightType.Directional;
-        sun.intensity = 1.6f;
-        sun.shadows = LightShadows.Soft;
-        sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
-        RenderSettings.sun = sun;
-        RenderSettings.skybox = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Skybox.mat");
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.72f, 0.78f, 0.84f);
-        RenderSettings.fogStartDistance = view / 6f;
-        RenderSettings.fogEndDistance = view;
+        Daylight(view);
 
         world();
         VehicleBridge car = Car();
@@ -46,7 +35,9 @@ public static partial class DriveDemoScene
         if (hills != null) PlaceOnRoad(car.transform, hills);
 
         var cam = new GameObject("Main Camera") { tag = "MainCamera" };
-        cam.AddComponent<Camera>().farClipPlane = view + 1000f;
+        var eye = cam.AddComponent<Camera>();
+        eye.farClipPlane = view + 1000f;
+        CameraLook(eye);
         cam.AddComponent<AudioListener>();
         cam.transform.position = car.transform.position + new Vector3(0f, 2f, -6f);
         cam.transform.LookAt(car.transform.position + Vector3.up * 0.9f);
@@ -107,41 +98,27 @@ public static partial class DriveDemoScene
     static void Cone(Transform parent, Vector3 at, Material m) =>
         Shape(PrimitiveType.Cylinder, "Cone", parent, at + Vector3.up * 0.25f, new Vector3(0.22f, 0.25f, 0.22f), m);
 
-    /// <summary>Stand-in for a real car model, about the size of a C 63 Coupe.</summary>
+    /// <summary>A coupe with the size of the C 63 S; the wheels hang on the root because the model moves them itself.</summary>
     static VehicleBridge Car()
     {
-        Material paint = Paint("CarPaint", new Color(0.55f, 0.02f, 0.04f), 0.8f), glass = Paint("Glass", new Color(0.04f, 0.05f, 0.06f), 0.95f),
-            rubber = Paint("Rubber", new Color(0.03f, 0.03f, 0.03f), 0.15f), metal = Paint("Rim", new Color(0.7f, 0.7f, 0.72f), 0.7f),
-            red = Paint("TailLight", new Color(0.9f, 0f, 0f), 0.6f), lamp = Paint("HeadLight", new Color(0.95f, 0.95f, 0.85f), 0.9f);
+        var meshes = CarMeshes();
         Transform root = new GameObject("Car").transform;
-        Transform body = new GameObject("Body").transform;
-        body.SetParent(root, false);
-        Shape(PrimitiveType.Cube, "Hull", body, new Vector3(0f, 0.55f, 0f), new Vector3(1.50f, 0.62f, 4.70f), paint);
-        Shape(PrimitiveType.Cube, "Sides", body, new Vector3(0f, 0.66f, 0f), new Vector3(1.86f, 0.38f, 2.00f), paint);
-        Shape(PrimitiveType.Cube, "Shoulders", body, new Vector3(0f, 0.80f, 0f), new Vector3(1.84f, 0.16f, 4.40f), paint);
-        Shape(PrimitiveType.Cube, "Cabin", body, new Vector3(0f, 1.10f, -0.35f), new Vector3(1.42f, 0.48f, 1.90f), glass);
-        Shape(PrimitiveType.Cube, "Roof", body, new Vector3(0f, 1.36f, -0.40f), new Vector3(1.34f, 0.06f, 1.60f), paint);
-        foreach (float x in new[] { -0.68f, 0.68f })
-        {
-            Shape(PrimitiveType.Cube, "TailLight", body, new Vector3(x, 0.72f, -2.34f), new Vector3(0.36f, 0.12f, 0.06f), red);
-            Shape(PrimitiveType.Cube, "HeadLight", body, new Vector3(x, 0.68f, 2.34f), new Vector3(0.34f, 0.12f, 0.06f), lamp);
-        }
-
-        var wheels = new Transform[4];
+        GameObject hull = CarPart("Body", root, meshes["Body"]);
+        Transform body = hull.transform;
+        Transform[] wheels = new Transform[4], calipers = new Transform[4];
         for (int i = 0; i < 4; i++)
         {
-            float radius = i < 2 ? 0.326f : 0.335f, width = i < 2 ? 0.255f : 0.285f;
+            bool front = i < 2, left = i % 2 == 0;
+            string end = front ? "Front" : "Rear";
             Transform w = wheels[i] = new GameObject("Wheel " + new[] { "FL", "FR", "RL", "RR" }[i]).transform;
             w.SetParent(root, false);
-            w.localPosition = new Vector3((i % 2 == 0 ? -1f : 1f) * (i < 2 ? 0.818f : 0.796f), radius, i < 2 ? 1.29f : -1.55f);
-            GameObject tire = Shape(PrimitiveType.Cylinder, "Tire", w, Vector3.zero, new Vector3(radius * 2f, width / 2f, radius * 2f), rubber);
-            tire.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            for (int spoke = 0; spoke < 5; spoke++)            // makes the wheel's spin visible
-            {
-                GameObject s = Shape(PrimitiveType.Cube, "Spoke", w, Vector3.zero, new Vector3(width + 0.02f, 0.05f, radius * 0.72f), metal);
-                s.transform.localRotation = Quaternion.Euler(spoke * 72f, 0f, 0f);
-                s.transform.localPosition = s.transform.localRotation * new Vector3(0f, 0f, radius * 0.36f);
-            }
+            w.localPosition = new Vector3((left ? -1f : 1f) * (front ? 0.818f : 0.796f), front ? 0.326f : 0.335f, front ? 1.29f : -1.55f);
+            CarPart("Wheel", w, meshes["Wheel" + end]).transform.localRotation = Quaternion.Euler(0f, left ? 180f : 0f, 0f);
+            Transform c = calipers[i] = new GameObject("Caliper " + i).transform;
+            c.SetParent(root, false);
+            c.localPosition = w.localPosition;
+            Transform part = CarPart("Caliper", c, meshes["Caliper" + end]).transform;     // behind the front axle, ahead of the rear axle
+            part.localScale = new Vector3(left ? -1f : 1f, 1f, 1f);
         }
 
         var bridge = root.gameObject.AddComponent<VehicleBridge>();
@@ -154,6 +131,18 @@ public static partial class DriveDemoScene
         SerializedProperty list = so.FindProperty("wheels");
         list.arraySize = 4;
         for (int i = 0; i < 4; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = wheels[i];
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        var details = root.gameObject.AddComponent<CarDetails>();
+        Set(details, ("car", bridge), ("body", hull.GetComponent<Renderer>()));
+        so = new SerializedObject(details);
+        so.FindProperty("brakeLight").intValue = System.Array.IndexOf(meshes["Body"].materials, "BrakeLight");
+        foreach (var (field, parts) in new[] { ("wheels", wheels), ("calipers", calipers) })
+        {
+            list = so.FindProperty(field);
+            list.arraySize = 4;
+            for (int i = 0; i < 4; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = parts[i];
+        }
         so.ApplyModifiedPropertiesWithoutUndo();
         return bridge;
     }

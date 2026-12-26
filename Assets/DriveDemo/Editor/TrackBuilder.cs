@@ -34,7 +34,8 @@ public static partial class DriveDemoScene
             curve[i] = Vector3.SignedAngle(before, after, Vector3.up) * Mathf.Deg2Rad / (6f * Step);
         }
 
-        Material grass = Textured("Grass", 256, 256, 0.02f, (x, y, noise) => new Color(0.13f, 0.24f, 0.08f) * (0.75f + 0.5f * noise));
+        Material grass = Scanned(Generated, "Grass", "Meadow.jpg", "MeadowNormal.png", 0.02f);
+        grass.color = new Color(0.52f, 0.60f, 0.42f);
         grass.mainTextureScale = Vector2.one * (GroundSize / 8f);
         GameObject field = Shape(PrimitiveType.Quad, "Grass", root, new Vector3(0f, -0.06f, 0f), new Vector3(GroundSize, GroundSize, 1f), grass);
         field.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
@@ -48,6 +49,8 @@ public static partial class DriveDemoScene
             float g = edge || dash ? 0.75f : 0.19f - rubber + 0.05f * noise;
             return new Color(g, g, g * 1.02f);
         });
+        road.SetTexture("_BumpMap", Picture("RoadNormal.png", normal: true));
+        road.EnableKeyword("_NORMALMAP");
         Strip("Road", root, road, line, right, -HalfWidth, HalfWidth, 0f, 12f, i => true);
 
         Material kerb = Textured("Kerb", 8, 64, 0.2f, (x, y, noise) => y < 32 ? new Color(0.75f, 0.05f, 0.04f) : new Color(0.85f, 0.85f, 0.85f));
@@ -68,10 +71,8 @@ public static partial class DriveDemoScene
         }
         root.gameObject.AddComponent<TrackSurface>().SetTrack(middle, paved);
 
-        Material trunk = Paint("Trunk", new Color(0.20f, 0.13f, 0.08f), 0.05f), leaves = Paint("Leaves", new Color(0.08f, 0.19f, 0.07f), 0.05f),
-            white = Paint("Board", Color.white, 0.1f), dark = Paint("Rubber", new Color(0.03f, 0.03f, 0.03f), 0.15f);
+        Material white = Paint("Board", Color.white, 0.1f), dark = Paint("Rubber", new Color(0.03f, 0.03f, 0.03f), 0.15f);
         Fence(root, line, right, white);
-        Trees(root, line, trunk, leaves);
 
         // Start: gantry and chequered line
         foreach (float x in new[] { -8.5f, 8.5f })
@@ -92,6 +93,7 @@ public static partial class DriveDemoScene
                 Shape(PrimitiveType.Cube, d + " m", root, line[i] - right[i] * 9f + Vector3.up * (0.6f + 0.5f * bar), new Vector3(1.4f, 0.35f, 0.1f), white);
         }
         foreach (Transform t in root.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = true;
+        Trees(root, line);                                       // not static: they sway
     }
 
     /// <summary>Catmull-Rom curve through the corners, one point every 2 m, starting nearest the start line.</summary>
@@ -168,8 +170,9 @@ public static partial class DriveDemoScene
                 Shape(PrimitiveType.Cube, "Post", root, line[i] + right[i] * side + Vector3.up * 0.45f, new Vector3(0.12f, 0.9f, 0.12f), m);
     }
 
-    static void Trees(Transform root, List<Vector3> line, Material trunk, Material leaves)
+    static void Trees(Transform root, List<Vector3> line)
     {
+        GameObject[] kinds = System.Array.ConvertAll(new[] { 0, 1, 2, 3, 4 }, k => Tree(k, Generated));
         var random = new System.Random(3);
         for (int tries = 0, placed = 0; tries < 4000 && placed < 350; tries++)
         {
@@ -177,9 +180,9 @@ public static partial class DriveDemoScene
             bool clear = true;
             foreach (Vector3 p in line) if ((p - at).sqrMagnitude < 18f * 18f) { clear = false; break; }
             if (!clear) continue;
-            float h = 6f + 6f * (float)random.NextDouble();
-            Shape(PrimitiveType.Cylinder, "Trunk", root, at + Vector3.up * h * 0.2f, new Vector3(0.4f, h * 0.2f, 0.4f), trunk);
-            Shape(PrimitiveType.Sphere, "Leaves", root, at + Vector3.up * h * 0.65f, new Vector3(h * 0.45f, h * 0.75f, h * 0.45f), leaves);
+            Transform tree = ((GameObject)PrefabUtility.InstantiatePrefab(kinds[random.Next(kinds.Length)], root)).transform;
+            tree.SetPositionAndRotation(at + Vector3.down * 0.1f, Quaternion.Euler(0f, random.Next(360), 0f));
+            tree.localScale = Vector3.one * (0.8f + 0.5f * (float)random.NextDouble());
             placed++;
         }
     }

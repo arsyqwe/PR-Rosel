@@ -45,6 +45,8 @@ public static partial class DriveDemoScene
         Houses(root, road, file);
         Carriageways(root, road);
         Rails(root, road);
+        Set(root.gameObject.AddComponent<RoadsideGrass>(), ("road", road), ("tuft", Cards(D100Generated + "/Tuft.asset", 3, 1f, 1f, 0f, 1f, 1f)),
+            ("material", Leafy(D100Generated, "DryGrass", "Grass.png", new Color(0.82f, 0.81f, 0.80f), 0.05f, 0.6f, 150f)));
     }
 
     static Texture2D Satellite(string name)
@@ -86,7 +88,7 @@ public static partial class DriveDemoScene
                 if (Inside(Flat(vertices[v]), 205f) && Inside(Flat(vertices[v + columns + 1]), 205f)) continue;
                 triangles.AddRange(new[] { v, v + columns, v + 1, v + 1, v + columns, v + columns + 1 });
             }
-        Material m = PaintIn(D100Generated, "FarLand", new Color(1.5f, 1.5f, 1.5f), 0f);
+        Material m = PaintIn(D100Generated, "FarLand", new Color(1.1f, 1.07f, 0.95f), 0f);
         m.mainTexture = Satellite("far");
         SaveMesh("Far land", root, m, vertices, uv, triangles, false);
         return m;
@@ -109,23 +111,6 @@ public static partial class DriveDemoScene
             }
         var uv = at.ConvertAll(v => new Vector2((v.x - FarArea.x) / FarArea.width, (v.z - FarArea.y) / FarArea.height));
         SaveMesh("Skirt", root, m, at.ToArray(), uv.ToArray(), triangles, false);
-    }
-
-    /// <summary>Repeating noise with large and small patches, 0..1.</summary>
-    static float Patches(int x, int y, int size)
-    {
-        float sum = 0f, weight = 0f;
-        for (int cells = 4, k = 0; cells <= 64; cells *= 2, k++)
-        {
-            float u = (float)x / size * cells, v = (float)y / size * cells, a = u / cells, b = v / cells, w = 1f / (1f + 0.5f * k);
-            // Four shifted copies blended across the tile: no seams
-            float n10 = Mathf.PerlinNoise(u + 109f - cells, v + 109f), n01 = Mathf.PerlinNoise(u + 109f, v + 109f - cells), n11 = Mathf.PerlinNoise(u + 109f - cells, v + 109f - cells),
-                n00 = Mathf.PerlinNoise(u + 109f, v + 109f);
-            float n = Mathf.Lerp(Mathf.Lerp(n00, n10, a), Mathf.Lerp(n01, n11, a), b);
-            sum += w * n;
-            weight += w;
-        }
-        return Mathf.Clamp01(0.5f + 3.5f * (sum / weight - 0.5f));
     }
 
     static void NearLand(Transform root, HillRoad road, Vector3[] trees)
@@ -157,26 +142,27 @@ public static partial class DriveDemoScene
 
         // The satellite picture gives the colour (10 m per pixel), two fine textures mixed in give the detail near the car
         Texture2D picture = Satellite("near");
-        Material soil = Textured("D100Soil", 512, 512, 0f, (x, y, noise) => new Color(0.66f, 0.53f, 0.29f) * (0.5f + 0.6f * Patches(x, y, 512) + 0.35f * noise));
-        Material grass = Textured("D100Grass", 512, 512, 0f, (x, y, noise) => new Color(0.27f, 0.31f, 0.15f) * (0.3f + Patches(x, y, 512) + 0.4f * noise));
         land.terrainLayers = new[]
         {
-            Layer("Satellite", picture, new Vector2(Near.width, Near.height), 1.6f),
-            Layer("Soil", (Texture2D)soil.mainTexture, Vector2.one * 23f, 1f), Layer("Grass", (Texture2D)grass.mainTexture, Vector2.one * 17f, 1f)
+            Layer("Satellite", picture, new Vector2(Near.width, Near.height), new Color(0.95f, 0.90f, 0.72f)),
+            Layer("Soil", Picture("Field.jpg"), Vector2.one * 3.1f, new Color(0.62f, 0.63f, 0.60f), Picture("FieldNormal.png", normal: true)),
+            Layer("Grass", Picture("Meadow.jpg"), Vector2.one * 7f, new Color(0.60f, 0.64f, 0.52f), Picture("MeadowNormal.png", normal: true)),
+            Layer("Stubble", Picture("Stubble.jpg"), Vector2.one * 41f, new Color(0.85f, 0.83f, 0.76f), Picture("StubbleNormal.png", normal: true))
         };
-        var mix = new float[a, a, 3];
+        var mix = new float[a, a, 4];
         for (int j = 0; j < a; j++)
             for (int i = 0; i < a; i++)
             {
                 Color c = picture.GetPixelBilinear((i + 0.5f) / a, (j + 0.5f) / a);
                 float green = Mathf.Clamp01(0.5f + 12f * (c.g - c.r));
-                mix[j, i, 0] = 0.55f;
-                mix[j, i, 1] = 0.45f * (1f - green);
-                mix[j, i, 2] = 0.45f * green;
+                mix[j, i, 0] = 0.40f;
+                mix[j, i, 1] = 0.28f * (1f - green);
+                mix[j, i, 2] = 0.28f * green;
+                mix[j, i, 3] = 0.32f;
             }
         land.SetAlphamaps(0, 0, mix);
 
-        land.treePrototypes = new[] { new TreePrototype { prefab = Tree(0) }, new TreePrototype { prefab = Tree(1) }, new TreePrototype { prefab = Tree(2) } };
+        land.treePrototypes = System.Array.ConvertAll(new[] { 0, 1, 2, 3, 4, 5 }, k => new TreePrototype { prefab = Tree(k, D100Generated) });
         var bushes = new System.Random(8);                        // beside the road, 3 to 9 m behind the rail
         var all = new List<Vector3>(trees);
         for (int i = 2; i + 2 < road.Count; i++)
@@ -194,7 +180,7 @@ public static partial class DriveDemoScene
             float shade = 0.8f + 0.2f * Mathf.Repeat(trees[i].z * 37f, 1f);
             stand[i] = new TreeInstance
             {
-                position = new Vector3((trees[i].x - Near.x) / Near.width, 0f, (trees[i].y - Near.y) / Near.height), prototypeIndex = trees[i].z < 0f ? 2 : i % 3 == 0 ? 1 : 0,
+                position = new Vector3((trees[i].x - Near.x) / Near.width, 0f, (trees[i].y - Near.y) / Near.height), prototypeIndex = trees[i].z < 0f ? 5 : new[] { 3, 4, 0, 3, 4, 1, 3, 4, 2 }[i % 9],
                 widthScale = Mathf.Abs(trees[i].z), heightScale = Mathf.Abs(trees[i].z), rotation = trees[i].z * 50f, color = Color.white * shade, lightmapColor = Color.white
             };
         }
@@ -217,74 +203,31 @@ public static partial class DriveDemoScene
         EditorUtility.SetDirty(land);
     }
 
-    static TerrainLayer Layer(string name, Texture2D texture, Vector2 size, float brighter)
+    static TerrainLayer Layer(string name, Texture2D texture, Vector2 size, Color tint, Texture2D normal = null)
     {
         string path = $"{D100Generated}/{name}.terrainlayer";
         AssetDatabase.DeleteAsset(path);
-        var layer = new TerrainLayer { diffuseTexture = texture, tileSize = size, smoothness = 0f, diffuseRemapMax = new Vector4(brighter, brighter, brighter, 1f) };
+        var layer = new TerrainLayer { diffuseTexture = texture, normalMapTexture = normal, tileSize = size,
+            smoothness = 0f, smoothnessSource = TerrainLayerSmoothnessSource.Constant,       // else opaque pictures shine like a mirror
+            diffuseRemapMax = new Vector4(tint.r, tint.g, tint.b, 1f) };
         AssetDatabase.CreateAsset(layer, path);
         return layer;
     }
 
-    /// <summary>Kind 0: broad-leaved, kind 1: pine, about 8 m tall. Kind 2: bush, 1.5 m.</summary>
-    static GameObject Tree(int kind)
-    {
-        var vertices = new List<Vector3>();
-        var wood = new List<int>();
-        var leaves = new List<int>();
-        var random = new System.Random(5 + kind);
-        void Blob(Vector3 at, Vector3 size, int around, int up, float rough, List<int> into, bool cone)
-        {
-            int first = vertices.Count;
-            for (int j = 0; j <= up; j++)
-                for (int i = 0; i <= around; i++)
-                {
-                    float v = (float)j / up, w = i % around * 2f * Mathf.PI / around, r = cone ? 1f - v : Mathf.Sin(Mathf.PI * v);
-                    float bump = i == around ? 0f : rough * ((float)random.NextDouble() - 0.5f);
-                    var p = new Vector3(Mathf.Cos(w) * (r + bump * r), cone ? v * 2f - 1f : -Mathf.Cos(Mathf.PI * v), Mathf.Sin(w) * (r + bump * r));
-                    vertices.Add(i == around ? vertices[first + j * (around + 1)] : at + Vector3.Scale(p, size));
-                }
-            for (int j = 0; j < up; j++)
-                for (int i = 0; i < around; i++)
-                {
-                    int q = first + j * (around + 1) + i;
-                    into.AddRange(new[] { q, q + around + 1, q + 1, q + 1, q + around + 1, q + around + 2 });
-                }
-        }
-        Blob(new Vector3(0f, kind == 2 ? 0f : 1.5f, 0f), kind == 2 ? Vector3.one * 0.1f : new Vector3(0.18f, 2.2f, 0.18f), 5, 1, 0f, wood, true);
-        if (kind == 2)
-        {
-            Blob(new Vector3(0f, 0.6f, 0f), new Vector3(1.0f, 0.9f, 0.9f), 8, 5, 0.6f, leaves, false);
-            Blob(new Vector3(0.8f, 0.4f, 0.3f), new Vector3(0.7f, 0.7f, 0.8f), 7, 4, 0.6f, leaves, false);
-            Blob(new Vector3(-0.6f, 0.4f, -0.5f), new Vector3(0.8f, 0.6f, 0.7f), 7, 4, 0.6f, leaves, false);
-        }
-        else if (kind == 0)
-        {
-            Blob(new Vector3(0f, 4.8f, 0f), new Vector3(2.0f, 2.6f, 2.0f), 9, 6, 0.4f, leaves, false);
-            Blob(new Vector3(1.1f, 3.9f, 0.5f), new Vector3(1.4f, 1.5f, 1.4f), 7, 5, 0.4f, leaves, false);
-            Blob(new Vector3(-0.9f, 4.1f, -0.8f), new Vector3(1.5f, 1.6f, 1.4f), 7, 5, 0.4f, leaves, false);
-        }
-        else
-            for (int k = 0; k < 4; k++)
-                Blob(new Vector3(0f, 2.6f + 1.5f * k, 0f), new Vector3(2.0f - 0.42f * k, 1.4f, 2.0f - 0.42f * k), 9, 1, 0.35f, leaves, true);
+    // Columns of Trees.png: fir, fir, pine, broad-leaved, broad-leaved, bush. Share of the column used, and height of the tree in m
+    static readonly (float wide, float high, float metres)[] Kinds =
+        { (0.68f, 0.988f, 15f), (0.895f, 0.988f, 13f), (0.748f, 0.988f, 11f), (0.953f, 0.511f, 7.5f), (0.953f, 0.318f, 6.5f), (0.953f, 0.316f, 2.4f) };
 
-        string name = kind == 0 ? "Broadleaf" : kind == 1 ? "Pine" : "Bush";
-        var mesh = new Mesh { name = name, subMeshCount = 2 };
-        mesh.SetVertices(vertices);
-        mesh.SetUVs(0, vertices.ConvertAll(v => new Vector2(v.x, v.y)));
-        mesh.SetTriangles(wood, 0);
-        mesh.SetTriangles(leaves, 1);
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
-        AssetDatabase.DeleteAsset($"{D100Generated}/{name}.asset");
-        AssetDatabase.CreateAsset(mesh, $"{D100Generated}/{name}.asset");
-        Material bark = PaintIn(D100Generated, "Bark", new Color(0.22f, 0.17f, 0.12f), 0f),
-            green = PaintIn(D100Generated, name + "Leaves", kind == 0 ? new Color(0.17f, 0.25f, 0.09f) : kind == 1 ? new Color(0.08f, 0.17f, 0.09f) : new Color(0.24f, 0.29f, 0.12f), 0f);
-        bark.enableInstancing = green.enableInstancing = true;
+    static GameObject Tree(int kind, string folder)
+    {
+        (float wide, float high, float metres) = Kinds[kind];
+        float middle = (kind + 0.5f) / Kinds.Length, half = 0.5f * wide / Kinds.Length;
+        string name = "Tree " + kind;
+        Mesh mesh = Cards($"{folder}/{name}.asset", 3, metres * 0.5f * wide / high, metres, middle - half, middle + half, high);
         var o = new GameObject(name);
         o.AddComponent<MeshFilter>().sharedMesh = mesh;
-        o.AddComponent<MeshRenderer>().sharedMaterials = new[] { bark, green };
-        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(o, $"{D100Generated}/{name}.prefab");
+        o.AddComponent<MeshRenderer>().sharedMaterial = Leafy(folder, "Trees", "Trees.png", new Color(0.72f, 0.80f, 0.70f), 0.006f, 0.5f, 0f);
+        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(o, $"{folder}/{name}.prefab");
         Object.DestroyImmediate(o);
         return prefab;
     }
@@ -335,23 +278,12 @@ public static partial class DriveDemoScene
     static void Carriageways(Transform root, HillRoad road)
     {
         const float wide = 2f * HillRoad.Lane + HillRoad.InnerShoulder + HillRoad.OuterShoulder;
-        // Across: 10 m from the inner to the outer edge. Along: 12 m with one 3 m dash
-        Material tarmac = Textured("D100Road", 1024, 1024, 0.1f, (x, y, noise) =>
-        {
-            float at = (x + 0.5f) / 1024f * wide;
-            bool Line(float where) => Mathf.Abs(at - where) < 0.075f;
-            bool white = Line(HillRoad.InnerShoulder) || Line(HillRoad.InnerShoulder + 2f * HillRoad.Lane)
-                || Line(HillRoad.InnerShoulder + HillRoad.Lane) && y < 256;
-            float worn = 0f;                                      // wheel tracks are a little darker and smoother
-            foreach (float lane in new[] { 0.5f, 1.5f })
-                foreach (float wheel in new[] { -0.8f, 0.8f })
-                    worn += Mathf.Exp(-Mathf.Pow((at - HillRoad.InnerShoulder - lane * HillRoad.Lane - wheel) / 0.35f, 2f));
-            float patch = Mathf.PerlinNoise(x / 90f, 40f + 8f * Mathf.Cos(y * Mathf.PI / 512f)) - 0.5f;
-            float g = white ? 0.66f + 0.12f * noise : 0.30f + 0.10f * (noise - 0.5f) + 0.05f * patch - 0.035f * worn;
-            return new Color(g, g, g * 0.985f);
-        });
-        Material verge = Textured("D100Verge", 256, 256, 0f, (x, y, noise) => new Color(0.40f, 0.36f, 0.29f) * (0.6f + 0.8f * noise));
-        Material median = Textured("D100Median", 256, 256, 0f, (x, y, noise) => new Color(0.40f, 0.36f, 0.22f) * (0.55f + 0.9f * noise));
+        Material tarmac = Scanned(D100Generated, "Road", "Road.png", "RoadNormal.png", -1f);     // 10 m across, 12 m along
+        Material verge = Scanned(D100Generated, "Verge", "Gravel.jpg", "GravelNormal.png", 0.05f);
+        Material median = Scanned(D100Generated, "Median", "Field.jpg", "FieldNormal.png", 0.05f);
+        tarmac.color = new Color(0.74f, 0.74f, 0.75f);
+        verge.color = new Color(0.66f, 0.64f, 0.60f);
+        median.color = new Color(0.50f, 0.53f, 0.52f);
 
         for (int from = 0; from < road.Count - 1; from += 100)
         {
@@ -359,8 +291,8 @@ public static partial class DriveDemoScene
             foreach (int side in new[] { -1, 1 })
             {
                 Ribbon("Road", root, tarmac, road, from, to, side, i => road.HalfGap(i) - HillRoad.Lane - HillRoad.InnerShoulder, wide, 0f, 0f, 1f, 12f);
-                Ribbon("Verge", root, verge, road, from, to, side, i => road.HalfGap(i) + HillRoad.Lane + HillRoad.OuterShoulder, 6.5f, 0f, -0.45f, 2f, 3f);
-                Ribbon("Median", root, median, road, from, to, side, i => 0f, 0f, 0f, 0f, 1f, 3f);
+                Ribbon("Verge", root, verge, road, from, to, side, i => road.HalfGap(i) + HillRoad.Lane + HillRoad.OuterShoulder, 6.5f, 0f, -0.45f, 3f, 2.2f);
+                Ribbon("Median", root, median, road, from, to, side, i => 0f, 0f, 0f, 0f, 1f, 2f);
             }
         }
     }
@@ -391,7 +323,8 @@ public static partial class DriveDemoScene
     /// Assumed to run without gaps; heights and post spacing are estimates.</summary>
     static void Rails(Transform root, HillRoad road)
     {
-        Material metal = PaintIn(D100Generated, "Steel", new Color(0.52f, 0.54f, 0.55f), 0.35f);
+        Material metal = PaintIn(D100Generated, "Steel", new Color(0.30f, 0.31f, 0.32f), 0.42f);
+        metal.SetFloat("_Metallic", 0.85f);
         metal.SetFloat("_Cull", 0f);                              // the rail is a single sheet, seen from both sides
         metal.doubleSidedGI = true;
         const int piece = 100;                                    // stations per mesh, so that hidden ones are not drawn
