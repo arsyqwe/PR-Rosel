@@ -35,6 +35,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         double pending;
         string json;
         bool withAids;
+        double? airTemperature;   // null: the day given in the car file
 
         void Awake()
         {
@@ -58,12 +59,28 @@ namespace Rosel.VehicleDynamics.DriveDemo
             ResetCar();
         }
 
-        /// <summary>Back to the start: standing still, warm tires, first gear. Aids switched off stay off.</summary>
-        public void ResetCar()
+        /// <summary>Air temperature (degC): changes the air density, and how well oil and tires cool.</summary>
+        public double AirTemperature
+        {
+            get => Simulation.Model.Env.T_air;
+            set
+            {
+                airTemperature = value;
+                Simulation.Model.Env.T_air = value;
+                Simulation.Model.Env.rho_air = null;   // no longer fixed: follows from the temperature
+            }
+        }
+
+        /// <summary>Back to the start: standing still, first gear, warm oil and tires, or both as cold as
+        /// the air. Aids switched off stay off, and the weather stays.</summary>
+        public void ResetCar(bool cold = false)
         {
             if (json == null) return;
             DriverAids before = Simulation?.Aids;
-            Simulation = new VehicleSimulation(new FourWheelModel(VehicleParams.FromJson(json)), withAids);
+            var model = new FourWheelModel(VehicleParams.FromJson(json));
+            double air = airTemperature ?? model.Env.T_air;
+            Simulation = cold ? new VehicleSimulation(model, withAids, 0.0, air, air) : new VehicleSimulation(model, withAids);
+            if (airTemperature != null) AirTemperature = air;
             if (before != null && Simulation.Aids != null)
             {
                 Simulation.Aids.Esp = before.Esp;
