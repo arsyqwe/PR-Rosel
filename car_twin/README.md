@@ -72,6 +72,14 @@ Three grip values were fitted to three road-test figures (0.98 g lateral, 34.4 m
 
 0-60 mph is 9% too quick. The model changes from 2nd to 3rd gear at exactly 60 mph, so a shift 0.04 s earlier
 or later moves this figure by 0.13 s; at 58 and 62 mph the change of tire shape made no difference.
+The likely cause is the launch surface. The rear grip was fitted to auto motor und sport's 4.1 s; with 10% less of it
+(`launch_grip.py`) 0-60 mph takes 3.79 s, the quarter mile 12.01 s and 0-150 mph 19.73 s, all within 1% of Car and Driver,
+and 0-100 mph 8.57 s (3% slow). One set of tires cannot match both magazines, so the car file keeps the first.
+
+**Severe lane change, no result yet.** auto motor und sport drove the coupe through a double lane change at 144.0 km/h. In
+`lane_change_c63s.py` (ISO 3888-1 course) the simulated driver still reaches 19 - 21 cm past the cones at 144 km/h, and 6 - 7 cm at
+120 km/h. The magazine's course and timing are not published and the simulated driver is far from perfect, so this
+neither supports nor refutes the handling of the car.
 
 Inertia and CG height come from the measured ratios of 104 passenger cars in NHTSA's database
 (SAE 1999-01-1336). Rolling resistance and tire radius come from EPA road-load data for the C 63
@@ -110,6 +118,7 @@ and was not fitted to the C 63. In-gear times of a C 63 S estate (listing at aut
 The automatic gearbox waits 0.45 s before a downshift and drops two gears at a time. Both are estimates from a patent and from
 owners of the previous C 63, not fitted. Rolling starts then come out closer to Car and Driver's figures (read second-hand,
 model year not stated): 30-50 mph 1.87 s (1.71 s with an instant gearbox, 1.9 s measured), 50-70 mph 2.64 s (2.16 s, 2.9 s measured).
+Another second-hand reading of the same magazine's coupe test gives 2.3 s and 2.6 s instead, so these two figures are not settled.
 From 5 to 60 mph there is no downshift, and the model is still 10% too quick: 3.89 s against 4.3 s.
 
 **Gear changes and standing still.** The clutch opens and closes smoothly: a change loses as much push as a full break of
@@ -154,7 +163,9 @@ A spinning wheel is cooled by its own speed, as on the drum of the measurement, 
 sliding heat reaches the tire (a judgement). The loss of grip stops growing 50 K above the best temperature (a judgement): the force curve was
 measured on a sliding tire and already holds the heat of that slide. Before, a locked wheel lost half its grip, and 130-0 km/h without
 ABS took 100 m; now 75 m, 77% of the braking with ABS (the measured tire kept 80% at 79% slip). With ABS nothing changed.
-Ten seconds of power slide without aids now bring the surface to about 350 degC, probably too hot; no measurement was found to check that.
+Ten seconds of power slide without aids now bring the surface to about 350 degC, which cannot be checked: no
+measurement was found. It does not run away: a burnout on the spot in first gear settles near 380 degC after 30 s. Tread rubber (SBR)
+breaks down between about 290 and 480 degC in the laboratory, so such a tire should smoke, but the model has no loss of rubber.
 The Unity demo starts with tires as warm as in steady driving (22 K above the air), not at their best temperature of 75 degC:
 0-100 km/h then takes 4.21 s instead of 4.08 s. The figures in the tables are for tires at 75 degC.
 Known weakness: in a made-up lap at over 200 kW mean power the front tires settle near 100 degC and the rear near 115 degC,
