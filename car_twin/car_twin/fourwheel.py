@@ -94,6 +94,17 @@ class FourWheelModel:
         self.demand, self.demand_t = 0.0, None
         return s
 
+    def _wheel_place(self, i, s):
+        """World X, Y of wheel i."""
+        cp, sp = math.cos(s[PSI]), math.sin(s[PSI])
+        return s[X] + self.x[i] * cp - self.y[i] * sp, s[Y] + self.x[i] * sp + self.y[i] * cp
+
+    def road_grip(self, s):
+        """Grip of the ground relative to dry asphalt, mean of the four wheels."""
+        if self.env.ground is None:
+            return self.env.road_grip
+        return self.env.road_grip * sum(self.env.ground(*self._wheel_place(i, s))[0] for i in range(4)) / 4
+
     # -------------------------------------------------------------- drivetrain
     def _full_torque(self, rpm):
         """Wide-open-throttle torque (Nm); the rev limiter fades it out over 100 rpm."""
@@ -207,8 +218,7 @@ class FourWheelModel:
             dtravel[i] = s[DZU + i] - (s[DZ] + self.y[i] * s[DPHI] - self.x[i] * s[DTHETA])
             road = 0.0
             if env.road_height is not None:
-                road = env.road_height(s[X] + self.x[i] * cp - self.y[i] * sp,
-                                       s[Y] + self.x[i] * sp + self.y[i] * cp)
+                road = env.road_height(*self._wheel_place(i, s))
             kt, defl = self.tires[i].vertical_stiffness, road - s[ZU + i]
             Fz[i] = max(0.0, self.Fz0[i] + kt * defl)
             stop = 10.0 * self.k[i] * max(0.0, travel[i] - p.bump_travel)
@@ -262,7 +272,8 @@ class FourWheelModel:
                 sx, sy = sx + kv * slide_x / t.slip_stiffness_x, sy + kv * slide_y
             T, T_surf = s[T_TIRE + i], s[T_SURF + i]
             lean = side * camber[i]                          # + = top towards +y
-            grip = t.thermal_grip(T_surf, T) * env.road_grip * max(0.5, 1.0 - t.camber_loss * lean * lean)
+            ground_grip, ground_crr = (1.0, 0.0) if env.ground is None else env.ground(*self._wheel_place(i, s))
+            grip = t.thermal_grip(T_surf, T) * env.road_grip * ground_grip * max(0.5, 1.0 - t.camber_loss * lean * lean)
             fx, fy = slip_force(sx, sy + t.camber_thrust * lean, Fz[i], t, grip)
             Fxw[i], Fyw[i] = fx, fy
 
@@ -276,7 +287,8 @@ class FourWheelModel:
             if axle == 0:
                 Mz_front += Mz_tire - p.mechanical_trail * fy
 
-            M_roll = p.crr * t.rolling_factor(T) * Fz[i] * t.radius * math.tanh(wR / 0.1)
+            M_tire = p.crr * t.rolling_factor(T) * Fz[i] * t.radius * math.tanh(wR / 0.1)
+            M_roll = M_tire + ground_crr * Fz[i] * t.radius * math.tanh(wR / 0.1)   # soft ground takes up this part
             # Brake friction with stiction (bristle model): the pads wind up by z, then slide
             z = s[BZ + i] / BRAKE_WINDUP
             dz = (w - abs(w) * z) * min(1.0, 10.0 / max(abs(w), 1e-9))
@@ -285,9 +297,9 @@ class FourWheelModel:
             M_brake = T_b * z + math.sqrt(T_b / BRAKE_WINDUP * p.wheel_inertia) * dz
             load_torque[i] = fx * t.radius + M_roll + M_brake
 
-            q_slip, q_roll = max(0.0, fx * slide_x + fy * slide_y), M_roll * w
+            q_slip, q_roll = max(0.0, fx * slide_x + fy * slide_y), M_tire * w
             P_slip += fx * slide_x + fy * slide_y - Mz_tire * r
-            P_roll += q_roll
+            P_roll += M_roll * w
             cooling = (t.cool_base + t.cool_speed * abs(vx)) * (T_surf - env.T_air)
             inward = t.surface_to_body * (T_surf - T)
             d[T_SURF + i] = (t.slip_heat_fraction * q_slip - cooling - inward) / t.surface_capacity

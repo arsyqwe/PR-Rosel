@@ -7,7 +7,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
     /// <summary>
     /// Keyboard and gamepad driver. W/S or arrows: throttle and brake, A/D: steer, Space: full brake,
     /// M: automatic or manual, E/Q: gear up or down, R: reverse on or off (standing still),
-    /// Backspace: back to the start, 1/2/3: ESP, TCS, ABS on or off.
+    /// Backspace: back to the start, C: the same with cold oil and tires, 1/2/3: ESP, TCS, ABS on or off,
+    /// T: air 10 degrees warmer, from 40 back to -10 degC.
     /// Gamepad: left stick, triggers, right/left shoulder for the gears.
     /// </summary>
     [RequireComponent(typeof(VehicleBridge))]
@@ -30,12 +31,13 @@ namespace Rosel.VehicleDynamics.DriveDemo
             VehicleSimulation sim = bridge.Simulation;
             if (sim == null) return;
             Keyboard k = Keyboard.current;
-            if (Pressed(k, Key.Backspace))
+            if (Pressed(k, Key.Backspace) || Pressed(k, Key.C))
             {
                 steer = throttle = brake = 0f;
-                bridge.ResetCar();
+                bridge.ResetCar(Pressed(k, Key.C));
                 return;
             }
+            if (Pressed(k, Key.T)) bridge.AirTemperature = NextAirTemperature(bridge.AirTemperature);
             Gamepad pad = Gamepad.current;
 
             float keySteer = Axis(k, Key.D, Key.RightArrow) - Axis(k, Key.A, Key.LeftArrow);
@@ -82,6 +84,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
             double corner = p.wheelbase * VehicleParams.G / Math.Max(speed * speed, 1.0);
             return Math.Min(p.max_steer_deg * Math.PI / 180.0, corner + 0.10);
         }
+
+        public static double NextAirTemperature(double now) => now >= 40.0 ? -10.0 : Math.Floor(now / 10.0 + 1.0) * 10.0;
 
         static float Axis(Keyboard k, Key a, Key b) => k != null && (k[a].isPressed || k[b].isPressed) ? 1f : 0f;
         static bool Pressed(Keyboard k, Key key) => k != null && k[key].wasPressedThisFrame;
