@@ -84,7 +84,7 @@ class VehicleParams:
     reverse_ratio: float = 3.0     # reverse gear
     engine_inertia: float = 0.0    # crankshaft side (kg m^2)
     engine_drag_nm: float = 0.0    # engine braking torque at closed throttle (Nm)
-    shift_time: float = 0.0        # drive torque interruption per shift (s)
+    shift_time: float = 0.0        # push lost per shift, as seconds without any (s); the clutch opens and closes in this time each
     diff_lock: float = 0.0         # limited-slip: max locking torque / axle torque (0 = open)
     diff_lock_coast: float = -1.0  # same when the engine brakes the car; -1 = like diff_lock
     diff_slip_speed: float = 3.0   # wheel speed difference that calls up most of it (rad/s)

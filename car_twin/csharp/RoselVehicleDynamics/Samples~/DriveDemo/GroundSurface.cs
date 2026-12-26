@@ -15,6 +15,10 @@ namespace Rosel.VehicleDynamics.DriveDemo
         /// <summary>How far a point is past a guard rail (m, 0 or less = clear), and the world direction back to the road.</summary>
         public virtual (double depth, double x, double z) Rail(double x, double z) => (0.0, 0.0, 0.0);
 
+        /// <summary>Tell the surface where the middle of the car is (world x, z), so that it knows on which side of a rail the
+        /// car drives. placed: the car was put there and did not drive.</summary>
+        public virtual void Follow(double x, double z, bool placed = false) { }
+
         /// <summary>World y of the ground.</summary>
         public virtual double Height(double x, double z) => 0.0;
 

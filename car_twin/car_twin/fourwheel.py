@@ -34,6 +34,8 @@ DISC_SHARE = 0.95  # of the brake heat; the rest goes into the pads (judgement)
 DISC_H, DISC_H_SPEED = 8.0, 2.2  # W/m^2/K at rest and per m/s; fins of a ventilated disc: 78 at 1025 rpm (McPhee and Johnson, 2007)
 DISC_RADIATION = 0.3 * 5.67e-8   # W/m^2/K^4 of the cooled area: only the two faces radiate
 DEMAND_FADE = 4.0  # s, how long the automatic remembers a hard driven car (judgement)
+TREAD_EASE = 0.02  # s, how fast a tire that is almost at rest loses deflection beyond its peak (numerical)
+SELECT_OPEN, SELECT_REST, SELECT_CLOSE = 0.1, 0.2, 0.3  # s, clutch between forward, neutral and reverse (judgement)
 BRAKE_WINDUP = 0.02  # rad, elastic wind-up before a brake slides; lets it hold a stopped car
 RAD_S_TO_RPM = 60.0 / (2.0 * math.pi)
 
@@ -56,7 +58,8 @@ class FourWheelModel:
         self.env = env or Environment(T_air=p.T_air, rho_air=p.rho_air)
         self.fixed_gear = gear
         self.gear = gear if gear is not None else 1
-        self.shift_until = -1.0
+        self.clutch = 1.0          # share of the engine torque that reaches the gearbox
+        self.shift_start, self.next_gear, self.shift_phases = None, None, None
         self.next_shift_ok = 0.0
         self.demand, self.demand_t = 0.0, None   # what the automatic remembers of the throttle pedal
         self.pedal = None
@@ -79,6 +82,7 @@ class FourWheelModel:
         self.arb_r = p.roll_stiffness * (1 - p.roll_stiff_front) - p.spring_rear * p.track_rear ** 2 / 2
         if min(self.arb_f, self.arb_r) < 0:
             raise ValueError(f"{p.name}: springs alone exceed roll_stiffness * roll_stiff_front share")
+        self.peak_slip = [t.peak_slip() for t in self.tires]
         self.brake_torque = (
             p.max_brake_force * p.brake_bias_front * p.tire_front.radius / 2,
             p.max_brake_force * (1 - p.brake_bias_front) * p.tire_rear.radius / 2)
@@ -95,9 +99,8 @@ class FourWheelModel:
         s[T_OIL] = T_oil
         s[BOOST] = boost
         s[T_DISC:T_DISC + 4] = self.env.T_air
-        if self.fixed_gear is None:
-            self.gear = self._best_gear(v)
-        self.shift_until, self.next_shift_ok = -1.0, 0.0
+        self.gear = self._best_gear(v) if self.fixed_gear is None else self.fixed_gear
+        self.clutch, self.shift_start, self.next_shift_ok = 1.0, None, 0.0
         self.demand, self.demand_t, self.downshift_at = 0.0, None, None
         return s
 
@@ -166,7 +169,15 @@ class FourWheelModel:
         # Rises with the pedal, fades slowly: the gear is held while braking for a corner
         fade = 0.0 if first else (t - self.demand_t) / DEMAND_FADE
         self.demand, self.demand_t = max(pedal, self.demand * (1.0 - fade)), t
-        if self.fixed_gear is not None or t < self.next_shift_ok:
+        if self.shift_start is not None:
+            self._move_clutch(t)
+            return
+        if self.fixed_gear is not None or self.gear < 1:   # the driver moved the selector
+            wanted = self._best_gear(s[VX]) if self.fixed_gear is None else self.fixed_gear
+            if wanted != self.gear:
+                self._change_gear(t, wanted)
+            return
+        if t < self.next_shift_ok:
             return
         v = min((s[W + 2] + s[W + 3]) / 2 * self.p.tire_rear.radius, 1.25 * s[VX] + 2.0)
         best = self._best_gear(v)
@@ -184,12 +195,33 @@ class FourWheelModel:
             new = max(new, self.gear - self.p.downshift_step)
         self.downshift_at = None
         if new != self.gear:
-            self.gear = new
-            if not first:   # a run may start in the right gear
-                self.shift_until = t + self.p.shift_time
-                self.next_shift_ok = self.shift_until + 0.2
+            if first:   # a run may start in the right gear
+                self.gear = new
+            else:
+                self._change_gear(t, new)
 
-    def _engine(self, w_axle, throttle, T_oil, shifting, boost=1.0):
+    def _change_gear(self, t, gear):
+        """Open the clutch, change, close it again. The torque falls and rises smoothly, as a sudden step would make
+        the wheels ring against the tires; a change loses as much push as a full break of shift_time."""
+        between_forward = self.gear > 0 and gear > 0
+        self.shift_phases = (self.p.shift_time, 0.0, self.p.shift_time) if between_forward else (SELECT_OPEN, SELECT_REST, SELECT_CLOSE)
+        self.shift_start, self.next_gear, self.downshift_at = t, gear, None
+        self._move_clutch(t)
+
+    def _move_clutch(self, t):
+        opening, rest, closing = self.shift_phases
+        x = t - self.shift_start
+        if x < opening:
+            self.clutch = 0.5 * (1.0 + math.cos(math.pi * x / opening))
+            return
+        self.gear = self.next_gear
+        x -= opening + rest
+        if x < closing:
+            self.clutch = 0.5 * (1.0 - math.cos(math.pi * max(x, 0.0) / closing))
+        else:
+            self.clutch, self.shift_start, self.next_shift_ok = 1.0, None, t + 0.2
+
+    def _engine(self, w_axle, throttle, T_oil, boost=1.0):
         """Return (axle torque, engine inertia seen at the axle, rpm, engine power)."""
         p = self.p
         if self.gear == 0:
@@ -197,7 +229,7 @@ class FourWheelModel:
         way = -1.0 if self.gear < 0 else 1.0
         ratio = (p.reverse_ratio if self.gear < 0 else p.gear_ratios[self.gear - 1]) * p.final_drive
         rpm = max(way * w_axle, 0.0) * ratio * RAD_S_TO_RPM
-        if shifting:
+        if self.clutch <= 0.0:
             return 0.0, 0.0, rpm, 0.0
         # First and reverse pull away on a slipping clutch; higher gears only keep the engine from stalling
         idle = min(p.idle_rpm, p.launch_rpm)
@@ -213,13 +245,14 @@ class FourWheelModel:
         if not clutch_slips:
             torque -= (1.0 - throttle) * p.engine_drag_nm
         power = max(torque, 0.0) * rpm_e / RAD_S_TO_RPM
+        torque, power = torque * self.clutch, power * self.clutch
         # Losses reduce drive torque but add to engine braking
         eff = p.drivetrain_eff if torque >= 0 else 1.0 / p.drivetrain_eff
-        inertia = 0.0 if clutch_slips else p.engine_inertia * ratio ** 2
+        inertia = 0.0 if clutch_slips else p.engine_inertia * ratio ** 2 * self.clutch
         return way * torque * ratio * eff, inertia, rpm_e, power
 
     # ---------------------------------------------------------------- dynamics
-    def derivatives(self, s, inputs, shifting=False):
+    def derivatives(self, s, inputs):
         """Return d(state)/dt and a dict of internal signals.
 
         inputs: (steer_rad, throttle, brake). brake is one pedal position 0..1, or four
@@ -316,7 +349,15 @@ class FourWheelModel:
 
             sx, sy = s[SX + i], s[SY + i]
             if V < V_LOW and Fz[i] > 0.0:
-                kv = KV_LOW * 0.5 * (1.0 + math.cos(math.pi * V / V_LOW)) / t.cornering_stiffness(Fz[i])
+                slow = 0.5 * (1.0 + math.cos(math.pi * V / V_LOW))
+                # A sliding tire holds no more deflection than at its peak force; without this limit a car
+                # that stops with locked wheels is thrown back
+                total = math.hypot(sx * t.slip_stiffness_x, sy)
+                if total > self.peak_slip[i]:
+                    ease = slow * (1.0 - self.peak_slip[i] / total) / TREAD_EASE
+                    d[SX + i] -= ease * sx
+                    d[SY + i] -= ease * sy
+                kv = KV_LOW * slow / t.cornering_stiffness(Fz[i])
                 sx, sy = sx + kv * slide_x / t.slip_stiffness_x, sy + kv * slide_y
             T, T_surf = s[T_TIRE + i], s[T_SURF + i]
             lean = side * camber[i]                          # + = top towards +y
@@ -375,7 +416,7 @@ class FourWheelModel:
         Jw = p.wheel_inertia
         d[W], d[W + 1] = -load_torque[0] / Jw, -load_torque[1] / Jw
         wl, wr = s[W + 2], s[W + 3]
-        T_axle, J_eng, rpm, P_engine = self._engine((wl + wr) / 2, throttle, s[T_OIL], shifting, s[BOOST])
+        T_axle, J_eng, rpm, P_engine = self._engine((wl + wr) / 2, throttle, s[T_OIL], s[BOOST])
         # The differential shares the engine: its inertia acts on the mean speed only,
         # and the limited-slip torque only on the speed difference.
         driving = T_axle <= 0.0 if self.gear < 0 else T_axle >= 0.0
@@ -444,8 +485,7 @@ class FourWheelModel:
             self.pedal = None
             u = driver(t, s)   # driver aids leave the untouched pedal position in self.pedal
             self._update_gearbox(t, s, u[1] if self.pedal is None else self.pedal)
-            shifting = t < self.shift_until
-            k1, info = self.derivatives(s, u, shifting)
+            k1, info = self.derivatives(s, u)
             states.append(s)
             for k, v in zip(("t", "steer", "throttle", "brake"), (t, u[0], u[1], np.mean(u[2]))):
                 log[k].append(v)
@@ -453,9 +493,9 @@ class FourWheelModel:
                 log.setdefault(k, []).append(v)
             if stop is not None and stop(t, s):
                 break
-            k2, _ = self.derivatives(s + 0.5 * dt * k1, u, shifting)
-            k3, _ = self.derivatives(s + 0.5 * dt * k2, u, shifting)
-            k4, _ = self.derivatives(s + dt * k3, u, shifting)
+            k2, _ = self.derivatives(s + 0.5 * dt * k1, u)
+            k3, _ = self.derivatives(s + 0.5 * dt * k2, u)
+            k4, _ = self.derivatives(s + dt * k3, u)
             s = s + dt / 6.0 * (k1 + 2 * k2 + 2 * k3 + k4)
         out = {k: np.array(v) for k, v in log.items()}
         out.update(zip(names, np.array(states).T))

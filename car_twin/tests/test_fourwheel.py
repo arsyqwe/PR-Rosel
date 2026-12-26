@@ -431,6 +431,52 @@ def test_full_throttle_kicks_down_and_braking_holds_the_gear():
     assert r["gear"][3000:].max() <= r["gear"][2999]
 
 
+def test_car_does_not_spring_back_after_a_hard_stop():
+    """A tire can store no more than its deflection at the peak force: sliding on does not wind it up further."""
+    t = COUPE.tire_front
+    room = t.peak_slip() / t.slip_stiffness_x * t.relax_length           # m
+    for v, gear, aids in ((-6.0, -1, True), (8.0, 1, True), (15.0, 1, False)):
+        m = FourWheelModel(COUPE, gear=gear)
+        driver = lambda t, s: (0, 0, min(1.0, 4 * t))
+        r = m.simulate(DriverAids(m)(driver) if aids else driver, m.initial_state(v), abs(v) / 9 + 2.0)
+        forward = r["vx"] * np.sign(v)
+        stop = int(np.argmax(forward <= 0))
+        back, limit = -forward[stop:].min(), math.sqrt(2 * np.abs(r["ax"][:stop]).max() * room)
+        moving = np.nonzero(np.abs(r["vx"]) > 0.05)[0][-1]
+        print(f"   {v * 3.6:.0f} km/h, aids {aids}: springs back at {back:.2f} m/s (limit {limit:.2f}), at rest after {r['t'][moving] - r['t'][stop]:.2f} s")
+        assert back < limit
+        assert r["t"][moving] - r["t"][stop] < 1.0
+
+
+def test_gear_change_does_not_brake_the_car():
+    """While the clutch is open the car rolls: only drag and rolling resistance slow it down."""
+    m = FourWheelModel(COUPE)
+    r = m.simulate(DriverAids(m)(lambda t, s: (0, min(1.0, 4 * t), 0)), m.initial_state(0.0, boost=0.0), 5.0)
+    change = np.nonzero(np.diff(r["gear"]))[0]
+    assert len(change) >= 2
+    for k in change:
+        coasting = (r["F_drag"][k] + COUPE.crr * COUPE.mass * G) / COUPE.mass
+        low = r["ax"][k - 150:k + 400].min()
+        print(f"   {r['gear'][k]:.0f} -> {r['gear'][k + 1]:.0f}: {r['ax'][k - 150]:.1f} m/s^2 before, lowest {low:.1f}, rolling free {-coasting:.1f}")
+        assert low > -coasting - 1.0   # the freed wheels spring back against their tires once, for 0.02 s
+
+
+def test_selector_from_reverse_to_drive_with_the_throttle_held():
+    """The automatic needs a moment to let go and take up again, and the push then grows smoothly."""
+    m = FourWheelModel(COUPE, gear=-1)
+    def driver(t, s):
+        if t >= 1.0:
+            m.fixed_gear = None
+        return 0, 0.2 * min(1.0, 4 * t), 0
+    r = m.simulate(DriverAids(m)(driver), m.initial_state(0.0, boost=0.0), 3.0)
+    ax, jerk = r["ax"], np.abs(r["ax"][20:] - r["ax"][:-20]) / 0.02
+    print(f"   {ax[990]:.1f} -> {ax[1900]:.1f} m/s^2, at most {jerk[990:].max():.0f} m/s^3")
+    assert r["gear"][990] == -1 and r["gear"][-1] == 1
+    assert ax[990] < -0.5 and ax[1900] > 0.5
+    assert 0.3 < r["t"][1000 + np.argmax(ax[1000:] > 0.5)] - 1.0 < 0.8
+    assert jerk[990:].max() < 60
+
+
 def test_spinning_wheel_is_cooled_by_its_own_speed():
     """The cooling was measured on a drum: the tire turned and the car stood still."""
     def lost(vx, wheel_speed):
