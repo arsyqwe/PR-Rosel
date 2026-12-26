@@ -7,7 +7,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
     /// Every tuft has a fixed place that follows from its station, so nothing is stored.</summary>
     public sealed class RoadsideGrass : MonoBehaviour
     {
-        const int Outside = 170, Median = 36;     // tufts per station: each roadside, and the median
+        const int Outside = 300, Median = 40;     // tufts per station: each roadside, and the median
 
         [SerializeField] HillRoad road;
         [SerializeField] Mesh tuft;
@@ -59,11 +59,11 @@ namespace Rosel.VehicleDynamics.DriveDemo
             {
                 bool median = k >= 2 * Outside;
                 float far = R(0f, 1f);
-                float d = median ? R(-middle, middle) : (k < Outside ? 1f : -1f) * (gap + HillRoad.OuterRail + 0.5f + 26f * far * far);
+                float d = median ? R(-middle, middle) : (k < Outside ? 1f : -1f) * (gap + HillRoad.OuterRail + 0.5f + 24f * far * far);
                 Vector2 p = road.Middle(station) + new Vector2(ahead.y, -ahead.x) * d + ahead * R(0f, (float)road.Spacing);
-                float tall = median ? R(0.15f, 0.35f) : R(0.25f, 0.75f);
+                float tall = median ? R(0.15f, 0.35f) : R(0.22f, 0.52f);
                 tufts[k] = Matrix4x4.TRS(new Vector3(p.x, (float)road.Height(p.x, p.y) - 0.04f, p.y),
-                    Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(R(0.7f, 1.5f), tall, R(0.7f, 1.5f)));
+                    Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(R(1.1f, 2.1f), tall, R(1.1f, 2.1f)));
             }
             return tufts;
         }
