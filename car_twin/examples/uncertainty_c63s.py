@@ -39,7 +39,8 @@ def vary(rng):
             new["mu0"] *= grip
             tires[name] = dataclasses.replace(getattr(CAR, name), **new)
         p = dataclasses.replace(CAR, **scale(CAR, SCALED), **tires,
-                                roll_stiff_front=CAR.roll_stiff_front + rng.uniform(-.05, .05))
+                                roll_stiff_front=CAR.roll_stiff_front + rng.uniform(-.05, .05),
+                                ClA=rng.uniform(-.42, 0.0), aero_balance_front=rng.uniform(.4, .95))  # range of the rivals
         try:
             FourWheelModel(p)
             return p
