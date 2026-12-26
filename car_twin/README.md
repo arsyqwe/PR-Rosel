@@ -239,8 +239,8 @@ The package sample **Drive Demo** (Package Manager > Samples > Import) drives a 
 on, sport and off, 2/3 switch TCS and ABS; it starts in sport), `Dashboard` shows speed, gear, g-forces and tires, `CarSound` makes engine and tire sound,
 `TireEffects` draws smoke and skid marks, `CarDetails` holds the brake calipers still and lights the brake lamps, `RoadsideGrass` grows grass beside a `HillRoad`,
 `TrackSurface` says where the tarmac ends. T changes the air temperature, C starts with cold oil and tires. `HillRoad` is a
-divided road through real terrain, made from map data, with side roads that open the guard rails. The car hits
-guard rails (`barrier`), nothing else. The S key eases the brake over the last 3 m/s, as a driver does; Space does not.
+divided road through real terrain, made from map data, with side roads that open the guard rails. Each edge
+is open, a kerb, a steel rail, a concrete barrier or a stone wall; the car hits the last three (`barrier`), nothing else. The S key eases the brake over the last 3 m/s, as a driver does; Space does not.
 
 ### Level 1
 

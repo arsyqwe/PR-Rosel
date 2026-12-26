@@ -3,11 +3,11 @@ using UnityEngine;
 
 namespace Rosel.VehicleDynamics.DriveDemo
 {
-    /// <summary>Tufts of dry grass beside a HillRoad and on its median, drawn only near the camera.
+    /// <summary>Tufts of grass beside a HillRoad and on its median, drawn only near the camera.
     /// Every tuft has a fixed place that follows from its station, so nothing is stored.</summary>
     public sealed class RoadsideGrass : MonoBehaviour
     {
-        const int Outside = 300, Median = 40;     // tufts per station: each roadside, and the median
+        const int Outside = 300, Median = 110;     // tufts per station: each roadside, and the median
 
         [SerializeField] HillRoad road;
         [SerializeField] Mesh tuft;
@@ -55,11 +55,13 @@ namespace Rosel.VehicleDynamics.DriveDemo
             var tufts = new Matrix4x4[2 * Outside + Median];
             Vector2 ahead = road.Ahead(station);
             float gap = road.HalfGap(station), middle = Mathf.Max(0f, gap + HillRoad.InnerRail - 0.2f);
+            bool bare = road.EdgeAt(station, 1, false) == HillRoad.Edge.Steel;   // between two rails lies sandy soil
             for (int k = 0; k < tufts.Length; k++)
             {
                 bool median = k >= 2 * Outside;
+                if (median && bare && k % 5 > 0) continue;
                 float far = R(0f, 1f);
-                float d = median ? R(-middle, middle) : (k < Outside ? 1f : -1f) * (gap + HillRoad.OuterRail + 0.5f + 24f * far * far);
+                float d = median ? R(-middle, middle) : (k < Outside ? 1f : -1f) * (gap + road.OuterEdge(station, k < Outside ? 1 : -1) + 0.5f + 24f * far * far);
                 Vector2 p = road.Middle(station) + new Vector2(ahead.y, -ahead.x) * d + ahead * R(0f, (float)road.Spacing);
                 if (road.ToSideRoad(p.x, p.y, out _) < 0.8) continue;   // an empty matrix draws nothing
                 float tall = median ? R(0.15f, 0.35f) : R(0.22f, 0.52f);
