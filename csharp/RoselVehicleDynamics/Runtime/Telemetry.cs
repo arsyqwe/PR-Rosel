@@ -11,6 +11,7 @@ namespace Rosel.VehicleDynamics
         public double drag, sideForce;        // N
         public double steerTorque;            // Nm at the steering wheel, before power assist
         public readonly double[] Fx = new double[4], Fy = new double[4], Fz = new double[4];  // N, wheel axes
+        public readonly double[] groundGrip = { 1, 1, 1, 1 };   // of the surface under each wheel; 1 = dry asphalt
         public readonly double[] camber = new double[4], steerAngle = new double[4];          // rad
         public readonly double[] travel = new double[4], brake = new double[4];               // m, 0..1
     }

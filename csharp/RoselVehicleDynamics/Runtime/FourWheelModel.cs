@@ -198,6 +198,25 @@ namespace Rosel.VehicleDynamics
             torque = way * T * ratio * eff;
         }
 
+        void WheelPlace(int i, double[] s, double cp, double sp, out double x, out double y)
+        {
+            x = s[X] + WheelX[i] * cp - WheelY[i] * sp;
+            y = s[Y] + WheelX[i] * sp + WheelY[i] * cp;
+        }
+
+        /// <summary>Grip of the ground relative to dry asphalt, mean of the four wheels.</summary>
+        public double RoadGrip(double[] s)
+        {
+            if (Env.ground == null) return Env.road_grip;
+            double cp = Math.Cos(s[PSI]), sp = Math.Sin(s[PSI]), sum = 0.0;
+            for (int i = 0; i < 4; i++)
+            {
+                WheelPlace(i, s, cp, sp, out double px, out double py);
+                sum += Env.ground(px, py).grip;
+            }
+            return Env.road_grip * sum / 4;
+        }
+
         // -------------------------------------------------------------- dynamics
         /// <summary>Write d(state)/dt into d and the internal signals into o.
         /// brake holds four values 0..1 (FL, FR, RL, RR).</summary>
@@ -231,8 +250,12 @@ namespace Rosel.VehicleDynamics
             {
                 travel[i] = s[ZU + i] - (s[Z] + WheelY[i] * s[PHI] - WheelX[i] * s[THETA]);
                 dtravel[i] = s[DZU + i] - (s[DZ] + WheelY[i] * s[DPHI] - WheelX[i] * s[DTHETA]);
-                double road = env.road_height == null ? 0.0 : env.road_height(
-                    s[X] + WheelX[i] * cp - WheelY[i] * sp, s[Y] + WheelX[i] * sp + WheelY[i] * cp);
+                double road = 0.0;
+                if (env.road_height != null)
+                {
+                    WheelPlace(i, s, cp, sp, out double px, out double py);
+                    road = env.road_height(px, py);
+                }
                 Fz[i] = Math.Max(0.0, StaticLoad[i] + Tires[i].vertical_stiffness * (road - s[ZU + i]));
                 double stop = 10.0 * k[i] * Math.Max(0.0, travel[i] - p.bump_travel);
                 fSusp[i] = StaticLoad[i] - mu[i] * G + k[i] * travel[i] + c[i] * dtravel[i] + stop;
@@ -291,7 +314,14 @@ namespace Rosel.VehicleDynamics
                     sy += kv * slideY;
                 }
                 double T = s[T_TIRE + i], surface = s[T_SURF + i], lean = side * camber[i];
-                double grip = t.ThermalGrip(surface, T) * env.road_grip * Math.Max(0.5, 1.0 - t.camber_loss * lean * lean);
+                double groundGrip = 1.0, groundRolling = 0.0;
+                if (env.ground != null)
+                {
+                    WheelPlace(i, s, cp, sp, out double px, out double py);
+                    (groundGrip, groundRolling) = env.ground(px, py);
+                }
+                o.groundGrip[i] = groundGrip;
+                double grip = t.ThermalGrip(surface, T) * env.road_grip * groundGrip * Math.Max(0.5, 1.0 - t.camber_loss * lean * lean);
                 t.SlipForce(sx, sy + t.camber_thrust * lean, Fz[i], grip, out double fx, out double fy);
 
                 double bx = fx * ca - fy * sa, by = fx * sa + fy * ca;
@@ -303,7 +333,8 @@ namespace Rosel.VehicleDynamics
                 mz += WheelX[i] * by - WheelY[i] * bx + mzTire;
                 if (axle == 0) mzFront += mzTire - p.mechanical_trail * fy;
 
-                double mRoll = p.crr * t.RollingFactor(T) * Fz[i] * t.radius * Math.Tanh(wR / 0.1);
+                double mTire = p.crr * t.RollingFactor(T) * Fz[i] * t.radius * Math.Tanh(wR / 0.1);
+                double mRoll = mTire + groundRolling * Fz[i] * t.radius * Math.Tanh(wR / 0.1);   // the ground takes up this part
                 double z = s[BZ + i] / BrakeWindup;
                 double dz = (w - Math.Abs(w) * z) * Math.Min(1.0, 10.0 / Math.Max(Math.Abs(w), 1e-9));
                 d[BZ + i] = dz;
@@ -315,7 +346,7 @@ namespace Rosel.VehicleDynamics
                 double cooling = (t.cool_base + t.cool_speed * Math.Abs(vx)) * (surface - env.T_air);
                 double inward = t.surface_to_body * (surface - T);
                 d[T_SURF + i] = (t.slip_heat_fraction * qSlip - cooling - inward) / t.surface_capacity;
-                d[T_TIRE + i] = (mRoll * w + inward) / t.heat_capacity;
+                d[T_TIRE + i] = (mTire * w + inward) / t.heat_capacity;
 
                 o.Fx[i] = fx;
                 o.Fy[i] = fy;

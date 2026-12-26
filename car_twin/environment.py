@@ -4,6 +4,11 @@ import math
 from typing import Callable, Optional
 
 
+# (grip relative to dry asphalt, extra rolling resistance coefficient) of short dry grass on firm ground.
+# Grip is fitted to stops with ABS (tests/test_controls.py); the rolling resistance is a judgement
+GRASS = (0.38, 0.05)
+
+
 @dataclass
 class Environment:
     T_air: float = 20.0        # (degC)
@@ -15,6 +20,7 @@ class Environment:
     slope_y: float = 0.0       # rise/run along world Y (banking / crossfall)
     load_factor: float = 1.0   # weight pressing on the road: > 1 in a dip, < 1 over a crest
     road_height: Optional[Callable[[float, float], float]] = None  # bumps: f(X, Y) in m
+    ground: Optional[Callable[[float, float], tuple]] = None  # surface under a wheel: f(X, Y) -> (grip, extra crr)
     rho_air: float = None      # fixed air density (kg/m^3); None = from T_air and altitude
 
     @property

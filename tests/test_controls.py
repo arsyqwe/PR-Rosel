@@ -8,10 +8,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from car_twin import VehicleParams, FourWheelModel, DriverAids, Environment, G  # noqa: E402
+from car_twin.environment import GRASS  # noqa: E402
 from car_twin.fourwheel import VX  # noqa: E402
 from car_twin.tire import slip_force  # noqa: E402
 
 P = VehicleParams.from_json(ROOT / "cars" / "c63s_w205.json")
+COUPE = VehicleParams.from_json(ROOT / "cars" / "c63s_coupe_c205.json")
 
 
 def drive(driver, v, t_end, aids=True, env=None, stop=None, gear=None, p=P):
@@ -144,6 +146,32 @@ def test_brakes_hold_on_a_hill():
     assert abs(r["X"][-1]) < 0.02 and abs(r["X"][-1] - r["X"][-2000]) < 1e-4
     r = m.simulate(lambda t, s: (0, 0, 0), m.initial_state(0.0), 2.0)
     assert r["X"][-1] < -1  # and rolls away without brakes
+
+
+def grass_stop(aids, kmh):
+    """Mean deceleration (g) and stopping distance (m) on dry grass."""
+    v = kmh / 3.6
+    r = drive(lambda t, s: (0, 0, 1), v, 12, aids, env=Environment(ground=lambda X, Y: GRASS), gear=0,
+              stop=lambda t, s: s[VX] < 0.2, p=COUPE)
+    return v * v / (2 * G * r["X"][-1]), r["X"][-1]
+
+
+def test_braking_on_grass_matches_measurements():
+    """ABS on grass: 0.43 - 0.50 g (Bartlett & Wright, ARJ 18(3), 2008); GRASS is fitted to the middle.
+    Not used in the fit: locked wheels from 40 km/h on short dry rye-grass, 17 m and 0.38 g (Cenek et al., Table 4)."""
+    on, _ = grass_stop(True, 60)
+    locked, metres = grass_stop(False, 40)
+    print(f"   dry grass: ABS {on:.2f} g (measured 0.43 - 0.50), locked wheels {locked:.2f} g and {metres:.1f} m (0.38 g, 17 m)")
+    assert 0.43 < on < 0.50 and 0.33 < locked < 0.43
+
+
+def test_two_wheels_on_grass_pull_the_car_towards_the_road():
+    """Each wheel feels the ground under it: braking with the left wheels on grass turns the car right."""
+    split = Environment(ground=lambda X, Y: GRASS if Y > 0 else (1.0, 0.0))
+    r = drive(lambda t, s: (0, 0, 0.6), 80 / 3.6, 0.5, False, env=split, gear=0, p=COUPE)
+    assert r["r"][-1] < -0.05
+    rolling = lambda env: drive(lambda t, s: (0, 0, 0), 20.0, 2.0, False, env=env, gear=0, p=COUPE)["vx"][-1]
+    assert rolling(Environment(ground=lambda X, Y: GRASS)) < rolling(None) - 0.5   # grass also slows a rolling car
 
 
 if __name__ == "__main__":

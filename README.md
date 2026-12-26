@@ -94,6 +94,11 @@ How much the estimates matter: 48 versions of the car with the uncertain values 
 
 Straight-line results are solid; steering response needs driving data from a real car.
 
+**Grass.** Each wheel feels the ground under it (`Environment.ground`). Grip on short dry grass is 38% of dry asphalt, fitted to
+measured stops with ABS (0.43 - 0.50 g, Bartlett and Wright, ARJ 18(3), 2008, read in a forum summary); the model gives 0.46 g.
+Not used in the fit: locked wheels from 40 km/h on short dry rye-grass, 16.8 m in the model against 17 m measured (Cenek et al.,
+New Zealand; another car). Rolling resistance on grass (0.05 extra) is a judgement. Wet or long grass is not modelled.
+
 **Lift.** No lift figure for the C 63 S coupe was found, so it gets the mean of close relatives measured by sport auto /
 auto motor und sport at 200 km/h: 32 kg of lift in front and 16 kg at the rear (older C 63 AMG 35/42, BMW M2 16/12,
 M2 Competition 37/12, Audi RS5 40/3, BMW M4 F82 rear 12). It makes the car understeer a little more when fast: 0.40 g
@@ -192,11 +197,12 @@ lists which values are published and which are estimates.
 The level 2 model, driver aids and environment as a Unity package without any engine
 dependency (`Package Manager > Add package from disk > package.json`). It reads the same
 car files. Entry point: `VehicleSimulation.Step()`, 1000 times per simulated second.
-`tests/test_csharp.py` replays 12 manoeuvres and compares every state at every step.
+`tests/test_csharp.py` replays 14 manoeuvres and compares every state at every step.
 
 The package sample **Drive Demo** (Package Manager > Samples > Import) drives a car object:
 `VehicleBridge` moves body and wheels, `DriverInput` reads keyboard and gamepad (1/2/3 switch ESP, TCS
-and ABS), `Dashboard` shows speed, gear, g-forces and tires, `CarSound` makes engine and tire sound. Flat road, no collisions yet.
+and ABS), `Dashboard` shows speed, gear, g-forces and tires, `CarSound` makes engine and tire sound,
+`TrackSurface` says where the tarmac ends. T changes the air temperature, C starts with cold oil and tires. Flat road, no collisions yet.
 
 ### Level 1
 

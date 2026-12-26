@@ -61,7 +61,7 @@ class DriverAids:
         p, v = self.m.p, max(s[VX], 0.1)
         # What a neutral-handling car would do, but never more than the road allows
         r_ref = v * steer / (p.wheelbase + self.understeer * v * v)
-        r_max = 0.9 * self.mu * self.m.env.road_grip * G / v
+        r_max = 0.9 * self.mu * self.m.road_grip(s) * G / v
         r_ref = max(-r_max, min(r_max, r_ref))
         self.r_ref += (r_ref - self.r_ref) * min(1.0, dt / 0.08)
         if v < 5.0:

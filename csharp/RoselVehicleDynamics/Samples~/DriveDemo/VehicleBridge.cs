@@ -16,6 +16,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         [Tooltip("One of the car files in cars/, copied into the project")]
         [SerializeField] TextAsset carFile;
         [SerializeField] bool driverAids = true;
+        [Tooltip("Where tarmac ends and grass begins. Empty: tarmac everywhere")]
+        [SerializeField] TrackSurface track;
         [Tooltip("Visual body, a child of this object and not a parent of the wheels")]
         [SerializeField] Transform body;
         [Tooltip("Visual wheels in the order FL, FR, RL, RR; children of this object")]
@@ -78,6 +80,12 @@ namespace Rosel.VehicleDynamics.DriveDemo
             if (json == null) return;
             DriverAids before = Simulation?.Aids;
             var model = new FourWheelModel(VehicleParams.FromJson(json));
+            if (track != null)
+                model.Env.ground = (X, Y) =>
+                {
+                    Vector3 at = startPosition + startRotation * new Vector3(-(float)Y, 0f, (float)X);
+                    return track.At(at.x, at.z);
+                };
             double air = airTemperature ?? model.Env.T_air;
             Simulation = cold ? new VehicleSimulation(model, withAids, 0.0, air, air) : new VehicleSimulation(model, withAids);
             if (airTemperature != null) AirTemperature = air;

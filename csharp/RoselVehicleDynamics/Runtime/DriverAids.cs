@@ -60,7 +60,7 @@ namespace Rosel.VehicleDynamics
         {
             VehicleParams p = m.P;
             double v = Math.Max(s[FourWheelModel.VX], 0.1), r = s[FourWheelModel.R];
-            double max = 0.9 * grip * m.Env.road_grip * G / v;
+            double max = 0.9 * grip * m.RoadGrip(s) * G / v;
             double wanted = Clamp(v * steer / (p.wheelbase + understeer * v * v), -max, max);
             yawRef += (wanted - yawRef) * Math.Min(1.0, dt / 0.08);
             if (v < 5.0) return 0.0;

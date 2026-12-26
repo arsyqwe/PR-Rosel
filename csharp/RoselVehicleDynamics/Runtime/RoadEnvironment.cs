@@ -15,6 +15,13 @@ namespace Rosel.VehicleDynamics
         /// <summary>Bumps relative to the road plane: height (m) at world X, Y. May be null.</summary>
         public Func<double, double, double> road_height;
 
+        /// <summary>Surface under a wheel at world X, Y: grip relative to dry asphalt and extra rolling
+        /// resistance coefficient. May be null. Called 16 times per ms: keep it fast.</summary>
+        public Func<double, double, (double grip, double rolling)> ground;
+
+        /// <summary>Short dry grass on firm ground (environment.py says where the values come from).</summary>
+        public static readonly (double grip, double rolling) Grass = (0.38, 0.05);
+
         public double Density => rho_air ??
             101325.0 * Math.Pow(1.0 - 2.25577e-5 * altitude, 5.25588) / (287.05 * (T_air + 273.15));
 
