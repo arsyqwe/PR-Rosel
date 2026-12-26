@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using Rosel.VehicleDynamics.DriveDemo;
 using UnityEditor;
 using UnityEngine;
 
@@ -57,6 +58,15 @@ public static partial class DriveDemoScene
         }
         Strip("Kerb left", root, kerb, line, right, -HalfWidth - 1.2f, -HalfWidth, 0.015f, 3f, Corner);
         Strip("Kerb right", root, kerb, line, right, HalfWidth, HalfWidth + 1.2f, 0.015f, 3f, Corner);
+
+        var middle = new Vector2[n];
+        var paved = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            middle[i] = new Vector2(line[i].x, line[i].z);
+            paved[i] = Corner(i) ? HalfWidth + 1.2f : HalfWidth;   // kerbs grip like the road
+        }
+        root.gameObject.AddComponent<TrackSurface>().SetTrack(middle, paved);
 
         Material trunk = Paint("Trunk", new Color(0.20f, 0.13f, 0.08f), 0.05f), leaves = Paint("Leaves", new Color(0.08f, 0.19f, 0.07f), 0.05f),
             white = Paint("Board", Color.white, 0.1f), dark = Paint("Rubber", new Color(0.03f, 0.03f, 0.03f), 0.15f);

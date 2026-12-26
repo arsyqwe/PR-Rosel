@@ -33,6 +33,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
                 System.Math.Abs(sim.State[FourWheelModel.VX]) * 3.6,
                 gear < 0 ? "R" : gear == 0 ? "N" : gear.ToString(), sim.Model.FixedGear == null ? "otomatik" : "manuel");
             b.AppendFormat("{0:0} devir/dk", Mathf.Round(CarSynth.EngineRpm(sim, throttle) / 50f) * 50f);
+            b.AppendFormat("<size=82%><pos=40%>Yağ {0:0}°C<pos=68%>[T] Hava {1:0}°C</size>",
+                sim.State[FourWheelModel.T_OIL], sim.Model.Env.T_air);
             DriverAids a = sim.Aids;
             if (a != null)
             {
@@ -62,7 +64,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
                 TireParams t = sim.Model.Tires[i];
                 double T = sim.State[FourWheelModel.T_SURF + i], body = sim.State[FourWheelModel.T_TIRE + i];
                 b.AppendFormat("\n{0}<pos=30%>{1:0}°C<pos=52%>{2:0.0} bar<pos=78%>%{3:0}", WheelNames[i], T,
-                    t.Pressure(body) / 100.0, 100.0 * t.ThermalGrip(T, body));
+                    t.Pressure(body) / 100.0, 100.0 * t.ThermalGrip(T, body) * sim.Telemetry.groundGrip[i]);
             }
             return b;
         }

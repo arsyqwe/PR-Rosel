@@ -144,6 +144,8 @@ public static partial class DriveDemoScene
 
         var bridge = root.gameObject.AddComponent<VehicleBridge>();
         root.gameObject.AddComponent<DriverInput>();
+        TrackSurface track = Object.FindFirstObjectByType<TrackSurface>();
+        if (track != null) Set(bridge, ("track", track));
         Set(bridge, ("carFile", AssetDatabase.LoadAssetAtPath<TextAsset>(Folder + "/Cars/c63s_coupe_c205.json")), ("body", body));
         var so = new SerializedObject(bridge);
         SerializedProperty list = so.FindProperty("wheels");
@@ -165,7 +167,7 @@ public static partial class DriveDemoScene
         TMP_Text g = Panel(canvas, "G Force", new Vector2(1f, 1f), new Vector2(240f, 66f), 19f);
         TMP_Text tires = Panel(canvas, "Tires", new Vector2(0f, 1f), new Vector2(360f, 124f), 17f);
         Panel(canvas, "Keys", new Vector2(1f, 0f), new Vector2(300f, 122f), 15f).text =
-            "W / S<pos=38%>Gaz / fren\nA / D<pos=38%>Direksiyon\nBoşluk<pos=38%>Tam fren\nM, sonra E / Q<pos=38%>Manuel, vites + / -\nR<pos=38%>Geri vites\nBackspace<pos=38%>Başa dön";
+            "W / S<pos=38%>Gaz / fren\nA / D<pos=38%>Direksiyon\nBoşluk<pos=38%>Tam fren\nM, sonra E / Q<pos=38%>Manuel, vites + / -\nR<pos=38%>Geri vites\nBackspace / C<pos=38%>Başa dön / soğuk";
         Set(canvas.gameObject.AddComponent<Dashboard>(), ("car", car), ("speedText", speed), ("gForceText", g), ("tireText", tires));
     }
 

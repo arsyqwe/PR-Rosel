@@ -5134,8 +5134,8 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "W / S<pos=38%>Gaz / fren\nA / D<pos=38%>Direksiyon\nBo\u015Fluk<pos=38%>Tam
-    fren\nM, sonra E / Q<pos=38%>Manuel, vites + / -\nR<pos=38%>Geri vites\nBackspace<pos=38%>Ba\u015Fa
-    d\xF6n"
+    fren\nM, sonra E / Q<pos=38%>Manuel, vites + / -\nR<pos=38%>Geri vites\nBackspace / C<pos=38%>Ba\u015Fa
+    d\xF6n / so\u011Fuk"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

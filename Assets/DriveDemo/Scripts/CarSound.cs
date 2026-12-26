@@ -72,6 +72,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
             float worst = 0f;
             for (int i = 0; i < 4; i++)
             {
+                if (sim.Telemetry.groundGrip[i] < 0.7) continue;   // tires do not squeal on grass
                 double slip = Math.Sqrt(Math.Pow(sim.State[FourWheelModel.SX + i], 2) + Math.Pow(sim.State[FourWheelModel.SY + i], 2));
                 float loaded = Mathf.Clamp01((float)sim.Telemetry.Fz[i] / 2500f);
                 worst = Mathf.Max(worst, loaded * Mathf.InverseLerp(0.07f, 0.20f, (float)slip));   // grip peaks near 0.1
