@@ -7,7 +7,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
     /// <summary>
     /// Keyboard and gamepad driver. W/S or arrows: throttle and brake, A/D: steer, Space: full brake,
     /// M: automatic or manual, E/Q: gear up or down, R: reverse on or off (standing still),
-    /// Backspace: back to the start, C: the same with cold oil and tires, 1/2/3: ESP, TCS, ABS on or off,
+    /// Backspace: back to the start, C: the same with cold oil and tires, 1: ESP on, sport or off, 2/3: TCS, ABS on or off,
     /// T: air 10 degrees warmer, from 40 back to -10 degC.
     /// Gamepad: left stick, triggers, right/left shoulder for the gears.
     /// </summary>
@@ -63,7 +63,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
             if (sim.Aids != null)
             {
-                if (Pressed(k, Key.Digit1)) sim.Aids.Esp = !sim.Aids.Esp;
+                if (Pressed(k, Key.Digit1)) NextEspMode(sim.Aids);
                 if (Pressed(k, Key.Digit2)) sim.Aids.Tcs = !sim.Aids.Tcs;
                 if (Pressed(k, Key.Digit3)) sim.Aids.Abs = !sim.Aids.Abs;
             }
@@ -83,6 +83,14 @@ namespace Rosel.VehicleDynamics.DriveDemo
         {
             double corner = p.wheelbase * VehicleParams.G / Math.Max(speed * speed, 1.0);
             return Math.Min(p.max_steer_deg * Math.PI / 180.0, corner + 0.10);
+        }
+
+        /// <summary>On, sport, off, on. Sport also gives the traction control more room.</summary>
+        public static void NextEspMode(DriverAids a)
+        {
+            if (!a.Esp) { a.Esp = true; a.Sport = false; }
+            else if (!a.Sport) a.Sport = true;
+            else a.Esp = a.Sport = false;
         }
 
         public static double NextAirTemperature(double now) => now >= 40.0 ? -10.0 : Math.Floor(now / 10.0 + 1.0) * 10.0;

@@ -16,6 +16,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         [Tooltip("One of the car files in cars/, copied into the project")]
         [SerializeField] TextAsset carFile;
         [SerializeField] bool driverAids = true;
+        [Tooltip("Start with ESP in sport mode, which allows wheelspin and a slide")]
+        [SerializeField] bool sportMode = true;
         [Tooltip("Where tarmac ends and grass begins. Empty: tarmac everywhere")]
         [SerializeField] TrackSurface track;
         [Tooltip("Visual body, a child of this object and not a parent of the wheels")]
@@ -94,6 +96,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
             double air = model.Env.T_air;
             Simulation = cold ? new VehicleSimulation(model, withAids, 0.0, air, air, 0.0)
                 : new VehicleSimulation(model, withAids, boost: 0.0);
+            if (Simulation.Aids != null) Simulation.Aids.Sport = before != null ? before.Sport : sportMode;
             if (before != null && Simulation.Aids != null)
             {
                 Simulation.Aids.Esp = before.Esp;

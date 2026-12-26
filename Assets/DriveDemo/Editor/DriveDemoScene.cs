@@ -144,6 +144,7 @@ public static partial class DriveDemoScene
 
         var bridge = root.gameObject.AddComponent<VehicleBridge>();
         root.gameObject.AddComponent<DriverInput>();
+        Set(root.gameObject.AddComponent<TireEffects>(), ("markMaterial", SeeThrough("SkidMark", false)), ("smokeMaterial", SeeThrough("Smoke", true)));
         TrackSurface track = Object.FindFirstObjectByType<TrackSurface>();
         if (track != null) Set(bridge, ("track", track));
         Set(bridge, ("carFile", AssetDatabase.LoadAssetAtPath<TextAsset>(Folder + "/Cars/c63s_coupe_c205.json")), ("body", body));
@@ -215,6 +216,44 @@ public static partial class DriveDemoScene
         if (m == null) AssetDatabase.CreateAsset(m = new Material(Shader.Find("Universal Render Pipeline/Lit")), path);
         m.color = color;
         m.SetFloat("_Smoothness", smoothness);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    /// <summary>Transparent material that shows vertex colours; soft = round and fading towards the edge.</summary>
+    static Material SeeThrough(string name, bool soft)
+    {
+        string path = $"{Generated}/{name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null) AssetDatabase.CreateAsset(m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")), path);
+        m.SetFloat("_Surface", 1f);
+        m.SetFloat("_ZWrite", 0f);
+        m.SetFloat("_Cull", 0f);
+        m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + (soft ? 10 : 0);
+        if (soft)
+        {
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float r = new Vector2(x - 31.5f, y - 31.5f).magnitude / 31.5f, a = Mathf.Clamp01(1f - r);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a * (3f - 2f * a)));
+                }
+            string image = $"{Generated}/{name}.png";
+            File.WriteAllBytes(image, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(image);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(image);
+            importer.alphaIsTransparency = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.SaveAndReimport();
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(image));
+        }
         EditorUtility.SetDirty(m);
         return m;
     }
