@@ -39,6 +39,8 @@ class VehicleParams:
 
     tire_front: TireParams
     tire_rear: TireParams
+    idle_rpm: float = 700.0        # (never above launch_rpm)
+    cruise_rpm: float = 0.0        # automatic changes up to stay near this at light throttle; 0 = always sporty
     launch_rpm: float = 0.0  # engine held here by clutch slip at low speed (0 = EV / no clutch)
 
     # --- Used by the four-wheel model only -------------------------------------
@@ -87,6 +89,7 @@ class VehicleParams:
     CyA: float = 0.0               # side force coefficient * area, per rad of airflow angle (m^2)
     T_air: float = 20.0            # (degC), when no Environment is given
     oil_heat_fraction: float = 0.10  # share of engine power that ends up in the oil
+    oil_friction_share: float = 0.0  # share of the engine drag power (engine_drag_nm) that heats the oil
     oil_heat_capacity: float = 40000.0  # oil + metal it heats (J/K)
     oil_cool_base: float = 40.0    # (W/K)
     oil_cool_speed: float = 4.4    # ram-air cooling (W/K per m/s)

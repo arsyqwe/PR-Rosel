@@ -28,6 +28,10 @@
   "reverse_ratio": 3.42,
   "final_drive": 2.82,
   "launch_rpm": 3000,
+  "_shift_note": "idle_rpm and cruise_rpm are ESTIMATES: the automatic changes up at light throttle and kicks down with the pedal",
+  "idle_rpm": 700, "cruise_rpm": 1400,
+  "_oil_note": "ESTIMATED. oil_friction_share is fitted so that the oil needs 10 minutes to 80 degC at 50 km/h, a figure for ANOTHER petrol car in summer city traffic (SAE 2005-01-3896, read second-hand). oil_heat_fraction is lowered from 0.10 so that the oil heat at full power stays the same",
+  "oil_friction_share": 0.45, "oil_heat_fraction": 0.0623,
   "drivetrain_eff": 0.88,
 
   "_brake_note": "ESTIMATED from brake parts (own earlier Unity project, sources not recorded): torque per wheel = 2 * pad friction 0.42 * clamp force 27488 / 19792 N * effective radius 0.165 / 0.150 m (390 / 360 mm discs), front / rear",

@@ -83,14 +83,14 @@ How much the estimates matter: 48 versions of the car with the uncertain values 
 
 | | Car file | 90% of versions |
 |---|---|---|
-| 0-100 km/h | 4.10 s | 3.91 - 4.28 s |
+| 0-100 km/h | 4.10 s | 3.90 - 4.27 s |
 | 0-200 km/h | 12.8 s | 12.4 - 13.2 s |
 | 100-0 km/h | 34.4 m | 32.9 - 35.9 m |
 | max lateral | 0.98 g | 0.94 - 1.02 g |
 | roll | 3.2 deg/g | 2.6 - 3.9 deg/g |
 | lateral g, same steering step at 100 km/h | 0.39 g | 0.31 - 0.54 g |
-| yaw response time (90%) | 0.26 s | 0.21 - 0.41 s |
-| yaw overshoot | 5% | 0 - 11% |
+| yaw response time (90%) | 0.26 s | 0.21 - 0.40 s |
+| yaw overshoot | 5% | 2 - 11% |
 
 Straight-line results are solid; steering response needs driving data from a real car.
 
@@ -103,7 +103,16 @@ instead of 0.41 g for the same steering at 200 km/h.
 `tire_warmup.py`): warming on a drum at 80 km/h and cooling at standstill. Checked on data left out of the fit,
 the same tire on a car at constant speed: 44.8 degC against 42.7 measured at 80 km/h, 47.9 against 46.6 at 105 km/h.
 Cold tires also roll up to 44% harder, as measured. Engine oil has a thermostat and stays inside the 78 - 100 degC
-that W205 C 63 owners report on the road; before, it cooled to 34 degC at a steady 120 km/h.
+that W205 C 63 owners report on the road; before, it cooled to 34 degC at a steady 120 km/h. The oil is heated by engine
+power and by engine friction. The share of friction is fitted to one figure for another petrol car, about 10 minutes to
+warm oil in summer city traffic (SAE 2005-01-3896, read second-hand); the model then needs 13.4 minutes from 0 degC, against
+about 14 measured in winter, which was not used in the fit. "Warm" is taken as 80 degC.
+
+**Automatic gearbox.** The C 63 S now changes up at light throttle (6th gear and 1600 rpm at 80 km/h, before 5500 rpm), kicks
+down with the pedal and holds its gear while braking for a corner. The shift points are estimates; engine speed at 120 km/h
+in 7th gear agrees with EPA data. At full throttle nothing changed.
+
+Settled oil temperature is 94 - 99 degC from 50 to 250 km/h.
 Each tire has two temperatures: a thin surface that sets the grip, and the body that sets the pressure. The surface heats
 by about 13 K in a five second corner and cools again on the straight, while the body moves by 1 K; a published track test
 shows the same pattern (Vehicles 2024, 6, 1637). Surface mass, heat flow to the body and the share of sliding heat are
@@ -111,7 +120,7 @@ scaled from a Formula One tire model that was fitted to track data (W. J. West, 
 Known weakness: in a made-up lap at over 200 kW mean power the front tires settle near 100 degC and the rear near 115 degC,
 or 100 - 125 degC if every stop is a full one. ABS and traction control now aim at 80% of the slip where the tire's own
 curve peaks (a judgement); a fixed 15% had been past the peak of the new curve and made 8 - 11 K more heat. Michelin quotes 70 - 105 degC for its Cup track tire, so this is probably still
-too hot. No temperature log of a real C 63 S was found. Oil warm-up after a cold start is too slow.
+too hot. No temperature log of a real C 63 S was found.
 
 **Cornering, checked against real driving.** Stanford's Revs database has logs of a 1963 Corvette
 Grand Sport driven at the limit. `car_twin/identify.py` fits tire grip and stiffness, centre of gravity
@@ -133,9 +142,9 @@ driver (0.2-0.3 deg rms on top of 2-2.5 deg):
 | | Run 3 | Run 5 | L1 (development) | L2 | L3 |
 |---|---|---|---|---|---|
 | Yaw rate explained * | 99.5% | 99.3% | 98.7% | 98.4% | 98.8% |
-| Lateral acceleration explained * | 99.3% | 99.1% | 98.3% | 97.6% | 98.3% |
+| Lateral acceleration explained * | 99.3% | 99.1% | 98.3% | 97.7% | 98.3% |
 | Body roll explained * | 95.6% | 94.4% | 93.2% | 92.6% | 94.4% |
-| Sideslip explained * | 83.0% | 80.4% | 79.0% | 73.2% | 74.2% |
+| Sideslip explained * | 82.9% | 80.4% | 79.0% | 73.1% | 74.1% |
 | Pieces ending in a spin the real car did not have | 0 of 23 | 0 of 24 | 0 of 25 | 1 of 58 | 0 of 48 |
 | The same in the previous version | 0 | 1 | 7 | 19 | 9 |
 

@@ -78,6 +78,7 @@ class DriverAids:
         m, p = self.m, self.m.p
         s = s.tolist()
         throttle, brake = max(0.0, min(1.0, throttle)), max(0.0, min(1.0, brake))
+        m.pedal = throttle
         wheel_speed = [s[W + i] * self.tire_radius[i] for i in range(4)]
         demand = [brake] * 4
 

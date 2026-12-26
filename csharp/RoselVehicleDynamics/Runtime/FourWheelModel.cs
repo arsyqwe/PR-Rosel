@@ -85,6 +85,8 @@ namespace Rosel.VehicleDynamics
             if (FixedGear == null) Gear = BestGear(v);
             shiftUntil = -1.0;
             nextShiftOk = 0.0;
+            demand = 0.0;
+            demandTime = double.NaN;
             return s;
         }
 
@@ -130,14 +132,44 @@ namespace Rosel.VehicleDynamics
             return best;
         }
 
-        void UpdateGearbox(double t, double[] s)
+        const double DemandFade = 4.0;   // s, how long the automatic remembers a hard driven car
+        double demand, demandTime = double.NaN;
+
+        int Highest(double perRatio, double rpm, int other)
         {
+            for (int g = P.gear_ratios.Length; g >= 1; g--)
+                if (perRatio * P.gear_ratios[g - 1] >= rpm) return g;
+            return other;
+        }
+
+        /// <summary>From the highest gear that keeps cruise_rpm (light throttle) to the strongest one.</summary>
+        int CruiseGear(double v, int best)
+        {
+            double perRatio = Math.Max(v, 0.0) / P.tire_rear.radius * P.final_drive * RadToRpm;
+            double share = Clamp01((demand - 0.1) / 0.8);
+            double wanted = P.cruise_rpm + share * (perRatio * P.gear_ratios[best - 1] - P.cruise_rpm);
+            return Math.Max(Math.Min(Gear, Highest(perRatio, 0.9 * wanted, best)), Highest(perRatio, 1.1 * wanted, best));
+        }
+
+        void UpdateGearbox(double t, double[] s, double pedal)
+        {
+            bool first = double.IsNaN(demandTime);
+            demand = Math.Max(pedal, demand * (1.0 - (first ? 0.0 : (t - demandTime) / DemandFade)));
+            demandTime = t;
             if (FixedGear != null || t < nextShiftOk) return;
             double v = Math.Min((s[W + 2] + s[W + 3]) / 2 * P.tire_rear.radius, 1.25 * s[VX] + 2.0);
             int best = BestGear(v);
-            if (best != Gear && GearForce(best, v) > 1.03 * GearForce(Gear, v))
+            bool stronger = GearForce(best, v) > 1.03 * GearForce(Gear, v);
+            int next = stronger ? best : Gear;
+            if (P.cruise_rpm > 0.0 && demand < 0.9)
             {
-                Gear = best;
+                next = CruiseGear(v, best);
+                if (stronger && best > Gear) next = Math.Max(next, best);
+            }
+            if (next != Gear)
+            {
+                Gear = next;
+                if (first) return;   // a run may start in the right gear
                 shiftUntil = t + P.shift_time;
                 nextShiftOk = shiftUntil + 0.2;
             }
@@ -152,8 +184,11 @@ namespace Rosel.VehicleDynamics
             double ratio = (Gear < 0 ? P.reverse_ratio : P.gear_ratios[Gear - 1]) * P.final_drive;
             rpm = Math.Max(way * wAxle, 0.0) * ratio * RadToRpm;
             if (Shifting) return;
-            bool clutchSlips = rpm < P.launch_rpm;
-            rpm = Math.Max(rpm, P.launch_rpm);
+            // First and reverse pull away on a slipping clutch; higher gears only keep the engine from stalling
+            double idle = Math.Min(P.idle_rpm, P.launch_rpm);
+            double hold = idle + (Gear <= 1 ? throttle * (P.launch_rpm - idle) : 0.0);
+            bool clutchSlips = rpm < hold;
+            rpm = Math.Max(rpm, hold);
             double derate = Math.Max(0.5, 1.0 - Math.Max(0.0, oilTemp - P.oil_limit) / 40.0);
             double T = throttle * FullTorque(rpm) * derate;
             if (!clutchSlips) T -= (1.0 - throttle) * P.engine_drag_nm;
@@ -338,7 +373,8 @@ namespace Rosel.VehicleDynamics
             // Oil
             double cooler = Math.Max(p.oil_leak, Math.Min(1.0, (s[T_OIL] - p.oil_thermostat) / p.oil_thermostat_range));
             double oilCooling = cooler * (p.oil_cool_base + p.oil_cool_speed * Math.Abs(vx)) * (s[T_OIL] - env.T_air);
-            d[T_OIL] = (p.oil_heat_fraction * power - oilCooling) / p.oil_heat_capacity;
+            double friction = p.engine_drag_nm * rpm / RadToRpm;
+            d[T_OIL] = (p.oil_heat_fraction * power + p.oil_friction_share * friction - oilCooling) / p.oil_heat_capacity;
 
             o.ax = ax;
             o.ay = ay;
@@ -352,10 +388,10 @@ namespace Rosel.VehicleDynamics
             o.steerTorque = -mzFront / p.steering_ratio;
         }
 
-        /// <summary>Call once per step before the driver aids: picks the gear.</summary>
-        public void BeginStep(double t, double[] s)
+        /// <summary>Call once per step before the driver aids: picks the gear. pedal: the driver's throttle 0..1.</summary>
+        public void BeginStep(double t, double[] s, double pedal)
         {
-            UpdateGearbox(t, s);
+            UpdateGearbox(t, s, pedal);
             Shifting = t < shiftUntil;
         }
 
