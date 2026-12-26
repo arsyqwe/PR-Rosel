@@ -189,16 +189,19 @@ public static partial class DriveDemoScene
         var random = new System.Random(5);
         float R(float a, float b) => a + (b - a) * (float)random.NextDouble();
 
-        for (int n = file.ReadInt32(); n > 0; n--)
+        var all = new (Vector3 middle, float l, float w, Vector3 u, float tall, int kind)[file.ReadInt32()];
+        for (int k = 0; k < all.Length; k++)
         {
-            var middle = new Vector3(file.ReadSingle(), 0f, 0f);
-            middle.z = file.ReadSingle();
-            float l = Mathf.Max(1.2f, file.ReadSingle()), w = Mathf.Max(1.2f, file.ReadSingle());
-            var u = new Vector3(file.ReadSingle(), 0f, 0f);
-            u.z = file.ReadSingle();
+            float x = file.ReadSingle(), z = file.ReadSingle(), half = file.ReadSingle(), other = file.ReadSingle(), ux = file.ReadSingle(), uz = file.ReadSingle();
+            all[k] = (new Vector3(x, 0f, z), Mathf.Max(1.2f, half), Mathf.Max(1.2f, other), new Vector3(ux, 0f, uz), file.ReadSingle(), (int)file.ReadSingle());
+        }
+        var full = new Dictionary<Vector2Int, HouseParts>();
+        yardHeight = p => Ground(road, p.x, p.z);
+        int modelled = 0;
+
+        foreach (var (middle, l, w, u, tall, kind) in all)
+        {
             var v = new Vector3(-u.z, 0f, u.x);
-            float tall = file.ReadSingle();
-            int kind = (int)file.ReadSingle();
 
             float low = float.MaxValue, mean = 0f;
             foreach (int a in new[] { -1, 1 })
@@ -210,6 +213,38 @@ public static partial class DriveDemoScene
                     mean += y / 4f;
                 }
             float floor = mean + 0.15f, eaves = floor + tall;
+            if (kind != Mosque && 4f * l * w < 900f && Near.Contains(new Vector2(middle.x, middle.z)))
+            {
+                road.Locate(middle.x, middle.z, out int station, out _, out double off);
+                if (System.Math.Abs(off) < 650.0)
+                {
+                    int neighbours = 0;
+                    var close = new List<(Vector3 middle, float l, float w, Vector3 u)>();
+                    foreach (var o in all)
+                    {
+                        float far = (o.middle - middle).sqrMagnitude;
+                        if (far < 90f * 90f) neighbours++;
+                        if (far > 1f && far < 60f * 60f) close.Add((o.middle, o.l, o.w, o.u));
+                    }
+                    bool Free(Vector3 p)
+                    {
+                        if (road.ToSideRoad(p.x, p.z, out _) < 1.0) return false;
+                        road.Locate(p.x, p.z, out int k, out _, out double d);
+                        if (System.Math.Abs(d) < road.HalfGap(k) + HillRoad.OuterRail + 3f) return false;
+                        foreach (var o in close)
+                        {
+                            Vector3 q = p - o.middle;
+                            if (Mathf.Abs(q.x * o.u.x + q.z * o.u.z) < o.l + 0.8f && Mathf.Abs(-q.x * o.u.z + q.z * o.u.x) < o.w + 0.8f) return false;
+                        }
+                        return true;
+                    }
+                    var key = new Vector2Int(Mathf.FloorToInt(middle.x / 500f), Mathf.FloorToInt(middle.z / 500f));
+                    if (!full.TryGetValue(key, out HouseParts parts)) full[key] = parts = new HouseParts();
+                    Dwelling(parts, kind == Barn && 4f * l * w > 420f ? Home.Stable : KindOf(middle, l, w, neighbours), middle, u, v, l, w, low, floor, road.Middle(station) is var m ? new Vector3(m.x, 0f, m.y) - middle : default, Free);
+                    modelled++;
+                    continue;
+                }
+            }
             bool detailed = Near.Contains(new Vector2(middle.x, middle.z)), industrial = kind == Barn || kind == Shed;
             bool unplastered = kind == House && R(0f, 1f) < 0.13f;
             Faces3 wall = unplastered || industrial ? bare : walls[kind == Mosque ? 0 : random.Next(20) switch { < 7 => 0, < 12 => 1, < 15 => 2, < 18 => 3, _ => 4 }];
@@ -273,6 +308,8 @@ public static partial class DriveDemoScene
             if (kind == Mosque) DomeAndMinaret(lead, walls[0], middle, u, v, l, w, floor, top);
         }
 
+        HouseMaterials(root, full);
+        Debug.Log($"Buildings: {all.Length}, of these modelled near the road: {modelled}");
         Texture2D facade = Picture("Facade.png");
         Material Wall(string name, Color c)
         {
@@ -282,12 +319,10 @@ public static partial class DriveDemoScene
         }
         for (int k = 0; k < walls.Length; k++) walls[k].Save("House walls " + k, root, Wall("Wall" + k, paints[k]));
         bare.Save("House walls bare", root, Wall("WallBare", new Color(0.85f, 0.85f, 0.85f)));
-        Material tile = Scanned(D100Generated, "RoofTile", "RoofTile.jpg", "RoofTileNormal.png", 0.12f), old = Scanned(D100Generated, "RoofTileOld", "RoofTile.jpg", "RoofTileNormal.png", 0.08f);
-        tile.color = new Color(0.92f, 0.88f, 0.85f);
-        old.color = new Color(0.60f, 0.62f, 0.60f);
+        Material tile = AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/RoofTile.mat"), old = AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/RoofTileOld.mat");
         tiles.Save("Roofs", root, tile);
         oldTiles.Save("Roofs old", root, old);
-        Material sheet = PaintIn(D100Generated, "RoofMetal", new Color(0.80f, 0.81f, 0.82f), 0.35f);
+        Material sheet = PaintIn(D100Generated, "RoofMetal", new Color(0.62f, 0.63f, 0.64f), 0.35f);
         sheet.mainTexture = Picture("RoofMetal.jpg");
         metal.Save("Roofs metal", root, sheet);
         lead.Save("Domes", root, PaintIn(D100Generated, "Lead", new Color(0.36f, 0.39f, 0.42f), 0.45f));

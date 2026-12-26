@@ -18,10 +18,16 @@ by Mustafa Kemal Dalman (youtube.com/watch?v=uE3gLhMxUyE). No picture, texture o
 picture are drawn by `observed.py`. The westbound edge was only seen from across the road. Season: early summer, green.
 
 Rails, barriers and the wall stop the car; kerbs are drawn only and the car drives over them without a bump. The traffic lights always show green.
-Missing: the lorry park and weigh station west of the crossroads, turning lanes and their arrows, power lines, other traffic.
+Missing: the lorry park and weigh station west of the crossroads, turning lanes and their arrows, other traffic.
 
-Estimated, not measured: lane and shoulder widths, road markings, crossfall and banking, size of kerbs, barriers, wall, lamps and boards; storeys, colours, windows and roofs
-of the houses; kind of the trees; text and place of the road signs (villages from the map, look by hand); the filling
+Houses (`HouseBuilder.cs`): 571 of the 7036 buildings lie within 650 m of the road and are modelled, the others are simple. Place, size and direction come
+from the map. The kinds follow what stands along this road (long whitewashed houses of one storey, white houses of two storeys with balconies and wide
+eaves, orange tiles, chimneys, solar water heaters) and descriptions of old houses in Bolu province (stone ground floor with a plastered timber frame
+above). Three houses beside the junction at x = 2200 were matched to the pictures in kind and colour; for all others the kind is a guess from the size of the building
+and the number of neighbours. The power line at the junction was seen; the spacing of its poles is an estimate.
+
+Estimated, not measured: lane and shoulder widths, road markings, crossfall and banking, size of kerbs, barriers, wall, lamps and boards; storeys, kind, colours, windows and roofs
+of the houses (see below); kind of the trees; text and place of the road signs (villages from the map, look by hand); the filling
 station, which is moved clear of the road. SRTM is off by a few metres, so the road height is smoothed over 200 m: long climbs are right, small bumps
 and dips are missing. Side roads join as mapped (shape and place real; widths, wider mouths, markings, stop signs and the way into the filling station
 estimated). The underpass at the middle of the section is missing: its road ends at the slope. No overpass crosses this section on the map.

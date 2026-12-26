@@ -215,16 +215,14 @@ def houses():
         sheet[(k // 4) * h:(k // 4 + 1) * h, (k % 4) * w:(k % 4 + 1) * w] = cell
     save("Facade.png", sheet)
 
-    n = 1024                                          # 3 m of tiles: 12 across, 8 rows
+    n = 2048
+    for name, asset in (("RoofTile", "roof_tiles"), ("RoofTileOld", "clay_roof_tiles_02"), ("Planks", "weathered_brown_planks"), ("Plaster", "painted_plaster_wall")):
+        colour = tile(scan(asset, "Diffuse"), n, n, 1, 1)
+        save(name + ".jpg", np.clip(colour * (0.62 / colour.mean()), 0, 1) if name in ("RoofTile", "Planks", "Plaster") else colour)
+        save(name + "Normal.png", tile(scan(asset, "nor_gl"), n, n, 1, 1))
+    n = 1024
+    save("Brick.jpg", tile(cells[7], n, n, 1, 1))
     y, x = np.mgrid[0:n, 0:n] / n
-    along, down = (x * 12) % 1, (y * 8) % 1
-    height = np.sin(np.pi * along) * 0.6 + down * 0.5
-    each = rng.random((8, 12)).astype(np.float32)[(y * 8).astype(int), (x * 12).astype(int)]
-    tone = (0.62 + 0.30 * np.sin(np.pi * along)) * (0.80 + 0.35 * each) * (0.45 + 0.55 * np.clip((1 - down) * 9, 0, 1)) * (0.85 + 0.3 * noise(n, n, 7, 7))
-    save("RoofTile.jpg", tone[..., None] * np.array([0.25, 0.38, 0.72]))
-    dx, dy = np.gradient(height, axis=1), np.gradient(height, axis=0)
-    normal = np.dstack([np.ones_like(dx), dy * 60, -dx * 60])
-    save("RoofTileNormal.png", normal / np.linalg.norm(normal, axis=2, keepdims=True) * 0.5 + 0.5)
     rust = np.clip((noise(n, n, 9, 5) - 0.55) * 4, 0, 1)[..., None]
     metal = (0.62 + 0.12 * np.sin(x * 2 * np.pi * 24))[..., None] * np.array([1.0, 1.0, 0.98]) * (0.85 + 0.25 * noise(n, n, 6, 6))[..., None]
     save("RoofMetal.jpg", metal * (1 - 0.6 * rust) + 0.6 * rust * np.array([0.18, 0.28, 0.42]))

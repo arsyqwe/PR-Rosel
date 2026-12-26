@@ -152,7 +152,7 @@ public static partial class DriveDemoScene
 
     static void Furniture(Transform root, HillRoad road)
     {
-        Faces3 steel = new Faces3(), boards = new Faces3(), black = new Faces3(), green = new Faces3(), lens = new Faces3(), wood = new Faces3(), white = new Faces3(),
+        Faces3 steel = new Faces3(), boards = new Faces3(), black = new Faces3(), mast = new Faces3(), green = new Faces3(), lens = new Faces3(), wood = new Faces3(), white = new Faces3(),
             red = new Faces3(), paint = new Faces3(), heap = new Faces3();
 
         // Place beside a station: foot on the ground, direction of travel, right of it
@@ -347,6 +347,39 @@ public static partial class DriveDemoScene
                 white.Box(foot, right, ahead, 0.06f, 0.04f, foot.y - 0.3f, foot.y + 0.95f, 1f);
                 black.Box(foot, right, ahead, 0.063f, 0.043f, foot.y + 0.68f, foot.y + 0.82f, 1f);
             }
+
+        // Power line on concrete poles beside the westbound lane, at the junction (seen); its spacing is an estimate
+        {
+            Vector3[] before = null;
+            for (float x = 1960f; x < 2620f; x += 48f)
+            {
+                (Vector3 foot, Vector3 ahead, Vector3 right) = Spot(FreeNear(StationAt(road, x), -1, 15f, 2f), -1, 15f);
+                Vector3 top = foot + Vector3.up * 9.6f;
+                Bar(mast, foot - Vector3.up, top + Vector3.up * 0.3f, 0.17f, 0.10f);
+                Bar(black, top - right * 1.05f, top + right * 1.05f, 0.05f, 0.05f);
+                var held = new Vector3[3];
+                for (int k = 0; k < 3; k++)
+                {
+                    Vector3 on = top + right * (k - 1) * 0.95f + Vector3.up * (k == 1 ? 0.3f : 0.05f);
+                    held[k] = on + Vector3.up * 0.22f;
+                    Bar(red, on, held[k], 0.045f, 0.03f);
+                }
+                if (before != null)
+                    for (int k = 0; k < 3; k++)
+                    {
+                        // The lane bends, and the pole turns with it: the order of the wires stays the same
+                        Vector3 a = before[k], b = held[k];
+                        const int parts = 8;
+                        for (int j = 0; j < parts; j++)
+                        {
+                            Vector3 W(float t) => Vector3.Lerp(a, b, t) + Vector3.down * (4f * 0.75f * t * (1f - t));
+                            Bar(black, W((float)j / parts), W((j + 1f) / parts), 0.009f, 0.009f);
+                        }
+                    }
+                before = held;
+            }
+            mast.Save("Power poles", root, PaintIn(D100Generated, "PoleConcrete", new Color(0.47f, 0.46f, 0.43f), 0.08f));
+        }
 
         steel.Save("Masts", root, PaintIn(D100Generated, "Galvanized", new Color(0.62f, 0.63f, 0.62f), 0.25f));
         black.Save("Lamp heads", root, PaintIn(D100Generated, "DarkMetal", new Color(0.06f, 0.06f, 0.065f), 0.3f));

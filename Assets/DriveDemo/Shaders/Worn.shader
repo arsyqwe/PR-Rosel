@@ -10,7 +10,7 @@ Shader "Rosel/Worn"
         [Normal] _SecondNormal("Second grain normals", 2D) = "bump" {}
         [MainColor] _Color("Colour", Color) = (0.3, 0.3, 0.3, 1)
         _Paint("Paint, alpha = how much is left", Color) = (1, 1, 1, 0)
-        _Kind("0: kerb or concrete, 1: main road, 2: other tarmac", Float) = 0
+        _Kind("0: kerb or concrete, 1: main road, 2: other tarmac, 3: plastered wall", Float) = 0
         _Size("Metres per unit of the mesh coordinates: across or along, along or up", Vector) = (1, 1, 0, 0)
         _Foot("Height of the ground in the up coordinate (m)", Float) = 0
         _Stone("Length of one kerb stone or barrier (m)", Float) = 1
@@ -173,10 +173,27 @@ Shader "Rosel/Worn"
                 smoothness = _Smooth * (1 - 0.7 * dirt);
             }
 
+            void Plaster(Varyings i, out half3 albedo, out half smoothness, out half2 bump)
+            {
+                float2 q = i.at, g = float2(i.world.x + i.world.z, i.world.y);
+                half3 grain = Grain(TEXTURE2D_ARGS(_Base, sampler_Base), q / 2.6);
+                bump = UnpackNormal(SAMPLE_TEXTURE2D(_BaseNormal, sampler_Base, q / 2.6)).xy * 0.8;
+                half up = q.y - _Foot;
+                albedo = _Color.rgb * lerp(1, grain, 0.7) * (0.90 + 0.20 * Rough(g / 2.3));
+                // Splashes from the ground, rain that ran down, a few spots where the paint has come off
+                half splash = smoothstep(0.75, 0.05, up + 0.5 * (Rough(g * 2.7) - 0.5)) * 0.5;
+                half run = 0.24 * smoothstep(0.55, 0.85, Noise(float2(g.x * 4.5, g.y * 0.35))) * Noise(float2(g.x * 0.8, 4));
+                albedo = lerp(albedo, half3(0.27, 0.235, 0.19), saturate(splash + run));
+                half off = smoothstep(0.735, 0.76, Rough(g * 0.9 + 20) + 0.12 * (1 - saturate(up)));
+                albedo = lerp(albedo, half3(0.36, 0.34, 0.31) * grain, off);
+                smoothness = _Smooth;
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 half3 albedo; half smoothness; half2 bump;
-                if (_Kind > 0.5) Tarmac(i, albedo, smoothness, bump); else Concrete(i, albedo, smoothness, bump);
+                if (_Kind > 2.5) Plaster(i, albedo, smoothness, bump);
+                else if (_Kind > 0.5) Tarmac(i, albedo, smoothness, bump); else Concrete(i, albedo, smoothness, bump);
                 half3 n = normalize(i.normal);
                 bump *= saturate(1.3 - distance(i.world, _WorldSpaceCameraPos) / 60);
                 half3 side = normalize(cross(n, abs(n.y) > 0.7 ? half3(0, 0, 1) : half3(0, 1, 0)));
