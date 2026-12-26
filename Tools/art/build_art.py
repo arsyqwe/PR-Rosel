@@ -1,6 +1,6 @@
 """Make the textures of the D-100 scene from CC0 material by Poly Haven (polyhaven.com).
 
-    py build_art.py <raw folder> <output folder> [sky road ground trees grass stubble]    missing raw files are downloaded
+    py build_art.py <raw folder> <output folder> [sky road ground trees grass stubble houses]    missing raw files are downloaded
 
 Road, shoulder and field surfaces are blended from scanned textures; trees are cut out of Poly Haven's renders of
 their tree models; grass blades are drawn here."""
@@ -130,8 +130,31 @@ def spread_colour(image):
     return np.dstack([solid, alpha])
 
 
+def poplar(tree):
+    """A tall narrow crown, put together from pieces of a broad-leaved one."""
+    crown = tree[:int(tree.shape[0] * 0.5)]
+    out = np.zeros((1400, 420, 4), np.float32)
+    cv2.line(out, (210, 1399), (210, 500), (0.16, 0.20, 0.24, 1.0), 16, cv2.LINE_AA)
+    for k in range(170):
+        t = 1 - k / 170                               # from the bottom up, so that upper leaves lie in front
+        half = 135 * math.sin(math.pi * min(1, (1 - t) * 0.93 + 0.07)) ** 0.6
+        size = int(rng.uniform(70, 130))
+        a, b = rng.integers(0, crown.shape[0] - 170), rng.integers(crown.shape[1] // 4, 3 * crown.shape[1] // 4 - 170)
+        piece = cv2.resize(crown[a:a + 170, b:b + 170], (size, size), interpolation=cv2.INTER_AREA)
+        yy, xx = np.mgrid[-1:1:size * 1j, -1:1:size * 1j]
+        piece[..., 3] *= np.clip((1 - np.hypot(xx, yy)) * 3, 0, 1)
+        x = int(210 + rng.uniform(-0.75, 0.75) * half - size / 2)
+        y = int(20 + 1080 * t + rng.uniform(-20, 20))
+        x, y = min(max(x, 0), 420 - size), min(max(y, 0), 1400 - size)
+        shade = 0.62 + 0.5 * rng.random()
+        cell, m = out[y:y + size, x:x + size], piece[..., 3:]
+        cell[..., :3] = cell[..., :3] * (1 - m) + piece[..., :3] * shade * m
+        cell[..., 3:] = np.maximum(cell[..., 3:], m)
+    return out
+
+
 def trees():
-    """Six trees side by side in one picture: three firs or pines, two broad-leaved, one bush."""
+    """Trees side by side in one picture: three firs or pines, two broad-leaved, a bush and a poplar."""
     def render(name):
         path = fetch(f"https://cdn.polyhaven.com/asset_img/primary/{name}.png?height=1400", name + "_render.png")
         return cv2.imread(str(path), cv2.IMREAD_UNCHANGED).astype(np.float32) / 255
@@ -149,8 +172,9 @@ def trees():
     cuts += [c for name in ("island_tree_01", "island_tree_02") for c in pieces(render(name), 1)]
     bush = cuts[3][:int(cuts[3].shape[0] * 0.62)].copy()      # the crown alone
     cuts.append(bush)
+    cuts.append(poplar(cuts[3]))
     w, h = 512, 1024
-    sheet = np.zeros((h, 6 * w, 4), np.float32)
+    sheet = np.zeros((h, len(cuts) * w, 4), np.float32)
     shape = []
     for k, cut in enumerate(cuts):
         scale = min((w - 24) / cut.shape[1], (h - 12) / cut.shape[0])
@@ -211,6 +235,73 @@ def stubble():
     save("StubbleNormal.png", normal * 0.5 + 0.5)
 
 
+def houses():
+    """Eight wall pieces of 3.2 m by 2.9 m, four in a row, and two roof coverings."""
+    w, h = 512, 464
+    sheet = np.zeros((2 * h, 4 * w, 3), np.float32)
+
+    def plaster(level=0.80):
+        cloudy = 0.05 * (noise(w, h, 4, 4) - 0.5) + 0.06 * (noise(w, h, 90, 80) - 0.5)
+        stain = 0.05 * noise(w, h, 24, 2) * np.linspace(0.3, 1.2, h)[:, None]
+        return np.repeat((level + cloudy - stain)[..., None], 3, 2).astype(np.float32)
+
+    def box(im, x0, y0, x1, y1, colour):
+        cv2.rectangle(im, (x0, y0), (x1, y1), colour, -1)
+
+    def window(im, x0, y0, x1, y1, panes=2, curtain=True):
+        im[y0 - 14:y1 + 26, x0 - 14:x1 + 14] *= 0.93
+        box(im, x0 - 9, y0 - 9, x1 + 9, y1 + 9, (0.90, 0.92, 0.92))
+        step = (x1 - x0) // panes
+        for p in range(panes):
+            a, b = x0 + p * step + 5, x0 + (p + 1) * step - 5
+            glass = np.linspace(0.30, 0.10, y1 - y0)[:, None, None] * np.array([1.0, 0.86, 0.72])
+            im[y0:y1, a:b] = glass
+            if curtain:
+                fold = 0.5 + 0.10 * np.sin(np.arange(b - a) * 0.35)
+                im[y0:y1, a:b] = im[y0:y1, a:b] * 0.6 + 0.4 * fold[None, :, None] * np.array([0.88, 0.95, 1.0])
+        im[y0:y0 + 12, x0:x1] *= 0.45                 # shadow of the reveal
+        box(im, x0 - 18, y1 + 9, x1 + 18, y1 + 20, (0.70, 0.72, 0.73))
+        im[y1 + 20:y1 + 34, x0 - 14:x1 + 14] *= 0.78
+    cells = [plaster() for _ in range(8)]
+    window(cells[1], 150, 120, 362, 300)
+    window(cells[2], 90, 110, 422, 310, 3)
+    box(cells[3], 170, 90, 342, h, (0.16, 0.22, 0.32))
+    box(cells[3], 190, 110, 322, 200, (0.22, 0.20, 0.18))
+    box(cells[3], 130, h - 18, 382, h, (0.55, 0.57, 0.58))
+    rib = 0.62 + 0.10 * np.sin(np.arange(w) * 2 * np.pi / 32)
+    cells[4] = np.repeat(np.tile(rib, (h, 1))[..., None], 3, 2) * (0.92 + 0.12 * noise(w, h, 5, 5))[..., None]
+    cells[5] = cells[4].copy()
+    box(cells[5], 0, 70, w, 170, (0.20, 0.20, 0.19))
+    for x in range(0, w, 64):
+        box(cells[5], x, 70, x + 5, 170, (0.72, 0.73, 0.73))
+    box(cells[6], 40, 110, 472, h, (0.33, 0.32, 0.30))
+    for y in range(110, h, 26):
+        cells[6][y:y + 4, 40:472] *= 0.6
+    brick = np.zeros((h, w, 3), np.float32) + np.array([0.52, 0.56, 0.58])
+    for row, y in enumerate(range(0, h, 29)):         # bare hollow brick with concrete posts
+        for x in range(-(row % 2) * 32, w, 64):
+            box(brick, x + 2, y + 2, x + 61, y + 26, tuple((np.array([0.24, 0.36, 0.62]) * rng.uniform(0.85, 1.12)).tolist()))
+    brick[:, :46] = brick[:, -46:] = brick[:40] = np.array([0.58, 0.61, 0.62])
+    cells[7] = brick * (0.9 + 0.2 * noise(w, h, 60, 50))[..., None]
+    for k, cell in enumerate(cells):
+        sheet[(k // 4) * h:(k // 4 + 1) * h, (k % 4) * w:(k % 4 + 1) * w] = cell
+    save("Facade.png", sheet)
+
+    n = 1024                                          # 3 m of tiles: 12 across, 8 rows
+    y, x = np.mgrid[0:n, 0:n] / n
+    along, down = (x * 12) % 1, (y * 8) % 1
+    height = np.sin(np.pi * along) * 0.6 + down * 0.5
+    each = rng.random((8, 12)).astype(np.float32)[(y * 8).astype(int), (x * 12).astype(int)]
+    tone = (0.62 + 0.30 * np.sin(np.pi * along)) * (0.80 + 0.35 * each) * (0.45 + 0.55 * np.clip((1 - down) * 9, 0, 1)) * (0.85 + 0.3 * noise(n, n, 7, 7))
+    save("RoofTile.jpg", tone[..., None] * np.array([0.25, 0.38, 0.72]))
+    dx, dy = np.gradient(height, axis=1), np.gradient(height, axis=0)
+    normal = np.dstack([np.ones_like(dx), dy * 60, -dx * 60])
+    save("RoofTileNormal.png", normal / np.linalg.norm(normal, axis=2, keepdims=True) * 0.5 + 0.5)
+    rust = np.clip((noise(n, n, 9, 5) - 0.55) * 4, 0, 1)[..., None]
+    metal = (0.62 + 0.12 * np.sin(x * 2 * np.pi * 24))[..., None] * np.array([1.0, 1.0, 0.98]) * (0.85 + 0.25 * noise(n, n, 6, 6))[..., None]
+    save("RoofMetal.jpg", metal * (1 - 0.6 * rust) + 0.6 * rust * np.array([0.18, 0.28, 0.42]))
+
+
 def sky():
     files = json.loads(fetch(f"https://api.polyhaven.com/files/{SKY}", SKY + ".json").read_text())
     path = fetch(files["hdri"]["4k"]["hdr"]["url"], SKY + "_4k.hdr")
@@ -225,6 +316,6 @@ def sky():
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    steps = dict(sky=sky, road=road, ground=ground, trees=trees, grass=grass, stubble=stubble)
+    steps = dict(sky=sky, road=road, ground=ground, trees=trees, grass=grass, stubble=stubble, houses=houses)
     for name in sys.argv[3:] or steps:
         steps[name]()

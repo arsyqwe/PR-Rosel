@@ -29,11 +29,12 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Baked: 0
     - _Cutoff: 0.4
     - _FadeEnd: 150
     - _Sway: 0.05
     - _Through: 0.6
     m_Colors:
-    - _BaseColor: {r: 0.82, g: 0.81, b: 0.8, a: 1}
+    - _BaseColor: {r: 0.88, g: 0.85, b: 0.79, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Baked: 1
     - _Cutoff: 0.4
     - _FadeEnd: 0
     - _Sway: 0.006

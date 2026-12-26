@@ -1,0 +1,212 @@
+"""What stands beside the road: buildings, trees, side roads, filling stations and road signs.
+
+Buildings: Microsoft Global ML Building Footprints (ODbL). Trees: canopy height at 1 m by Meta and WRI (CC BY 4.0).
+Side roads, villages, mosques, filling stations: (c) OpenStreetMap contributors (ODbL).
+Real: where things stand, size and direction of buildings, height of trees. Estimated: storeys, roofs, kind of tree, signs."""
+import csv
+import gzip
+import json
+import math
+import struct
+import subprocess
+
+import numpy as np
+
+BUILDINGS = ("https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Turkey/"
+             "quadkey=122101101/part-00014-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz")
+CANOPY = "/vsicurl/https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/122101101.tif"
+AROUND = 4000.0                                     # m beyond the detailed terrain in which buildings are kept
+HOUSE, SHED, MOSQUE, BARN = 0, 1, 2, 3
+FIR, FIR2, PINE, BROAD, BROAD2, BUSH, POPLAR = range(7)
+ASPHALT = {"motorway": 11, "trunk": 10, "trunk_link": 6, "secondary": 7, "tertiary": 6}
+GRAVEL = {"residential": 4.5, "unclassified": 5, "service": 5, "track": 3}
+
+
+def download(raw, lonlat, near):
+    def get(url, name, data=None):
+        if not (raw / name).exists():
+            subprocess.run(["curl", "-sSf", "--retry", "4", "--retry-all-errors", "-m", "200", "-A", "road-model-script/1.0", "-o", str(raw / name), url]
+                           + (["--data-urlencode", data] if data else []), check=True)
+    get(BUILDINGS, "buildings.csv.gz")
+    w, s, e, n = lonlat((near[0] - 800, near[1] - 800, near[2] + 800, near[3] + 800))
+    kinds = "".join(f"way[{k}]({s},{w},{n},{e});" for k in ("landuse", "natural", "highway", "building", "amenity", "power", "waterway", "railway", "man_made"))
+    kinds += "".join(f"node[{k}]({s},{w},{n},{e});" for k in ("place", "amenity"))
+    get("https://overpass-api.de/api/interpreter", "osm_wide.json", f"data=[out:json][timeout:80];({kinds});out body geom;")
+    if not (raw / "canopy.npz").exists():
+        import rasterio                              # only needed for this download
+        from rasterio.warp import transform_bounds
+        from rasterio.windows import from_bounds
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"), rasterio.open(CANOPY) as d:
+            window = from_bounds(*transform_bounds("EPSG:4326", d.crs, *lonlat(near)), d.transform).round_offsets().round_lengths()
+            np.savez_compressed(raw / "canopy.npz", height=d.read(1, window=window))
+
+
+def rectangle(p):
+    """Smallest rectangle round an outline: middle, half length, half width, direction of the long side."""
+    best = None
+    for a, b in zip(p, np.roll(p, -1, axis=0)):
+        d = b - a
+        if np.hypot(*d) < 0.5:
+            continue
+        d = d / np.hypot(*d)
+        side = np.array([-d[1], d[0]])
+        u, v = p @ d, p @ side
+        area = np.ptp(u) * np.ptp(v)
+        if best is None or area < best[0]:
+            best = area, d * (u.min() + u.max()) / 2 + side * (v.min() + v.max()) / 2, np.ptp(u) / 2, np.ptp(v) / 2, d, side
+    area, middle, long, short, d, side = best
+    x, y = p.T
+    true = abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2
+    shrink = math.sqrt(min(1, true / area))
+    return (middle, long * shrink, short * shrink, d) if long >= short else (middle, short * shrink, long * shrink, side)
+
+
+def build(raw, out, line, half_gap, near, to_plane):
+    random = np.random.default_rng(3)
+    elements = json.loads((raw / "osm_wide.json").read_text(encoding="utf-8"))["elements"]
+    points = lambda e: np.array([to_plane(q["lon"], q["lat"]) for q in (e["geometry"] if "geometry" in e else [e])])  # noqa: E731
+    distance = lambda p: np.sqrt(np.min((line[:, 0] - p[0]) ** 2 + (line[:, 1] - p[1]) ** 2))  # noqa: E731
+    inside = lambda p, rim: near[0] - rim < p[0] < near[2] + rim and near[1] - rim < p[1] < near[3] + rim  # noqa: E731
+    tag = lambda k, v: [points(e).mean(axis=0) for e in elements if e.get("tags", {}).get(k) == v]  # noqa: E731
+    mosques = tag("amenity", "place_of_worship") + tag("building", "mosque")
+    fuel = [p for p in tag("amenity", "fuel") if inside(p, -40) and distance(p) < 400]
+
+    buildings = []
+    for row in csv.reader(gzip.open(raw / "buildings.csv.gz", "rt"), delimiter="\t"):
+        p = np.array([to_plane(*v) for v in json.loads(row[0])["geometry"]["coordinates"][0]][:-1])
+        if len(p) < 3 or not inside(p[0], AROUND):
+            continue
+        middle, long, short, d = rectangle(p)
+        if distance(middle) < 22 + short or any(np.hypot(*(middle - f)) < 22 for f in fuel):
+            continue
+        area = 4 * long * short
+        kind, tall = HOUSE, 2.9 * (1 if area < 75 else random.choice([1, 2, 2, 3], p=[0.3, 0.3, 0.3, 0.1]))
+        if area > 420 or long > 4.5 * short:
+            kind, tall = BARN, 4.2 if area < 2500 else 6.5
+        elif area < 38:
+            kind, tall = SHED, 2.4
+        buildings.append([*middle, long, short, *d, tall, kind])
+    buildings = np.array(buildings)
+    for m in mosques:                                 # the building the map point lies on
+        k = np.argmin(np.hypot(*(buildings[:, :2] - m).T))
+        if np.hypot(*(buildings[k, :2] - m)) < 25 and 4 * buildings[k, 2] * buildings[k, 3] < 900:
+            buildings[k, 6:] = 6.0, MOSQUE
+
+    # Trees: from the tallest down, each keeps its neighbours at a distance that fits its crown
+    canopy = np.load(raw / "canopy.npz")["height"].astype(np.float32)
+    rows, columns = canopy.shape
+    r, c = np.nonzero(canopy >= 2)
+    tall = canopy[r, c] + random.uniform(0, 0.9, len(r))
+    x = near[0] + (c + random.uniform(0, 1, len(r))) / columns * (near[2] - near[0])
+    z = near[3] - (r + random.uniform(0, 1, len(r))) / rows * (near[3] - near[1])
+    box = np.ones((61, 61), np.float32)
+    padded = np.pad((canopy >= 3).astype(np.float64), 31)
+    total = padded.cumsum(0).cumsum(1)
+    dense = (total[61:, 61:] - total[:-61, 61:] - total[61:, :-61] + total[:-61, :-61])[:rows, :columns] / box.sum()
+    away = np.full(len(r), 1e9)
+    for a in range(0, len(r), 20000):
+        away[a:a + 20000] = np.sqrt(((x[a:a + 20000, None] - line[::4, 0]) ** 2 + (z[a:a + 20000, None] - line[::4, 1]) ** 2).min(axis=1))
+    taken, trees = {}, []
+    local = buildings[[inside(b, 0) for b in buildings]]
+    for k in np.argsort(-tall):
+        if away[k] < 15.5 or not inside((x[k], z[k]), -8):
+            continue
+        need = (1.3 + 0.33 * tall[k]) * (1.0 if away[k] < 700 else 2.3)
+        i, j = int(x[k] // 10), int(z[k] // 10)
+        if any((x[k] - u) ** 2 + (z[k] - v) ** 2 < need * need for a in (-1, 0, 1) for b in (-1, 0, 1) for u, v in taken.get((i + a, j + b), ())):
+            continue
+        taken.setdefault((i, j), []).append((x[k], z[k]))
+        rel = np.array([x[k], z[k]]) - local[:, :2]
+        if np.any((np.abs((rel * local[:, 4:6]).sum(1)) < local[:, 2] + 0.8) & (np.abs(rel[:, 0] * local[:, 5] - rel[:, 1] * local[:, 4]) < local[:, 3] + 0.8)):
+            continue
+        forest = dense[r[k], c[k]] > 0.45
+        roll = random.random()
+        kind = (BUSH if tall[k] < 3 else (PINE if roll < 0.6 else FIR if roll < 0.8 else FIR2) if forest and z[k] > 300
+                else POPLAR if tall[k] > 7 and roll < 0.55 else BROAD if roll < 0.8 else BROAD2)
+        trees.append((x[k], z[k], tall[k], kind))
+    trees = np.array(trees)
+
+    roads = []
+    for e in elements:
+        kind = e.get("tags", {}).get("highway")
+        width = ASPHALT.get(kind) or GRAVEL.get(kind)
+        if not width:
+            continue
+        p = points(e)
+        steps = [np.linspace(a, b, max(2, int(np.hypot(*(b - a)) / 4)), endpoint=False) for a, b in zip(p, p[1:])]
+        p = np.vstack(steps + [p[-1:]])
+        for _ in range(3):                            # round the corners of the map line
+            p[1:-1] = 0.25 * p[:-2] + 0.5 * p[1:-1] + 0.25 * p[2:]
+        near_line = np.array([np.argmin(np.hypot(*(line - q).T)) for q in p])
+        free = np.array([inside(q, -6) and np.hypot(*(line[k] - q)) > half_gap[k] + 7.5 + width / 2 for q, k in zip(p, near_line)])
+        part = []
+        for q, ok in zip(p, free):
+            if ok:
+                part.append(q)
+            if (not ok or q is p[-1]) and len(part) > 2:
+                roads.append((width, kind in ASPHALT, np.array(part)))
+            if not ok:
+                part = []
+        if len(part) > 2:
+            roads.append((width, kind in ASPHALT, np.array(part)))
+
+    # Signs: a village sign 120 m before each side road that leads to a village, towns at intervals
+    villages = [(e["tags"]["name"], points(e)[0]) for e in elements if e.get("tags", {}).get("place") == "village" and "name" in e["tags"]]
+    signs, turned = [], []
+    for e in elements:
+        if e.get("tags", {}).get("highway") not in ("tertiary", "secondary", "unclassified", "residential"):
+            continue
+        p = points(e)
+        for end, other in ((p[0], p[-1]), (p[-1], p[0])):
+            if distance(end) > 30:
+                continue
+            name, place = min(villages, key=lambda v: np.hypot(*(v[1] - other)))
+            k = int(np.argmin(np.hypot(*(line - end).T)))
+            if np.hypot(*(place - other)) > 900 or any(n == name and abs(k - o) < 200 for n, o in turned):
+                continue
+            turned.append((name, k))
+            ahead = line[min(k + 1, len(line) - 1)] - line[max(k - 1, 0)]
+            east_side = (other - end) @ np.array([ahead[1], -ahead[0]]) > 0
+            signs += [(k - 24, 1, "village", name, "right" if east_side else "left"), (k + 24, -1, "village", name, "left" if east_side else "right")]
+    for k in range(70, len(line) - 40, 420):
+        signs += [(k, 1, "town", "Gerede|Ankara", "up"), (k + 60, -1, "town", "Yeniçağa|Bolu", "up")]
+    signs = [s for s in signs if 5 < s[0] < len(line) - 5]
+    print(f"{len(buildings)} buildings ({len(local)} on the detailed terrain, {int((buildings[:, 7] == MOSQUE).sum())} mosques), {len(trees)} trees, "
+          f"{len(roads)} pieces of side road, {len(fuel)} filling stations, signs: {[(s[0], s[3]) for s in signs]}")
+    draw_signs(out / "signs.png", signs)
+
+    with open(out / "roadside.bytes", "wb") as f:
+        f.write(struct.pack("<i", len(trees)) + trees.astype("<f4").tobytes())
+        f.write(struct.pack("<i", len(buildings)) + buildings.astype("<f4").tobytes())
+        f.write(struct.pack("<i", len(roads)))
+        for width, tarmac, p in roads:
+            f.write(struct.pack("<fii", width, tarmac, len(p)) + p.astype("<f4").tobytes())
+        f.write(struct.pack("<i", len(fuel)) + np.array(fuel).reshape(-1, 2).astype("<f4").tobytes())
+        f.write(struct.pack("<i", len(signs)))
+        for k, side, kind, _, _ in signs:
+            f.write(struct.pack("<iii", k, side, kind == "town"))
+
+
+def draw_signs(path, signs):
+    """One cell of 512 x 256 per sign, four in a row: white villages, blue towns, as on Turkish state roads."""
+    from PIL import Image, ImageDraw, ImageFont
+    rows = (len(signs) + 3) // 4
+    sheet = Image.new("RGB", (2048, 256 * rows), (60, 60, 60))
+    draw = ImageDraw.Draw(sheet)
+    for i, (_, _, kind, text, arrow) in enumerate(signs):
+        x, y = 512 * (i % 4), 256 * (i // 4)
+        back, ink = ((0, 72, 150), (250, 250, 250)) if kind == "town" else ((245, 245, 242), (15, 15, 15))
+        draw.rectangle((x, y, x + 511, y + 255), fill=ink)
+        draw.rounded_rectangle((x + 9, y + 9, x + 502, y + 246), 22, fill=back)
+        ax, lines = (x + 75 if arrow != "right" else x + 437), text.split("|")
+        shape = {"up": [(0, -80), (45, -20), (16, -20), (16, 80), (-16, 80), (-16, -20), (-45, -20)],
+                 "right": [(60, 0), (5, -48), (5, -16), (-55, -16), (-55, 16), (5, 16), (5, 48)]}
+        pts = shape["up"] if arrow == "up" else [(px if arrow == "right" else -px, py) for px, py in shape["right"]]
+        draw.polygon([(ax + px, y + 128 + py) for px, py in pts], fill=ink)
+        left = x + (140 if arrow != "right" else 28)
+        for n, word in enumerate(lines):
+            size = 92 if len(lines) > 1 else 84
+            while ImageFont.truetype("arialbd.ttf", size).getlength(word) > 345:
+                size -= 4
+            draw.text((left, y + 128 + (n - (len(lines) - 1) / 2) * 104), word, font=ImageFont.truetype("arialbd.ttf", size), fill=ink, anchor="lm")
+    sheet.save(path)

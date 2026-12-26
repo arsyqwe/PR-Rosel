@@ -2,11 +2,11 @@
 
     py build_d100.py <raw folder> <output folder>          (add --download to fetch raw files that are missing)
 
-Road line and buildings: (c) OpenStreetMap contributors, ODbL. Height: NASA SRTM, tiles from AWS Terrain Tiles.
+Road line: (c) OpenStreetMap contributors, ODbL. Height: NASA SRTM, tiles from AWS Terrain Tiles.
 Satellite picture: Sentinel-2 cloudless 2016 by EOX, contains modified Copernicus Sentinel data, CC BY 4.0.
 
 Measured: road line, distance between the carriageways, general height. Estimated: crossfall and banking,
-where trees stand (dark green in the satellite picture), building heights without a tag."""
+see scenery.py for what stands beside the road."""
 import gzip
 import json
 import math
@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+
+import scenery
 
 LAT0, LON0 = 40.78, 32.10                       # world origin; x = east, z = north (m)
 KX, KZ = 111320 * math.cos(math.radians(LAT0)), 111050
@@ -39,9 +40,9 @@ def download(raw):
         command = ["curl", "-sSf", "--retry", "4", "--retry-all-errors", "-m", "120", "-A", "road-model-script/1.0", "-o", str(raw / name), url]
         subprocess.run(command + (["--data-urlencode", data] if data else []), check=True)
         print(name, (raw / name).stat().st_size)
-    w, s, e, n = lonlat(NEAR)
+    scenery.download(raw, lonlat, NEAR)
     ids = ",".join(map(str, EAST + WEST))
-    q = f'[out:json][timeout:80];(way(id:{ids});way["building"]({s},{w},{n},{e}););out body geom;'
+    q = f"[out:json][timeout:80];way(id:{ids});out body geom;"
     get("https://overpass-api.de/api/interpreter", "osm.json", "data=" + q)
     for tile in ("N40E031", "N40E032"):
         get(f"https://s3.amazonaws.com/elevation-tiles-prod/skadi/N40/{tile}.hgt.gz", tile + ".hgt.gz")
@@ -153,19 +154,8 @@ def main():
         h = gauss(gauss(dem(gx, gz), smooth / cell).T, smooth / cell).T
         return struct.pack("<iifff", len(xs), len(zs), box[0], box[1], cell) + (h - base).astype("<f4").tobytes()
 
-    picture = np.asarray(Image.open(raw / "near.jpg").convert("RGB")).astype(float)
-    trees = place_trees(picture, line)
-    houses = []
-    for e in elements:
-        if "building" not in e.get("tags", {}):
-            continue
-        p = to_xz(e)[:-1]
-        if len(p) < 3 or not (NEAR[0] + 50 < p[:, 0].mean() < NEAR[2] - 50 and NEAR[1] + 50 < p[:, 1].mean() < NEAR[3] - 50):
-            continue
-        t = e["tags"]
-        tall = float(t["height"].split()[0]) if "height" in t else 3.0 * float(t.get("building:levels", 2))
-        houses.append((tall, p))
-    print(f"{len(trees)} trees, {len(houses)} buildings, height 0 in the scene = {base:.0f} m above sea level")
+    print(f"height 0 in the scene = {base:.0f} m above sea level")
+    scenery.build(raw, out, line, half_gap, NEAR, lambda lon, lat: ((lon - LON0) * KX, (lat - LAT0) * KZ))
 
     with open(out / "d100.bytes", "wb") as f:
         f.write(struct.pack("<iff", len(line), DS, base))
@@ -173,33 +163,8 @@ def main():
         f.write(grid(NEAR, 20.0, 20.0))
     with open(out / "scenery.bytes", "wb") as f:
         f.write(grid(FAR, 100.0, 60.0))
-        f.write(struct.pack("<i", len(trees)) + trees.astype("<f4").tobytes())
-        f.write(struct.pack("<i", len(houses)))
-        for tall, p in houses:
-            f.write(struct.pack("<fi", tall, len(p)) + p.astype("<f4").tobytes())
     for name in ("near.jpg", "far.jpg"):
         (out / name).write_bytes((raw / name).read_bytes())
-
-
-def place_trees(picture, line):
-    """x, z, size of trees where the satellite picture is dark green."""
-    random = np.random.default_rng(1)
-    rows, columns = picture.shape[:2]
-    x, z = random.uniform(NEAR[0] + 20, NEAR[2] - 20, 400000), random.uniform(NEAR[1] + 20, NEAR[3] - 20, 400000)
-    c = ((x - NEAR[0]) / (NEAR[2] - NEAR[0]) * columns).astype(int)
-    r = ((NEAR[3] - z) / (NEAR[3] - NEAR[1]) * rows).astype(int)
-    red, green, blue = picture[r, c].T
-    wood = (green > red + 4) & (green < 75) & (blue < green)
-    p = np.c_[x, z][wood]
-    clear = np.array([np.min((line[:, 0] - a) ** 2 + (line[:, 1] - b) ** 2) for a, b in p]) > 24 ** 2
-    p = p[clear]
-    taken, chosen = set(), []
-    for a, b in p:                                     # at most one per 7 m square
-        key = int(a // 7), int(b // 7)
-        if key not in taken:
-            taken.add(key)
-            chosen.append((a, b, random.uniform(0.7, 1.3)))
-    return np.array(chosen[:9000])
 
 
 if __name__ == "__main__":

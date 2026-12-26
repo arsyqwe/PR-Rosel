@@ -8,6 +8,7 @@ Shader "Rosel/Foliage"
         _Cutoff("Cut-out", Range(0, 1)) = 0.4
         _Sway("Wind sway at 1 m height (m)", Float) = 0.02
         _Through("Light through the leaves", Range(0, 1)) = 0.5
+        _Baked("Many plants in one mesh: shade and height above the root in the second coordinates", Float) = 0
         _FadeEnd("Shrinks to nothing at this distance (m), 0 = never", Float) = 0
     }
     SubShader
@@ -23,10 +24,10 @@ Shader "Rosel/Foliage"
             float4 _BaseMap_ST;
             half4 _BaseColor;
             half _Cutoff, _Through;
-            float _Sway, _FadeEnd;
+            float _Sway, _FadeEnd, _Baked;
         CBUFFER_END
 
-        struct Attributes { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+        struct Attributes { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float2 baked : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct Varyings
         {
             float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; half3 normal : TEXCOORD2;
@@ -38,10 +39,12 @@ Shader "Rosel/Foliage"
             float3 root = TransformObjectToWorld(float3(0, 0, 0));
             float3 p = TransformObjectToWorld(v.position.xyz);
             if (_FadeEnd > 0) p = lerp(root, p, saturate(5 * (1 - distance(root, _WorldSpaceCameraPos) / _FadeEnd)));
-            float up = max(0, v.position.y);
+            float up = _Baked > 0 ? v.baked.y : max(0, v.position.y);
+            if (_Baked > 0) root = p;
             float gust = sin(_Time.y * 1.7 + root.x * 0.15 + root.z * 0.11) + 0.5 * sin(_Time.y * 4.3 + root.x * 1.3 + p.y);
             p.xz += _Sway * up * gust * float2(0.8, 0.6);
             shade = 0.78 + 0.44 * frac(sin(dot(floor(root.xz * 10), float2(12.9898, 78.233))) * 43758.5453);   // no two alike
+            if (_Baked > 0) shade = v.baked.x;
             return p;
         }
         // A flat card seen from its edge would show as a stripe: let it vanish, the other cards of the plant stay

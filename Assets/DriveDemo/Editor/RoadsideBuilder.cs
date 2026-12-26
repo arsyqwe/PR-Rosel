@@ -1,0 +1,428 @@
+using System.Collections.Generic;
+using System.IO;
+using Rosel.VehicleDynamics.DriveDemo;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// <summary>Villages, trees, side roads, filling station and signs of the D-100, from roadside.bytes (see Tools/d100/scenery.py).
+/// Place, size and direction of buildings and place and height of trees are real; walls, roofs and kinds of tree are not.</summary>
+public static partial class DriveDemoScene
+{
+    const float Storey = 2.9f, Bay = 3.2f;
+    const int House = 0, Shed = 1, Mosque = 2, Barn = 3, BushKind = 5;
+
+    static Terrain land;
+
+    /// <summary>Height of the ground: drawn terrain near the road, the coarse land outside.</summary>
+    static float Ground(HillRoad road, float x, float z)
+    {
+        if (Near.Contains(new Vector2(x, z))) return land.SampleHeight(new Vector3(x, 0f, z)) + land.transform.position.y;
+        float i = (x - farX) / farCell, j = (z - farZ) / farCell;
+        int a = Mathf.Clamp((int)i, 0, farHeight.GetLength(1) - 2), b = Mathf.Clamp((int)j, 0, farHeight.GetLength(0) - 2);
+        return Mathf.Lerp(Mathf.Lerp(farHeight[b, a], farHeight[b, a + 1], i - a), Mathf.Lerp(farHeight[b + 1, a], farHeight[b + 1, a + 1], i - a), j - b) - 1f;
+    }
+
+    static float[,] farHeight;
+    static float farX, farZ, farCell;
+
+    static void Roadside(Transform root, HillRoad road)
+    {
+        using var file = new BinaryReader(File.OpenRead(D100Data + "/roadside.bytes"));
+        Trees(root, road, file);
+        Buildings(root, road, file);
+        SideRoads(root, road, file);
+        for (int n = file.ReadInt32(); n > 0; n--) FillingStation(root, road, new Vector2(file.ReadSingle(), file.ReadSingle()));
+        Signs(root, road, file);
+    }
+
+    // ---- trees -------------------------------------------------------------------------------------------------------
+
+    sealed class Leaves
+    {
+        public readonly List<Vector3> At = new List<Vector3>(), Up = new List<Vector3>();
+        public readonly List<Vector2> Uv = new List<Vector2>(), Sway = new List<Vector2>();   // sway: shade, height above the root
+        public readonly List<int> Triangles = new List<int>();
+    }
+
+    static void Trees(Transform root, HillRoad road, BinaryReader file)
+    {
+        var random = new System.Random(8);
+        var trees = new List<Vector4>();                          // x, z, height, kind
+        for (int n = file.ReadInt32(); n > 0; n--) trees.Add(new Vector4(file.ReadSingle(), file.ReadSingle(), file.ReadSingle(), file.ReadSingle()));
+        for (int i = 2; i + 2 < road.Count; i++)                  // low bushes behind the rail, which the tree map does not show
+            foreach (int side in new[] { -1, 1 })
+                if (random.NextDouble() < 0.22)
+                {
+                    Vector3 p = road.Beside(i, side * (road.HalfGap(i) + 9f + 9f * (float)random.NextDouble()));
+                    trees.Add(new Vector4(p.x, p.z, 0.8f + 1.5f * (float)random.NextDouble(), BushKind));
+                }
+
+        var chunks = new Dictionary<Vector2Int, Leaves>();
+        foreach (Vector4 t in trees)
+        {
+            var key = new Vector2Int(Mathf.FloorToInt(t.x / 500f), Mathf.FloorToInt(t.y / 500f));
+            if (!chunks.TryGetValue(key, out Leaves m)) chunks[key] = m = new Leaves();
+            int kind = (int)t.w;
+            (float wide, float high, _) = Kinds[kind];
+            float middle = (kind + 0.5f) / Kinds.Length, half = 0.5f * wide / Kinds.Length;
+            float width = t.z * 0.5f * wide / high * (0.9f + 0.3f * (float)random.NextDouble()), turn = 180f * (float)random.NextDouble();
+            var foot = new Vector3(t.x, Ground(road, t.x, t.y) - 0.1f, t.y);
+            road.Locate(t.x, t.y, out _, out _, out double off);
+            int cards = Mathf.Abs((float)off) < 250f ? 3 : 2;
+            float shade = 0.78f + 0.40f * (float)random.NextDouble();
+            for (int k = 0; k < cards; k++)
+            {
+                Quaternion q = Quaternion.Euler(0f, turn + 180f * k / cards, 0f);
+                int v = m.At.Count;
+                for (int c = 0; c < 4; c++)
+                {
+                    float side = c % 2 - 0.5f, y = c / 2;
+                    m.At.Add(foot + q * new Vector3(side * width, y * t.z, 0f));
+                    m.Up.Add((Vector3.up + q * new Vector3(side * 1.2f, 0f, 0f)).normalized);
+                    m.Uv.Add(new Vector2(c % 2 == 0 ? middle - half : middle + half, y * high));
+                    m.Sway.Add(new Vector2(shade, y * t.z));
+                }
+                m.Triangles.AddRange(new[] { v, v + 2, v + 1, v + 1, v + 2, v + 3 });
+            }
+        }
+        Material leaves = Leafy(D100Generated, "Trees", "Trees.png", new Color(0.72f, 0.80f, 0.70f), 0.006f, 0.5f, 0f);
+        leaves.SetFloat("_Baked", 1f);
+        foreach (var (key, m) in chunks)
+        {
+            var mesh = new Mesh { name = $"Trees {key.x} {key.y}", indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(m.At);
+            mesh.SetNormals(m.Up);
+            mesh.SetUVs(0, m.Uv);
+            mesh.SetUVs(1, m.Sway);
+            mesh.SetTriangles(m.Triangles, 0);
+            Place(mesh, root, leaves, true).isStatic = false;
+        }
+    }
+
+    /// <summary>Save a finished mesh and put it into the scene.</summary>
+    static GameObject Place(Mesh mesh, Transform root, Material material, bool shadows)
+    {
+        string path = $"{D100Generated}/{mesh.name}.asset";
+        mesh.RecalculateBounds();
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(mesh, path);
+        var o = new GameObject(mesh.name);
+        o.transform.SetParent(root, false);
+        o.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = o.AddComponent<MeshRenderer>();
+        r.sharedMaterial = material;
+        r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        o.isStatic = true;
+        return o;
+    }
+
+    // ---- buildings ---------------------------------------------------------------------------------------------------
+
+    /// <summary>Flat-shaded faces of one material.</summary>
+    sealed class Faces3
+    {
+        public readonly List<Vector3> At = new List<Vector3>();
+        public readonly List<Vector2> Uv = new List<Vector2>();
+        public readonly List<int> Triangles = new List<int>();
+
+        /// <summary>Corners clockwise seen from outside.</summary>
+        public void Add(Vector3[] corners, Vector2[] uv)
+        {
+            int v = At.Count;
+            At.AddRange(corners);
+            Uv.AddRange(uv);
+            for (int k = 2; k < corners.Length; k++) Triangles.AddRange(new[] { v, v + k - 1, v + k });
+        }
+
+        /// <summary>Turned so that it faces away from a point inside; texture coordinates in metres / size.</summary>
+        public void Outward(Vector3 inside, float size, Vector3 along, params Vector3[] corners)
+        {
+            Vector3 n = Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]);
+            if (Vector3.Dot(n, corners[0] - inside) < 0f) { System.Array.Reverse(corners); n = -n; }
+            Vector3 up = Vector3.Cross(along, n).normalized;
+            if (up.y < 0f) up = -up;
+            Add(corners, System.Array.ConvertAll(corners, c => new Vector2(Vector3.Dot(c - inside, along), Vector3.Dot(c - inside, up)) / size));
+        }
+
+        public void Box(Vector3 middle, Vector3 u, Vector3 v, float halfU, float halfV, float bottom, float top, float size)
+        {
+            Vector3 P(int a, int b, float y) { Vector3 p = middle + u * (a * halfU) + v * (b * halfV); p.y = y; return p; }
+            Vector3 inside = middle;
+            inside.y = (bottom + top) / 2f;
+            Outward(inside, size, u, P(-1, -1, bottom), P(1, -1, bottom), P(1, -1, top), P(-1, -1, top));
+            Outward(inside, size, u, P(-1, 1, bottom), P(1, 1, bottom), P(1, 1, top), P(-1, 1, top));
+            Outward(inside, size, v, P(-1, -1, bottom), P(-1, 1, bottom), P(-1, 1, top), P(-1, -1, top));
+            Outward(inside, size, v, P(1, -1, bottom), P(1, 1, bottom), P(1, 1, top), P(1, -1, top));
+            Outward(inside, size, u, P(-1, -1, top), P(1, -1, top), P(1, 1, top), P(-1, 1, top));
+        }
+
+        public void Save(string name, Transform root, Material m)
+        {
+            if (At.Count > 0) SaveMesh(name, root, m, At.ToArray(), Uv.ToArray(), Triangles, true, true);
+        }
+    }
+
+    static void Buildings(Transform root, HillRoad road, BinaryReader file)
+    {
+        // Paint of the houses (estimated): white, cream, yellow, salmon, pale green
+        Color[] paints = { new Color(0.90f, 0.89f, 0.86f), new Color(0.88f, 0.80f, 0.64f), new Color(0.88f, 0.74f, 0.46f), new Color(0.84f, 0.60f, 0.48f), new Color(0.66f, 0.74f, 0.62f) };
+        var walls = System.Array.ConvertAll(paints, _ => new Faces3());
+        Faces3 bare = new Faces3(), tiles = new Faces3(), oldTiles = new Faces3(), metal = new Faces3(), lead = new Faces3();
+        var random = new System.Random(5);
+        float R(float a, float b) => a + (b - a) * (float)random.NextDouble();
+
+        for (int n = file.ReadInt32(); n > 0; n--)
+        {
+            var middle = new Vector3(file.ReadSingle(), 0f, 0f);
+            middle.z = file.ReadSingle();
+            float l = Mathf.Max(1.2f, file.ReadSingle()), w = Mathf.Max(1.2f, file.ReadSingle());
+            var u = new Vector3(file.ReadSingle(), 0f, 0f);
+            u.z = file.ReadSingle();
+            var v = new Vector3(-u.z, 0f, u.x);
+            float tall = file.ReadSingle();
+            int kind = (int)file.ReadSingle();
+
+            float low = float.MaxValue, mean = 0f;
+            foreach (int a in new[] { -1, 1 })
+                foreach (int b in new[] { -1, 1 })
+                {
+                    Vector3 c = middle + u * (a * l) + v * (b * w);
+                    float y = Ground(road, c.x, c.z);
+                    low = Mathf.Min(low, y);
+                    mean += y / 4f;
+                }
+            float floor = mean + 0.15f, eaves = floor + tall;
+            bool detailed = Near.Contains(new Vector2(middle.x, middle.z)), industrial = kind == Barn || kind == Shed;
+            bool unplastered = kind == House && R(0f, 1f) < 0.13f;
+            Faces3 wall = unplastered || industrial ? bare : walls[kind == Mosque ? 0 : random.Next(20) switch { < 7 => 0, < 12 => 1, < 15 => 2, < 18 => 3, _ => 4 }];
+            Vector3 inside = middle;
+            inside.y = floor + 1f;
+            Vector3 P(float a, float b, float y) { Vector3 p = middle + u * a + v * b; p.y = y; return p; }
+
+            for (int side = 0; side < 4; side++)
+            {
+                bool longSide = side < 2;
+                int sign = side % 2 == 0 ? 1 : -1;
+                float reach = longSide ? l : w, off = longSide ? w : l;
+                Vector3 Q(float t, float y) => longSide ? P(t, sign * off, y) : P(sign * off, t, y);
+                int bays = detailed ? Mathf.Max(1, Mathf.RoundToInt(2f * reach / Bay)) : Mathf.Clamp(Mathf.RoundToInt(2f * reach / Bay), 1, 3);
+                int storeys = industrial ? 1 : Mathf.Max(1, Mathf.RoundToInt(tall / Storey));
+                int door = longSide && sign > 0 && kind != Mosque ? random.Next(bays) : -1;
+                for (int s = 0; s < storeys; s++)
+                    for (int b = 0; b < bays; b++)
+                    {
+                        float roll = R(0f, 1f);
+                        int cell = kind == Barn ? (longSide ? 5 : b == bays / 2 ? 6 : 4) : kind == Shed ? (b == door ? 6 : 4)
+                            : s == 0 && b == door ? 3 : roll < (longSide ? 0.62f : 0.40f) ? 1 : roll < (longSide ? 0.78f : 0.48f) ? 2 : unplastered ? 7 : 0;
+                        Cell(wall, inside, cell, Q(-reach + 2f * reach * b / bays, 0f), Q(-reach + 2f * reach * (b + 1) / bays, 0f),
+                            floor + tall * s / storeys, floor + tall * (s + 1) / storeys);
+                    }
+                Cell(wall, inside, industrial ? 4 : unplastered ? 7 : 0, Q(-reach, 0f), Q(reach, 0f), low - 0.6f, floor);       // plinth down to the ground
+            }
+
+            // Roof with 0.45 m of overhang: gable, or sloping on all four sides
+            float over = kind == Shed ? 0.2f : 0.45f, pitch = industrial ? 0.22f : R(0.38f, 0.55f), rise = pitch * (w + over);
+            bool hipped = kind == Mosque || kind == House && l > w * 1.05f && R(0f, 1f) < 0.55f;
+            float ridge = hipped ? Mathf.Max(0.1f, l - w * 0.95f) : l + over, eave = eaves - pitch * over + 0.05f, top = eave + rise;
+            Faces3 roof = industrial ? metal : R(0f, 1f) < 0.12f ? metal : R(0f, 1f) < 0.5f ? oldTiles : tiles;
+            Vector3 under = P(0f, 0f, eave - 3f);
+            float cover = 3f;
+            Vector3 A = P(-l - over, -w - over, eave), B = P(l + over, -w - over, eave), C = P(l + over, w + over, eave), D = P(-l - over, w + over, eave),
+                E = P(-ridge, 0f, top), F = P(ridge, 0f, top);
+            roof.Outward(under, cover, u, A, B, F, E);
+            roof.Outward(under, cover, u, D, C, F, E);
+            if (hipped)
+            {
+                roof.Outward(under, cover, v, A, D, E);
+                roof.Outward(under, cover, v, B, C, F);
+            }
+            else
+                foreach (int sign in new[] { -1, 1 })
+                {
+                    Vector3 a = P(sign * l, -w, eaves), b = P(sign * l, w, eaves), c = P(sign * l, 0f, eaves + pitch * w);
+                    if (Vector3.Dot(Vector3.Cross(b - a, c - a), a - inside) < 0f) (a, b) = (b, a);
+                    float x0 = industrial ? 0.02f : 0.02f, y0 = industrial ? 0.02f : 0.52f;
+                    wall.Add(new[] { a, b, c }, new[] { new Vector2(x0, y0), new Vector2(x0 + 0.2f, y0), new Vector2(x0 + 0.1f, y0 + 0.2f) });
+                }
+            if (!detailed) continue;
+            Vector3 above = P(0f, 0f, top + 3f);                      // boards below the overhang
+            wall.Outward(above, 40f, u, A, B, C, D);
+            if (kind == House)
+            {
+                Vector3 c = P(R(-0.5f, 0.5f) * l, R(0.2f, 0.45f) * w, 0f);
+                bare.Box(c, u, v, 0.28f, 0.28f, eaves, top + 0.7f, 60f);
+            }
+            if (kind == Mosque) DomeAndMinaret(lead, walls[0], middle, u, v, l, w, floor, top);
+        }
+
+        Texture2D facade = Picture("Facade.png");
+        Material Wall(string name, Color c)
+        {
+            Material m = PaintIn(D100Generated, name, c, 0.12f);
+            m.mainTexture = facade;
+            return m;
+        }
+        for (int k = 0; k < walls.Length; k++) walls[k].Save("House walls " + k, root, Wall("Wall" + k, paints[k]));
+        bare.Save("House walls bare", root, Wall("WallBare", new Color(0.85f, 0.85f, 0.85f)));
+        Material tile = Scanned(D100Generated, "RoofTile", "RoofTile.jpg", "RoofTileNormal.png", 0.12f), old = Scanned(D100Generated, "RoofTileOld", "RoofTile.jpg", "RoofTileNormal.png", 0.08f);
+        tile.color = new Color(0.92f, 0.88f, 0.85f);
+        old.color = new Color(0.60f, 0.62f, 0.60f);
+        tiles.Save("Roofs", root, tile);
+        oldTiles.Save("Roofs old", root, old);
+        Material sheet = PaintIn(D100Generated, "RoofMetal", new Color(0.80f, 0.81f, 0.82f), 0.35f);
+        sheet.mainTexture = Picture("RoofMetal.jpg");
+        metal.Save("Roofs metal", root, sheet);
+        lead.Save("Domes", root, PaintIn(D100Generated, "Lead", new Color(0.36f, 0.39f, 0.42f), 0.45f));
+    }
+
+    /// <summary>One wall piece of the facade picture (four in a row, two rows) between two points of the ground line.</summary>
+    static void Cell(Faces3 wall, Vector3 inside, int cell, Vector3 a, Vector3 b, float bottom, float top)
+    {
+        a.y = b.y = bottom;
+        Vector3 c = b, d = a;
+        c.y = d.y = top;
+        if (Vector3.Dot(Vector3.Cross(d - a, c - a), new Vector3(a.x + b.x, 0f, a.z + b.z) / 2f - new Vector3(inside.x, 0f, inside.z)) < 0f) { (a, b) = (b, a); (c, d) = (d, c); }
+        float x0 = (cell % 4 + 0.004f) / 4f, x1 = (cell % 4 + 0.996f) / 4f, y0 = (1 - cell / 4 + 0.004f) / 2f, y1 = (1 - cell / 4 + 0.996f) / 2f;
+        wall.Add(new[] { a, d, c, b }, new[] { new Vector2(x0, y0), new Vector2(x0, y1), new Vector2(x1, y1), new Vector2(x1, y0) });
+    }
+
+    static void DomeAndMinaret(Faces3 lead, Faces3 stone, Vector3 middle, Vector3 u, Vector3 v, float l, float w, float floor, float top)
+    {
+        void Turned(Faces3 to, Vector3 foot, params Vector2[] line)   // radius, height
+        {
+            const int n = 20;
+            for (int k = 0; k + 1 < line.Length; k++)
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 P(int j, Vector2 q) => foot + Quaternion.Euler(0f, 360f * j / n, 0f) * new Vector3(q.x, 0f, 0f) + Vector3.up * q.y;
+                    Vector2 plain = to == stone ? new Vector2(0.05f, 0.55f) : Vector2.zero;
+                    Vector3 axis = foot + Vector3.up * (line[k].y - 0.01f);
+                    Vector3 a = P(i, line[k]), b = P(i + 1, line[k]), c = P(i + 1, line[k + 1]), d = P(i, line[k + 1]);
+                    var quad = line[k + 1].x < 0.02f ? new[] { a, b, d } : new[] { a, b, c, d };
+                    Vector3 normal = Vector3.Cross(quad[1] - quad[0], quad[2] - quad[0]);
+                    if (Vector3.Dot(normal, quad[0] - axis) < 0f) System.Array.Reverse(quad);
+                    to.Add(quad, System.Array.ConvertAll(quad, _ => plain));
+                }
+        }
+        float r = Mathf.Min(l, w) * 0.62f;
+        var dome = new Vector2[9];
+        for (int k = 0; k < 9; k++) dome[k] = new Vector2(r * Mathf.Cos(k * Mathf.PI / 16f), 1.2f + r * 0.85f * Mathf.Sin(k * Mathf.PI / 16f));
+        dome[8].x = 0.01f;
+        Vector3 at = middle;
+        at.y = top - 0.9f - 0.25f * r;
+        Turned(stone, at, new Vector2(r, 0f), new Vector2(r, 1.2f));
+        Turned(lead, at, dome);
+        at = middle + u * (l + 1.4f) + v * (w - 1f);
+        at.y = floor - 1f;
+        Turned(stone, at, new Vector2(1.3f, 0f), new Vector2(1.3f, 6f), new Vector2(0.9f, 7.5f), new Vector2(0.85f, 17f), new Vector2(1.55f, 18f), new Vector2(1.55f, 19f), new Vector2(0.75f, 19.01f), new Vector2(0.7f, 23f));
+        Turned(lead, at, new Vector2(0.95f, 23f), new Vector2(0.01f, 28.5f));
+    }
+
+    // ---- side roads, filling station, signs --------------------------------------------------------------------------
+
+    static void SideRoads(Transform root, HillRoad road, BinaryReader file)
+    {
+        Faces3 tarmac = new Faces3(), gravel = new Faces3();
+        for (int n = file.ReadInt32(); n > 0; n--)
+        {
+            float width = file.ReadSingle();
+            Faces3 to = file.ReadInt32() == 1 ? tarmac : gravel;
+            var p = new Vector2[file.ReadInt32()];
+            for (int i = 0; i < p.Length; i++) p[i] = new Vector2(file.ReadSingle(), file.ReadSingle());
+            Drape(to, road, p, width, 0.10f);
+        }
+        Material m = Scanned(D100Generated, "SideRoad", "Gravel.jpg", "GravelNormal.png", 0.08f), g = Scanned(D100Generated, "Track", "Gravel.jpg", "GravelNormal.png", 0.03f);
+        m.color = new Color(0.44f, 0.45f, 0.47f);
+        g.color = new Color(0.92f, 0.86f, 0.74f);
+        if (tarmac.At.Count > 0) SaveMesh("Side roads", root, m, tarmac.At.ToArray(), tarmac.Uv.ToArray(), tarmac.Triangles, false);
+        if (gravel.At.Count > 0) SaveMesh("Tracks", root, g, gravel.At.ToArray(), gravel.Uv.ToArray(), gravel.Triangles, false);
+    }
+
+    /// <summary>A strip that follows the ground.</summary>
+    static void Drape(Faces3 to, HillRoad road, Vector2[] p, float width, float above)
+    {
+        const int across = 4;
+        int first = to.At.Count;
+        float along = 0f;
+        for (int i = 0; i < p.Length; i++)
+        {
+            Vector2 d = (p[Mathf.Min(i + 1, p.Length - 1)] - p[Mathf.Max(i - 1, 0)]).normalized;
+            if (i > 0) along += (p[i] - p[i - 1]).magnitude;
+            for (int k = 0; k <= across; k++)
+            {
+                float off = width * ((float)k / across - 0.5f);
+                Vector2 q = p[i] + new Vector2(d.y, -d.x) * off;
+                to.At.Add(new Vector3(q.x, Ground(road, q.x, q.y) + above, q.y));
+                to.Uv.Add(new Vector2(off, along) / 3f);
+                if (i == 0 || k == 0) continue;
+                int v = first + i * (across + 1) + k, b = v - across - 1;
+                to.Triangles.AddRange(new[] { b - 1, v - 1, b, b, v - 1, v });
+            }
+        }
+    }
+
+    static void FillingStation(Transform root, HillRoad road, Vector2 at)
+    {
+        road.Locate(at.x, at.y, out int station, out _, out double off);
+        Vector2 a = road.Ahead(station);
+        float side = off > 0 ? 1f : -1f;
+        // Kept clear of the road, whatever the map point says
+        Vector2 p = Mathf.Abs((float)off) < 42f ? road.Middle(station) + new Vector2(a.y, -a.x) * side * 42f : at;
+        Vector3 u = new Vector3(a.x, 0f, a.y), v = new Vector3(a.y, 0f, -a.x) * side, middle = new Vector3(p.x, Ground(road, p.x, p.y) + 0.12f, p.y);
+        Faces3 apron = new Faces3(), white = new Faces3(), red = new Faces3(), dark = new Faces3();
+        var strip = new Vector2[19];
+        for (int i = 0; i < strip.Length; i++) strip[i] = p + a * (4f * (i - 9));
+        Drape(apron, road, strip, 42f, 0.14f);
+        Vector3 At(float x, float z) => middle + u * x + v * z;
+        float y = middle.y;
+        white.Box(At(0f, 0f), u, v, 13f, 7f, y + 5.2f, y + 6.0f, 10f);
+        red.Box(At(0f, 0f), u, v, 13.05f, 7.05f, y + 5.45f, y + 5.75f, 10f);
+        foreach (float x in new[] { -8f, 0f, 8f })
+        {
+            white.Box(At(x, 0f), u, v, 0.22f, 0.22f, y - 1f, y + 5.3f, 10f);
+            red.Box(At(x + 1.6f, 0f), u, v, 0.45f, 0.28f, y - 0.5f, y + 1.7f, 10f);
+            dark.Box(At(x + 1.6f, 0f), u, v, 0.40f, 0.30f, y + 1.0f, y + 1.45f, 10f);
+        }
+        white.Box(At(0f, 16f), u, v, 9f, 4f, y - 1f, y + 3.8f, 10f);
+        dark.Box(At(0f, 15.95f), u, v, 7.5f, 4f, y + 0.4f, y + 2.7f, 10f);
+        red.Box(At(-28f, -14f), u, v, 1.3f, 0.2f, y + 5.5f, y + 8f, 10f);
+        white.Box(At(-28f, -14f), u, v, 1.2f, 0.15f, y - 1f, y + 5.5f, 10f);
+        SaveMesh("Station apron", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/SideRoad.mat"), apron.At.ToArray(), apron.Uv.ToArray(), apron.Triangles, false);
+        white.Save("Station white", root, PaintIn(D100Generated, "StationWhite", new Color(0.82f, 0.82f, 0.80f), 0.4f));
+        red.Save("Station red", root, PaintIn(D100Generated, "StationRed", new Color(0.62f, 0.05f, 0.05f), 0.5f));
+        dark.Save("Station glass", root, PaintIn(D100Generated, "StationGlass", new Color(0.03f, 0.04f, 0.05f), 0.9f));
+    }
+
+    static void Signs(Transform root, HillRoad road, BinaryReader file)
+    {
+        int count = file.ReadInt32(), rows = (count + 3) / 4;
+        Faces3 plates = new Faces3(), steel = new Faces3();
+        for (int i = 0; i < count; i++)
+        {
+            int station = file.ReadInt32(), side = file.ReadInt32();
+            bool town = file.ReadInt32() == 1;
+            float w = town ? 1.9f : 1.25f, h = w / 2f, bottom = town ? 2.2f : 1.8f;
+            Vector3 foot = road.Beside(station, side * (road.HalfGap(station) + HillRoad.OuterRail + 0.9f + w));
+            Vector2 a = road.Ahead(station) * side;                  // direction of travel
+            Vector3 ahead = new Vector3(a.x, 0f, a.y), right = new Vector3(a.y, 0f, -a.x);
+            float y = foot.y + bottom, x0 = i % 4 / 4f, y1 = 1f - (float)(i / 4) / rows, y0 = y1 - 1f / rows;
+            Vector3 P(float x, float up) { Vector3 p = foot + right * x; p.y = y + up; return p; }
+            plates.Add(new[] { P(-w, 0f), P(-w, 2f * h), P(w, 2f * h), P(w, 0f) }, new[] { new Vector2(x0, y0), new Vector2(x0, y1), new Vector2(x0 + 0.25f, y1), new Vector2(x0 + 0.25f, y0) });
+            Vector3 back = foot + ahead * 0.05f;
+            steel.Box(back, right, ahead, w, 0.02f, y, y + 2f * h, 1f);
+            foreach (float x in new[] { -0.6f, 0.6f }) steel.Box(back + ahead * 0.06f + right * (x * w), right, ahead, 0.05f, 0.05f, foot.y - 2f, y + 2f * h, 1f);
+        }
+        const string path = D100Data + "/signs.png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        importer.maxTextureSize = 4096;
+        importer.anisoLevel = 16;
+        importer.npotScale = TextureImporterNPOTScale.None;
+        importer.textureCompression = TextureImporterCompression.CompressedHQ;
+        importer.SaveAndReimport();
+        Material m = PaintIn(D100Generated, "Signs", Color.white, 0.3f);
+        m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        SaveMesh("Signs", root, m, plates.At.ToArray(), plates.Uv.ToArray(), plates.Triangles, true);
+        steel.Save("Sign posts", root, PaintIn(D100Generated, "SignSteel", new Color(0.35f, 0.36f, 0.37f), 0.35f));
+    }
+}

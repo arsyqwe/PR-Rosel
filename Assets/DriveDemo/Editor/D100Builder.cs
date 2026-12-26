@@ -5,8 +5,8 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>D-100 state road from Yeniçağa towards Gerede: 6.8 km built from open map data (see Tools/d100).
-/// Real: road line, carriageway spacing, terrain, satellite colours, building outlines.
-/// From summer 2016 footage: guard rails, ripe fields, bushes. Estimated: lane and shoulder widths, markings, banking, trees.</summary>
+/// Real: road line, carriageway spacing, terrain, satellite colours, what stands beside the road (RoadsideBuilder).
+/// From summer 2016 footage: guard rails, ripe fields, bushes. Estimated: lane and shoulder widths, markings, banking.</summary>
 public static partial class DriveDemoScene
 {
     const string D100Data = "Assets/D100/Data", D100Generated = "Assets/D100/Generated";
@@ -37,16 +37,13 @@ public static partial class DriveDemoScene
 
         using var file = new BinaryReader(File.OpenRead(D100Data + "/scenery.bytes"));
         Material far = FarLand(root, file);
-        int count = file.ReadInt32();
-        var trees = new Vector3[count];                           // x, z, size
-        for (int i = 0; i < count; i++) trees[i] = new Vector3(file.ReadSingle(), file.ReadSingle(), file.ReadSingle());
-        NearLand(root, road, trees);
+        NearLand(root, road);
         Skirt(root, road, far);
-        Houses(root, road, file);
+        Roadside(root, road);
         Carriageways(root, road);
         Rails(root, road);
         Set(root.gameObject.AddComponent<RoadsideGrass>(), ("road", road), ("tuft", Cards(D100Generated + "/Tuft.asset", 3, 1f, 1f, 0f, 1f, 1f)),
-            ("material", Leafy(D100Generated, "DryGrass", "Grass.png", new Color(0.82f, 0.81f, 0.80f), 0.05f, 0.6f, 150f)));
+            ("material", Leafy(D100Generated, "DryGrass", "Grass.png", new Color(0.88f, 0.85f, 0.79f), 0.05f, 0.6f, 150f)));
     }
 
     static Texture2D Satellite(string name)
@@ -67,13 +64,14 @@ public static partial class DriveDemoScene
     {
         int columns = file.ReadInt32(), rows = file.ReadInt32();
         float x0 = file.ReadSingle(), z0 = file.ReadSingle(), cell = file.ReadSingle();
+        (farX, farZ, farCell, farHeight) = (x0, z0, cell, new float[rows, columns]);
         var vertices = new Vector3[columns * rows];
         var uv = new Vector2[columns * rows];
         for (int j = 0; j < rows; j++)
             for (int i = 0; i < columns; i++)
             {
                 var p = new Vector2(x0 + i * cell, z0 + j * cell);
-                float h = file.ReadSingle();
+                float h = farHeight[j, i] = file.ReadSingle();
                 bool hidden = Inside(p, 101f);                    // the rim stays level with the detailed terrain
                 vertices[j * columns + i] = new Vector3(p.x, hidden ? h - 30f : h - 1f, p.y);
                 uv[j * columns + i] = new Vector2((p.x - FarArea.x) / FarArea.width, (p.y - FarArea.y) / FarArea.height);
@@ -113,7 +111,7 @@ public static partial class DriveDemoScene
         SaveMesh("Skirt", root, m, at.ToArray(), uv.ToArray(), triangles, false);
     }
 
-    static void NearLand(Transform root, HillRoad road, Vector3[] trees)
+    static void NearLand(Transform root, HillRoad road)
     {
         const int n = 2049, a = 1024;
         var metres = new float[n, n];
@@ -135,14 +133,14 @@ public static partial class DriveDemoScene
 
         string path = D100Generated + "/NearLand.asset";
         AssetDatabase.DeleteAsset(path);
-        var land = new TerrainData { heightmapResolution = n, alphamapResolution = a, baseMapResolution = 1024 };
-        land.size = new Vector3(Near.width, high - low, Near.height);
-        AssetDatabase.CreateAsset(land, path);
-        land.SetHeights(0, 0, metres);
+        var ground = new TerrainData { heightmapResolution = n, alphamapResolution = a, baseMapResolution = 1024 };
+        ground.size = new Vector3(Near.width, high - low, Near.height);
+        AssetDatabase.CreateAsset(ground, path);
+        ground.SetHeights(0, 0, metres);
 
         // The satellite picture gives the colour (10 m per pixel), two fine textures mixed in give the detail near the car
         Texture2D picture = Satellite("near");
-        land.terrainLayers = new[]
+        ground.terrainLayers = new[]
         {
             Layer("Satellite", picture, new Vector2(Near.width, Near.height), new Color(0.95f, 0.90f, 0.72f)),
             Layer("Soil", Picture("Field.jpg"), Vector2.one * 3.1f, new Color(0.62f, 0.63f, 0.60f), Picture("FieldNormal.png", normal: true)),
@@ -160,33 +158,9 @@ public static partial class DriveDemoScene
                 mix[j, i, 2] = 0.28f * green;
                 mix[j, i, 3] = 0.32f;
             }
-        land.SetAlphamaps(0, 0, mix);
+        ground.SetAlphamaps(0, 0, mix);
 
-        land.treePrototypes = System.Array.ConvertAll(new[] { 0, 1, 2, 3, 4, 5 }, k => new TreePrototype { prefab = Tree(k, D100Generated) });
-        var bushes = new System.Random(8);                        // beside the road, 3 to 9 m behind the rail
-        var all = new List<Vector3>(trees);
-        for (int i = 2; i + 2 < road.Count; i++)
-            foreach (int side in new[] { -1, 1 })
-                if (bushes.NextDouble() < 0.35)
-                {
-                    Vector3 p = road.Beside(i, side * (road.HalfGap(i) + 9f + 6f * (float)bushes.NextDouble()));
-                    all.Add(                                      // negative size: a bush
-                        new Vector3(p.x, p.z, -0.5f - 0.7f * (float)bushes.NextDouble()));
-                }
-        trees = all.ToArray();
-        var stand = new TreeInstance[trees.Length];
-        for (int i = 0; i < trees.Length; i++)
-        {
-            float shade = 0.8f + 0.2f * Mathf.Repeat(trees[i].z * 37f, 1f);
-            stand[i] = new TreeInstance
-            {
-                position = new Vector3((trees[i].x - Near.x) / Near.width, 0f, (trees[i].y - Near.y) / Near.height), prototypeIndex = trees[i].z < 0f ? 5 : new[] { 3, 4, 0, 3, 4, 1, 3, 4, 2 }[i % 9],
-                widthScale = Mathf.Abs(trees[i].z), heightScale = Mathf.Abs(trees[i].z), rotation = trees[i].z * 50f, color = Color.white * shade, lightmapColor = Color.white
-            };
-        }
-        land.SetTreeInstances(stand, true);
-
-        GameObject o = Terrain.CreateTerrainGameObject(land);
+        GameObject o = Terrain.CreateTerrainGameObject(ground);
         o.name = "Near land";
         Object.DestroyImmediate(o.GetComponent<TerrainCollider>());
         o.transform.SetParent(root, false);
@@ -198,9 +172,8 @@ public static partial class DriveDemoScene
         terrain.drawInstanced = true;
         terrain.heightmapPixelError = 4f;
         terrain.basemapDistance = 20000f;                         // the simplified far material shows up white
-        terrain.treeDistance = 3000f;
-        terrain.treeBillboardDistance = 3000f;
-        EditorUtility.SetDirty(land);
+        land = terrain;
+        EditorUtility.SetDirty(ground);
     }
 
     static TerrainLayer Layer(string name, Texture2D texture, Vector2 size, Color tint, Texture2D normal = null)
@@ -214,9 +187,9 @@ public static partial class DriveDemoScene
         return layer;
     }
 
-    // Columns of Trees.png: fir, fir, pine, broad-leaved, broad-leaved, bush. Share of the column used, and height of the tree in m
+    // Columns of Trees.png: fir, fir, pine, broad-leaved, broad-leaved, bush, poplar. Share of the column used, and height of the tree in m
     static readonly (float wide, float high, float metres)[] Kinds =
-        { (0.68f, 0.988f, 15f), (0.895f, 0.988f, 13f), (0.748f, 0.988f, 11f), (0.953f, 0.511f, 7.5f), (0.953f, 0.318f, 6.5f), (0.953f, 0.316f, 2.4f) };
+        { (0.68f, 0.988f, 15f), (0.895f, 0.988f, 13f), (0.748f, 0.988f, 11f), (0.953f, 0.511f, 7.5f), (0.953f, 0.318f, 6.5f), (0.953f, 0.316f, 2.4f), (0.594f, 0.988f, 14f) };
 
     static GameObject Tree(int kind, string folder)
     {
@@ -230,42 +203,6 @@ public static partial class DriveDemoScene
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(o, $"{folder}/{name}.prefab");
         Object.DestroyImmediate(o);
         return prefab;
-    }
-
-    /// <summary>Real outlines; walls and a low red roof are stand-ins.</summary>
-    static void Houses(Transform root, HillRoad road, BinaryReader file)
-    {
-        var wall = (new List<Vector3>(), new List<int>());
-        var roof = (new List<Vector3>(), new List<int>());
-        int count = file.ReadInt32();
-        for (int h = 0; h < count; h++)
-        {
-            float tall = file.ReadSingle();
-            var p = new Vector2[file.ReadInt32()];
-            Vector2 middle = Vector2.zero;
-            float area = 0f, floor = float.MaxValue, top = float.MinValue;
-            for (int i = 0; i < p.Length; i++) p[i] = new Vector2(file.ReadSingle(), file.ReadSingle());
-            for (int i = 0; i < p.Length; i++)
-            {
-                Vector2 q = p[(i + 1) % p.Length];
-                middle += p[i] / p.Length;
-                area += p[i].x * q.y - q.x * p[i].y;
-                float y = (float)road.Height(p[i].x, p[i].y);
-                floor = Mathf.Min(floor, y - 0.5f);
-                top = Mathf.Max(top, y + tall);
-            }
-            if (area > 0f) System.Array.Reverse(p);               // clockwise from above
-            for (int i = 0; i < p.Length; i++)
-            {
-                Vector2 b = p[i], c = p[(i + 1) % p.Length];
-                Quad(wall, new Vector3(b.x, floor, b.y), new Vector3(c.x, floor, c.y), new Vector3(b.x, top, b.y), new Vector3(c.x, top, c.y));
-                int v = roof.Item1.Count;
-                roof.Item1.AddRange(new[] { new Vector3(b.x, top, b.y), new Vector3(c.x, top, c.y), new Vector3(middle.x, top + 1.6f, middle.y) });
-                roof.Item2.AddRange(new[] { v, v + 1, v + 2 });
-            }
-        }
-        SaveMesh("House walls", root, PaintIn(D100Generated, "Wall", new Color(0.78f, 0.74f, 0.66f), 0.05f), wall.Item1.ToArray(), null, wall.Item2, true);
-        SaveMesh("House roofs", root, PaintIn(D100Generated, "Roof", new Color(0.50f, 0.20f, 0.13f), 0.05f), roof.Item1.ToArray(), null, roof.Item2, true);
     }
 
     static void Quad((List<Vector3> at, List<int> triangles) m, Vector3 a, Vector3 b, Vector3 aTop, Vector3 bTop)
@@ -323,8 +260,8 @@ public static partial class DriveDemoScene
     /// Assumed to run without gaps; heights and post spacing are estimates.</summary>
     static void Rails(Transform root, HillRoad road)
     {
-        Material metal = PaintIn(D100Generated, "Steel", new Color(0.30f, 0.31f, 0.32f), 0.42f);
-        metal.SetFloat("_Metallic", 0.85f);
+        Material metal = PaintIn(D100Generated, "Steel", new Color(0.15f, 0.147f, 0.14f), 0.24f);
+        metal.SetFloat("_Metallic", 0.45f);
         metal.SetFloat("_Cull", 0f);                              // the rail is a single sheet, seen from both sides
         metal.doubleSidedGI = true;
         const int piece = 100;                                    // stations per mesh, so that hidden ones are not drawn

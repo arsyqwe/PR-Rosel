@@ -33,8 +33,9 @@ public static partial class DriveDemoScene
         RenderSettings.sun = sun;
         RenderSettings.skybox = box;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = above;
-        RenderSettings.ambientEquatorColor = level;
+        Color Softer(Color c) => Color.Lerp(c, Color.white * c.grayscale, 0.55f);      // light bounced off dry land is less blue than the sky
+        RenderSettings.ambientSkyColor = Softer(above) * 1.1f;
+        RenderSettings.ambientEquatorColor = Softer(level) * 1.1f;
         RenderSettings.ambientGroundColor = new Color(0.30f, 0.25f, 0.17f);
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
         RenderSettings.customReflectionTexture = SkyCube("SkyAndGround.hdr", readable: false);
@@ -122,9 +123,6 @@ public static partial class DriveDemoScene
         colour.contrast.Override(6f);
         colour.saturation.Override(4f);
         Add<Vignette>().intensity.Override(0.18f);
-        var blur = Add<MotionBlur>();
-        blur.intensity.Override(0.15f);
-        blur.quality.Override(MotionBlurQuality.Medium);
         EditorUtility.SetDirty(profile);
         return profile;
     }
