@@ -15,6 +15,7 @@ FIR, BROAD, BUSH, POPLAR = 0, 3, 5, 6
 # (from x, to x, side: 1 = beside the eastbound lane, plants per 10 m, (kind, share, lowest, highest in m) ...)
 GREEN = [(-2350, -2200, 1, 4, (BROAD, .5, 4, 8), (BUSH, .5, 1.5, 3)), (-1960, -1630, 1, 7, (BROAD, .45, 4, 8), (BUSH, .55, 1.2, 3)),
          (-1630, -1380, 1, 5, (BUSH, .8, 1, 2.6), (BROAD, .2, 4, 7)), (-1180, -900, 1, 7, (BROAD, .5, 4, 9), (BUSH, .5, 1.2, 3)),
+         (-4030, -3560, 1, 5, (FIR, .7, 4, 9), (BROAD, .2, 5, 9), (BUSH, .1, 1, 2.5)),       # in front of the works east of the town
          (-800, -300, 1, 2.5, (FIR, .8, 1.5, 5), (BUSH, .2, 1, 2)), (-60, 280, 1, 2.5, (FIR, .5, 1.5, 4), (BUSH, .5, 1, 2.5)),
          (-840, -700, 1, 9, (FIR, .85, 4, 9), (BROAD, .15, 4, 7)), (450, 640, 1, 9, (FIR, .9, 6, 11), (BUSH, .1, 1.5, 3)),
          (-2060, -1960, -1, 12, (FIR, .9, 8, 13), (BROAD, .1, 6, 9)), (2255, 2370, 1, 1.2, (BROAD, .8, 5, 8), (BUSH, .2, 1, 2)),

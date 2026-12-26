@@ -199,6 +199,7 @@ public static partial class DriveDemoScene
             float x = file.ReadSingle(), z = file.ReadSingle(), half = file.ReadSingle(), other = file.ReadSingle(), ux = file.ReadSingle(), uz = file.ReadSingle();
             all[k] = (new Vector3(x, 0f, z), Mathf.Max(1.2f, half), Mathf.Max(1.2f, other), new Vector3(ux, 0f, uz), file.ReadSingle(), (int)file.ReadSingle());
         }
+        PlanTown(all);
         var full = new Dictionary<Vector2Int, HouseParts>();
         yardHeight = p => Ground(road, p.x, p.z);
         int modelled = 0;
@@ -244,7 +245,7 @@ public static partial class DriveDemoScene
                     }
                     var key = new Vector2Int(Mathf.FloorToInt(middle.x / 500f), Mathf.FloorToInt(middle.z / 500f));
                     if (!full.TryGetValue(key, out HouseParts parts)) full[key] = parts = new HouseParts();
-                    Dwelling(parts, kind == Barn && 4f * l * w > 420f && !(middle.x < -4700f && middle.x > -6750f) ? Home.Stable : KindOf(middle, l, w, neighbours), middle, u, v, l, w, low, floor, road.Middle(station) is var m ? new Vector3(m.x, 0f, m.y) - middle : default, Free);
+                    Dwelling(parts, kind == Barn && 4f * l * w > 420f && !(middle.x < -4700f && middle.x > -6750f) ? Home.Stable : KindOf(middle, l, w, neighbours), middle, u, v, l, w, low, floor, road.Middle(station) is var m ? new Vector3(m.x, 0f, m.y) - middle : default, Free, InTown(middle) ? ToStreet(road, middle) : default);
                     modelled++;
                     continue;
                 }

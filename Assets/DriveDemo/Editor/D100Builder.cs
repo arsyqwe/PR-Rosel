@@ -47,6 +47,7 @@ public static partial class DriveDemoScene
         Kerbs(root, road);
         Furniture(root, road);
         Lawn(root, road);
+        Town(root, road);
     }
 
     static Texture2D Satellite(string file, bool colour)
@@ -206,6 +207,7 @@ public static partial class DriveDemoScene
         m.SetTexture("_Grass", Picture("Meadow.jpg"));
         m.SetTexture("_GrassNormal", Picture("MeadowNormal.png", normal: true));
         m.SetTexture("_Soil", Picture("Field.jpg"));
+        m.SetTexture("_Gravel", Picture("Gravel.jpg"));
         EditorUtility.SetDirty(m);
         return m;
     }
@@ -347,7 +349,7 @@ public static partial class DriveDemoScene
         mesh.SetTriangles(triangles, 0);
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
-        if (compress) MeshUtility.SetMeshCompression(mesh, ModelImporterMeshCompression.Medium);   // within about 1 cm
+        if (compress) MeshUtility.SetMeshCompression(mesh, ModelImporterMeshCompression.Low);   // Medium moves corners by 3 cm: panes sink into walls
         string path = $"{D100Generated}/{name}.asset";
         AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(mesh, path);

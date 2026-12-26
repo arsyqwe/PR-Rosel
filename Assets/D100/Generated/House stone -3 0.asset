@@ -30,7 +30,7 @@ Mesh:
   m_BonesAABB: []
   m_VariableBoneCountWeights:
     m_Data: 
-  m_MeshCompression: 2
+  m_MeshCompression: 1
   m_IsReadable: 1
   m_KeepVertices: 0
   m_KeepIndices: 0
@@ -103,20 +103,20 @@ Mesh:
       m_NumItems: 48
       m_Range: 1160.1146
       m_Start: -1009.256
-      m_Data: 0000ffff34ebb500fffff9e7b5000dfff9e700000dff34ebe7010dff9eeb9c020dff63e89c02ffff63e8e701ffff9eeb00000dff34ebe7010dff9eebe701ffff9eeb0000ffff34ebb500fffff9e79c02ffff63e89c020dff63e8b5000dfff9e7
-      m_BitSize: 16
+      m_Data: 0000f0ffff49b32eb500ffff6ff9e7520b300eff967f0e0000e3f09f34eb761e300efff5b98e9c02e3f02f64e8c829f0ffff42866ee701ffff5f9feb0000300eff49b36ee701e3f05f9feb761ef0fffff5b90e0000ffff9f34eb520bf0ffff967f8e9c02ffff2f64e8c829300eff42862eb500e3f06ff9e7
+      m_BitSize: 20
     m_UV:
       m_NumItems: 32
       m_Range: 4.9966235
       m_Start: -2.4983118
-      m_Data: 00407efe7ff9f9ffa11500805600005afd7f68f5ffe52700909f92065ab56568d596e5a7a4919f92467eb665f9d996a195a48156
-      m_BitSize: 13
+      m_Data: 000008e6e7ffff83f9f9ff7f0b5a0100c082560000b0a0d5ffff2d68f5ffff607e020020989faca4b1a015d5962d6845b5e5607eb29226989faba409e6e7d49683f939b5650b5aad92c68256
+      m_BitSize: 19
     m_Normals:
       m_NumItems: 32
       m_Range: 1.9537122
       m_Start: -0.9768561
-      m_Data: 0080008000800080ff80ff80ff80ff8064806480648064809b809b809b809b80
-      m_BitSize: 8
+      m_Data: 00000800800000080080ff03f83f80ff03f83f808f01f818808f01f8188070020827807002082780
+      m_BitSize: 10
     m_Tangents:
       m_NumItems: 0
       m_Range: 0

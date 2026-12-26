@@ -13,6 +13,7 @@ Shader "Rosel/Land"
         _Grass("Grass", 2D) = "gray" {}
         [Normal] _GrassNormal("Grass normals", 2D) = "bump" {}
         _Soil("Soil and stubble", 2D) = "gray" {}
+        _Gravel("Gravel and yards", 2D) = "gray" {}
         _Tint("Tint", Color) = (1, 1, 1, 1)
     }
     SubShader
@@ -22,7 +23,7 @@ Shader "Rosel/Land"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-        TEXTURE2D(_NearMap); TEXTURE2D(_NearCover); TEXTURE2D(_FarMap); TEXTURE2D(_FarCover); TEXTURE2D(_Grass); TEXTURE2D(_GrassNormal); TEXTURE2D(_Soil);
+        TEXTURE2D(_NearMap); TEXTURE2D(_NearCover); TEXTURE2D(_FarMap); TEXTURE2D(_FarCover); TEXTURE2D(_Grass); TEXTURE2D(_GrassNormal); TEXTURE2D(_Soil); TEXTURE2D(_Gravel);
         SAMPLER(sampler_NearMap); SAMPLER(sampler_Grass);
         CBUFFER_START(UnityPerMaterial)
             float4 _NearArea, _FarArea;
@@ -79,7 +80,7 @@ Shader "Rosel/Land"
                 float2 rim = min(n, 1 - n) * _NearArea.zw;
                 half inside = saturate(min(rim.x, rim.y) / 120);
                 half3 land = lerp(SAMPLE_TEXTURE2D(_FarMap, sampler_NearMap, f).rgb, SAMPLE_TEXTURE2D(_NearMap, sampler_NearMap, n).rgb, inside);
-                half3 cover = lerp(SAMPLE_TEXTURE2D(_FarCover, sampler_NearMap, f).rgb, SAMPLE_TEXTURE2D(_NearCover, sampler_NearMap, n).rgb, inside);
+                half4 cover = lerp(SAMPLE_TEXTURE2D(_FarCover, sampler_NearMap, f), SAMPLE_TEXTURE2D(_NearCover, sampler_NearMap, n), inside);     // alpha 0: paved or trodden
 
                 // Three sizes of the same pictures, turned against each other, so that no tile shows
                 float2 a = p / 5.3, b = float2(0.8 * p.x + 0.6 * p.y, 0.8 * p.y - 0.6 * p.x) / 37, c = float2(0.6 * p.x - 0.8 * p.y, 0.6 * p.y + 0.8 * p.x) / 230;
@@ -88,8 +89,12 @@ Shader "Rosel/Land"
                     * lerp(1, Detail(TEXTURE2D_ARGS(_Grass, sampler_Grass), b), 0.30 * mid) * lerp(1, Detail(TEXTURE2D_ARGS(_Grass, sampler_Grass), c), 0.35);
                 half3 soil = lerp(1, Detail(TEXTURE2D_ARGS(_Soil, sampler_Grass), a * 1.7), 0.35 + 0.65 * close)
                     * lerp(1, Detail(TEXTURE2D_ARGS(_Soil, sampler_Grass), b), 0.6 * mid) * lerp(1, Detail(TEXTURE2D_ARGS(_Grass, sampler_Grass), c), 0.5);
-                half3 albedo = land * lerp(grass, soil, cover.g);
+                half3 gravel = lerp(1, Detail(TEXTURE2D_ARGS(_Gravel, sampler_Grass), a * 1.9), 0.25 + 0.75 * close) * lerp(1, Detail(TEXTURE2D_ARGS(_Gravel, sampler_Grass), b), 0.4 * mid);
+                half trodden = smoothstep(0.25, 0.6, 1 - cover.a + 0.3 * (Noise(p / 3.7) - 0.5));
+                half3 albedo = land * lerp(lerp(grass, soil, cover.g), gravel, trodden);
                 albedo *= 0.80 + 0.40 * Noise(p / 61) * Noise(p / 17 + 9) * 2;
+
+                half3 tint = lerp(_Tint.rgb, 0.80, trodden);                 // only what grows is greener in June
 
                 // Rows of the crop, until they get finer than a pixel
                 float turn = cover.b * 3.14159265, across = dot(p, float2(cos(turn), -sin(turn)));
@@ -114,7 +119,7 @@ Shader "Rosel/Land"
                     sky *= SampleAmbientOcclusion(GetNormalizedScreenSpaceUV(i.clip));
                 #endif
                 half3 light = sky + sun.color * sun.shadowAttenuation * saturate(dot(normal, sun.direction));
-                return half4(MixFog(albedo * _Tint.rgb * light, i.fog), 1);
+                return half4(MixFog(albedo * tint * light, i.fog), 1);
             }
             ENDHLSL
         }

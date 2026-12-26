@@ -30,7 +30,12 @@ Copernicus data. Both sources lie in the same place (no shift). Now the road fol
 
 Yeniçağa: place, size and direction of the buildings, streets, mosques, filling stations, outline of the lake and the towers of the high voltage lines are
 real. Estimated: kind and storeys of the buildings, kerbs along the road through the town, the narrow median, ground between the houses. No pictures of the
-town were used, so shops, the look of single buildings and their colours are not those of the real place.
+inside of the town were at hand, so the look of single buildings and their colours are not those of the real place.
+
+Between the houses (`TownBuilder.cs`, `town.py`): which ground is paved or trodden comes from the satellite picture (grey or brown instead of green, 10 m per
+pixel). Fourteen shops and offices carry their real name near their real place (OpenStreetMap), in plain letters without logos. Estimated: all other shops and
+their signs, footways, yards, garden walls, sheds, poles with wires, parked cars (no particular make). Pines in front of the works east of the town were seen in
+street level pictures. All of it is only drawn: the car drives through walls and parked cars.
 
 Houses (`HouseBuilder.cs`): about 1560 of the 8817 buildings lie within 650 m of the road and are modelled, the others are simple. Place, size and direction come
 from the map. The kinds follow what stands along this road (long whitewashed houses of one storey, white houses of two storeys with balconies and wide

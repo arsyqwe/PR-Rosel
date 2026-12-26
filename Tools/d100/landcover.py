@@ -82,8 +82,19 @@ def build(raw, out, near, far, dem, line, height, settled=()):
         yards = (cv2.GaussianBlur(yards, (0, 0), 8 / metres) * np.clip(0.45 + 0.9 * blots, 0, 1.1) * (1 - 0.7 * mask[..., 0]))[..., None]
         colour = colour * (1 - yards) + np.array([0.50, 0.46, 0.40], np.float32) * yards
         mask[..., 1] *= 1 - np.minimum(1, 1.5 * yards[..., 0])                      # no rows of crops there
+        # Paved or trodden ground in and around the built-up land: where the satellite sees grey or brown instead of green
+        around = cv2.GaussianBlur(cv2.dilate((yards[..., 0] > 0.05).astype(np.uint8), np.ones((2 * int(70 / metres) + 1,) * 2, np.uint8)).astype(np.float32), (0, 0), 12 / metres)
+        seen_ = cv2.GaussianBlur(picture, (0, 0), 4 / metres)[..., ::-1].astype(np.float32) / 255
+        light = seen_.mean(axis=2)
+        ramp = lambda v, lo, hi: np.clip((v - lo) / (hi - lo), 0, 1)  # noqa: E731
+        bare = around * ramp((seen_[..., 0] - seen_[..., 1]) / (light + 0.05), -0.02, 0.10) * ramp(light, 0.22, 0.36) * (1 - mask[..., 0])
+        bare = np.clip(bare * (0.75 + 0.5 * blots), 0, 1)[..., None]
+        brown = ramp((seen_[..., 0] - seen_[..., 2]) / (light + 0.05), 0.20, 0.75)[..., None]
+        floor = np.array([0.49, 0.48, 0.46], np.float32) * (1 - brown) + np.array([0.52, 0.47, 0.40], np.float32) * brown
+        colour = colour * (1 - bare) + floor * np.clip(0.75 + 0.6 * light, 0.8, 1.2)[..., None] * bare
+        mask = np.dstack([mask, 1 - bare[..., 0]])                                   # fourth channel: 0 = no grass
         cv2.imwrite(str(out / f"{name}.jpg"), (colour[..., ::-1] * 255).round().astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 93])
-        cv2.imwrite(str(out / f"{name}_cover.png"), (mask[..., ::-1] * 255).round().astype(np.uint8))
+        cv2.imwrite(str(out / f"{name}_cover.png"), (mask[..., [2, 1, 0, 3]] * 255).round().astype(np.uint8))
         masks[name] = mask[..., 0]
 
     random = np.random.default_rng(12)

@@ -72,12 +72,13 @@ public static partial class DriveDemoScene
     }
 
     /// <summary>One building in full. toRoad: which way the road lies; free: whether a point is clear of roads and other buildings.</summary>
-    static void Dwelling(HouseParts to, Home kind, Vector3 middle, Vector3 u, Vector3 v, float l, float w, float low, float floor, Vector3 toRoad, System.Func<Vector3, bool> free)
+    static void Dwelling(HouseParts to, Home kind, Vector3 middle, Vector3 u, Vector3 v, float l, float w, float low, float floor, Vector3 toRoad, System.Func<Vector3, bool> free, Vector3 toStreet = default)
     {
         System.Random random = At(middle);
         float R(float a, float b) => a + (b - a) * (float)random.NextDouble();
         bool Chance(float share) => random.NextDouble() < share;
-        if (Vector3.Dot(v, toRoad) < 0f) { v = -v; u = -u; }             // the front looks at the road
+        if (Vector3.Dot(v, toStreet == default ? toRoad : toStreet) < 0f) { v = -v; u = -u; }             // the front looks at the street
+        bool shop = toStreet != default && IsShop(kind, middle, toStreet, w);
         int storeys = kind == Home.Block ? (Chance(0.6f) ? 3 : 4) : kind == Home.Two || kind == Home.Timber ? 2 : 1;
         const float storey = 2.85f;
         float eaves = floor + storeys * storey + (kind == Home.Long ? 0.15f : 0f);
@@ -108,14 +109,14 @@ public static partial class DriveDemoScene
         void Window(int side, float t, float half, float bottom, float top, bool upper)
         {
             Faces3 pane = Chance(0.55f) ? to.Curtains : to.Glass, frame = kind == Home.Timber ? to.Beams : to.Frames;
-            On(pane, side, t, half, bottom, top, -0.05f, 0.012f, upper);
+            On(pane, side, t, half, bottom, top, -0.05f, 0.03f, upper);         // the stored mesh is only good to 1 cm
             if (toRoad.sqrMagnitude > 300f * 300f) return;                     // the frame is thinner than a pixel from the road
             const float bar = 0.045f;
-            On(frame, side, t - half, bar, bottom - bar, top + bar, 0f, 0.035f, upper);
-            On(frame, side, t + half, bar, bottom - bar, top + bar, 0f, 0.035f, upper);
-            On(frame, side, t, bar, bottom, top, 0f, 0.03f, upper);
-            On(frame, side, t, half + bar, top - bar, top + bar, 0f, 0.035f, upper);
-            On(frame, side, t, half + bar, bottom - bar, bottom + bar, 0f, 0.035f, upper);
+            On(frame, side, t - half, bar, bottom - bar, top + bar, 0f, 0.06f, upper);
+            On(frame, side, t + half, bar, bottom - bar, top + bar, 0f, 0.06f, upper);
+            On(frame, side, t, bar, bottom, top, 0f, 0.055f, upper);
+            On(frame, side, t, half + bar, top - bar, top + bar, 0f, 0.06f, upper);
+            On(frame, side, t, half + bar, bottom - bar, bottom + bar, 0f, 0.06f, upper);
             On(kind == Home.Timber ? to.Beams : to.Plinth, side, t, half + 0.14f, bottom - 0.12f, bottom - 0.05f, 0f, 0.10f, upper);
         }
         void Fence(float a0, float a1, float b, bool along, float y, Faces3 f, float high)   // posts between two rails
@@ -164,6 +165,7 @@ public static partial class DriveDemoScene
                     for (int b = 0; b < n; b++)
                     {
                         float t = -reach + 2f * reach * (b + 0.5f) / n;
+                        if (shop && side == 0 && s == 0) continue;
                         if (side == 0 && s == 0 && b == doorBay)
                         {
                             On(to.Doors, 0, t, 0.52f, floor, floor + 2.1f, 0f, 0.05f, false);
@@ -184,6 +186,9 @@ public static partial class DriveDemoScene
             On(to.Doors, 0, 0f, Mathf.Min(1.3f, 0.6f * l), floor, floor + 2.2f, 0f, 0.04f);
             On(to.Glass, 0, 0.7f * l, 0.25f, floor + 1.5f, floor + 1.9f, 0f, 0.02f);
         }
+
+        if (shop) ShopFront(to, middle, u, v, l, w, floor, low);
+        if (toStreet != default) standing.Add(new Standing { Middle = middle, U = u, V = v, L = l, W = w, Shop = shop, Timber = timber });
 
         // --- timber frame: posts, rails and slanting braces, flush with the plaster
         if (timber)
@@ -298,7 +303,7 @@ public static partial class DriveDemoScene
         foreach (int sign in new[] { -1, 1 }) if (!timber) Block(to.Frames, sign * (l - 0.12f), w + 0.06f, 0.045f, 0.045f, low, eaves - 0.1f);
 
         // --- garden wall towards the road
-        if (kind == Home.Block || Chance(0.4f)) return;
+        if (toStreet != default || kind == Home.Block || Chance(0.4f)) return;     // the town has its own
         Faces3 bound = Chance(0.5f) ? to.Stone : to.Plinth;
         float yard = w + R(4.5f, 7f), gate = -l + 2f * l * (doorBay + 0.5f) / bays;
         for (float a = -l - 2f; a < l + 2f; a += 1.6f)

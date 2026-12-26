@@ -13,6 +13,7 @@ import subprocess
 import numpy as np
 
 import observed
+import town
 
 BUILDINGS = ("https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Turkey/"
              "quadkey=122101101/part-00014-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz")
@@ -290,6 +291,7 @@ def build(raw, out, line, half_gap, near, to_plane):
             f.write(struct.pack("<iii", tarmac, one_way, len(p)) + np.c_[p, half].astype("<f4").tobytes())
         f.write(observed.rails(line).tobytes())
     observed.draw_boards(out / "boards.png")
+    town.build(out)
 
 
 def side_road(p, width, tarmac, one_way, line, half_gap, inside):
