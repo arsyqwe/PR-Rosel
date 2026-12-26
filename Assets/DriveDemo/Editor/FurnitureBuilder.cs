@@ -119,7 +119,7 @@ public static partial class DriveDemoScene
         rock.color = new Color(1f, 0.98f, 0.95f);
         stone.Save("Stone wall", root, rock);
         Material grass = Scanned(D100Generated, "Bank", "Meadow.jpg", "MeadowNormal.png", 0.03f);
-        grass.color = new Color(0.62f, 0.60f, 0.48f);
+        grass.color = new Color(0.55f, 0.51f, 0.45f);
         bank.Save("Bank", root, grass);
         layby.Save("Layby", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/SideRoad.mat"));
     }

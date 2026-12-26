@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 /// <summary>Modelled trees, grass and stones from Art/Plants.bytes and Art/Grass.bytes (made by Tools/art/build_plants.py from CC0 models).</summary>
 public static partial class DriveDemoScene
 {
-    static readonly Color LeafTint = new Color(1.0f, 1.05f, 0.85f);
+    static readonly Color LeafTint = new Color(0.94f, 0.92f, 0.82f);
 
     /// <summary>One plant or stone: positions, normals, picture coordinates, shade and height; parts become submeshes.</summary>
     static Mesh ReadPlant(BinaryReader file, string name, int parts, Vector3 scale)
@@ -88,8 +88,15 @@ public static partial class DriveDemoScene
         stone.mainTexture = Picture("Stones.jpg");
         stone.enableInstancing = true;
         var tint = new Color(1.05f, 1.15f, 0.85f);
+        Material blades = Modelled("Blades", "Blades.png", tint, 0.05f, 0.7f), cards = Leafy(D100Generated, "GrassFar", "Grass.png", new Color(0.95f, 1.05f, 0.75f), 0.05f, 0.6f, 150f);
+        foreach (Material m in new[] { blades, cards })
+        {
+            m.SetTexture("_LandMap", Satellite("near.jpg", true));
+            m.SetVector("_LandArea", new Vector4(Near.x, Near.y, Near.width, Near.height));
+            m.SetColor("_LandMean", new Color(0.42f, 0.47f, 0.25f));
+        }
         Set(root.gameObject.AddComponent<RoadsideGrass>(), ("road", road), ("tuft", Cards(D100Generated + "/Tuft.asset", 3, 1f, 1f, 0f, 1f, 1f)),
-            ("material", Leafy(D100Generated, "GrassFar", "Grass.png", new Color(0.95f, 1.05f, 0.75f), 0.05f, 0.6f, 150f)), ("patches", patches),
-            ("blades", Modelled("Blades", "Blades.png", tint, 0.05f, 0.7f)), ("stones", stones), ("stone", stone));
+            ("material", cards), ("patches", patches),
+            ("blades", blades), ("stones", stones), ("stone", stone));
     }
 }

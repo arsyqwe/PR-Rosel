@@ -9,7 +9,7 @@ fetches the data and writes the input files; the menu *Rosel > Build D-100 Scene
 | Microsoft Global ML Building Footprints | place, size and direction of 7000 buildings | ODbL |
 | High Resolution Canopy Height Maps by Meta and World Resources Institute (2024) | place and height of trees | CC BY 4.0 |
 | NASA SRTM, from AWS Terrain Tiles | height of land and road | public domain |
-| Sentinel-2 cloudless 2016 by EOX (s2maps.eu), contains modified Copernicus Sentinel data | colour of the land | CC BY 4.0 |
+| Sentinel-2 cloudless 2016 by EOX (s2maps.eu), contains modified Copernicus Sentinel data | parcels, brightness and forest of the land; `landcover.py` puts early summer colours on them (estimated) and plants the forest that can be seen from the road | CC BY 4.0 |
 
 Look of the road: `observed.py` lists where steel rails, concrete barriers, the stone wall, kerbs and planting stand; `FurnitureBuilder.cs` places lamps,
 the board bridge, boards, warning signs, traffic lights, shelters, the concrete works and marker posts. All of this was noted by eye from street level
@@ -26,4 +26,4 @@ station, which is moved clear of the road. SRTM is off by a few metres, so the r
 and dips are missing. Side roads join as mapped (shape and place real; widths, wider mouths, markings, stop signs and the way into the filling station
 estimated). The underpass at the middle of the section is missing: its road ends at the slope. No overpass crosses this section on the map.
 
-The first download of the tree heights needs `rasterio`; everything else needs numpy and Pillow.
+The first download of the tree heights needs `rasterio`; everything else needs numpy, opencv-python and Pillow.

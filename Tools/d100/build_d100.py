@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+import landcover
 import scenery
 
 LAT0, LON0 = 40.78, 32.10                       # world origin; x = east, z = north (m)
@@ -162,9 +163,8 @@ def main():
         f.write(np.c_[line, height - base, grade, half_gap, cross_east, cross_west].astype("<f4").tobytes())
         f.write(grid(NEAR, 20.0, 20.0))
     with open(out / "scenery.bytes", "wb") as f:
-        f.write(grid(FAR, 100.0, 60.0))
-    for name in ("near.jpg", "far.jpg"):
-        (out / name).write_bytes((raw / name).read_bytes())
+        f.write(grid(FAR, 50.0, 35.0))
+    landcover.build(raw, out, NEAR, FAR, dem, line, height)
 
 
 if __name__ == "__main__":

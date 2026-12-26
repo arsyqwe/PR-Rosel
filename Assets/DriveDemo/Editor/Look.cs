@@ -40,9 +40,9 @@ public static partial class DriveDemoScene
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
         RenderSettings.customReflectionTexture = SkyCube("SkyAndGround.hdr", readable: false);
         RenderSettings.fog = true;                              // haze: takes on the colour of the sky low down
-        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogMode = FogMode.Exponential;
         RenderSettings.fogColor = Color.Lerp(level, above, 0.35f);
-        RenderSettings.fogDensity = 2.2f / view;
+        RenderSettings.fogDensity = 2.3f / view;
         Debug.Log($"Sky: sun {Mathf.Asin(toSun.y) * Mathf.Rad2Deg:0} deg high at {Mathf.Atan2(toSun.x, toSun.z) * Mathf.Rad2Deg:0} deg from north, light from above {above}, from the side {level}");
 
         var volume = new GameObject("Camera effects").AddComponent<Volume>();
@@ -122,7 +122,7 @@ public static partial class DriveDemoScene
         var colour = Add<ColorAdjustments>();
         colour.postExposure.Override(0.25f);
         colour.contrast.Override(8f);
-        colour.saturation.Override(12f);
+        colour.saturation.Override(2f);
         Add<Vignette>().intensity.Override(0.18f);
         EditorUtility.SetDirty(profile);
         return profile;

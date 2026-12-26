@@ -48,15 +48,15 @@ public static partial class DriveDemoScene
         Lawn(root, road);
     }
 
-    static Texture2D Satellite(string name)
+    static Texture2D Satellite(string file, bool colour)
     {
-        string path = $"{D100Data}/{name}.jpg";
+        string path = $"{D100Data}/{file}";
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         importer.maxTextureSize = 4096;
         importer.npotScale = TextureImporterNPOTScale.None;
-        importer.wrapMode = TextureWrapMode.Repeat;              // the terrain shader uses the first layer's setting for all layers
+        importer.wrapMode = TextureWrapMode.Clamp;
+        importer.sRGBTexture = colour;
         importer.anisoLevel = 8;
-        importer.isReadable = true;
         importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
@@ -88,8 +88,7 @@ public static partial class DriveDemoScene
                 if (Inside(Flat(vertices[v]), 205f) && Inside(Flat(vertices[v + columns + 1]), 205f)) continue;
                 triangles.AddRange(new[] { v, v + columns, v + 1, v + 1, v + columns, v + columns + 1 });
             }
-        Material m = PaintIn(D100Generated, "FarLand", new Color(0.80f, 0.86f, 0.66f), 0f);
-        m.mainTexture = Satellite("far");
+        Material m = Land();
         SaveMesh("Far land", root, m, vertices, uv, triangles, false);
         return m;
     }
@@ -115,7 +114,7 @@ public static partial class DriveDemoScene
 
     static void NearLand(Transform root, HillRoad road)
     {
-        const int n = 2049, a = 1024;
+        const int n = 2049;
         var metres = new float[n, n];
         float low = float.MaxValue, high = float.MinValue;
         for (int j = 0; j < n; j++)
@@ -136,32 +135,10 @@ public static partial class DriveDemoScene
 
         string path = D100Generated + "/NearLand.asset";
         AssetDatabase.DeleteAsset(path);
-        var ground = new TerrainData { heightmapResolution = n, alphamapResolution = a, baseMapResolution = 1024 };
+        var ground = new TerrainData { heightmapResolution = n, alphamapResolution = 16, baseMapResolution = 16 };
         ground.size = new Vector3(Near.width, high - low, Near.height);
         AssetDatabase.CreateAsset(ground, path);
         ground.SetHeights(0, 0, metres);
-
-        // The satellite picture gives the colour (10 m per pixel), two fine textures mixed in give the detail near the car
-        Texture2D picture = Satellite("near");
-        ground.terrainLayers = new[]
-        {
-            Layer("Satellite", picture, new Vector2(Near.width, Near.height), new Color(0.46f, 0.53f, 0.37f)),
-            Layer("Soil", Picture("Field.jpg"), Vector2.one * 3.1f, new Color(0.46f, 0.58f, 0.36f), Picture("FieldNormal.png", normal: true)),
-            Layer("Grass", Picture("Meadow.jpg"), Vector2.one * 7f, new Color(0.56f, 0.52f, 0.44f), Picture("MeadowNormal.png", normal: true)),
-            Layer("Stubble", Picture("Stubble.jpg"), Vector2.one * 41f, new Color(0.52f, 0.58f, 0.40f), Picture("StubbleNormal.png", normal: true))
-        };
-        var mix = new float[a, a, 4];
-        for (int j = 0; j < a; j++)
-            for (int i = 0; i < a; i++)
-            {
-                Color c = picture.GetPixelBilinear((i + 0.5f) / a, (j + 0.5f) / a);
-                float green = Mathf.Clamp01(0.5f + 12f * (c.g - c.r));
-                mix[j, i, 0] = 0.38f;
-                mix[j, i, 1] = 0.12f * (1f - green);
-                mix[j, i, 2] = 0.38f + 0.12f * green;
-                mix[j, i, 3] = 0.12f;
-            }
-        ground.SetAlphamaps(0, 0, mix);
 
         GameObject o = Terrain.CreateTerrainGameObject(ground);
         o.name = "Near land";
@@ -169,25 +146,33 @@ public static partial class DriveDemoScene
         o.transform.SetParent(root, false);
         o.transform.position = new Vector3(Near.x, low, Near.y);
         var terrain = o.GetComponent<Terrain>();
-        terrain.materialTemplate = new Material(Shader.Find("Universal Render Pipeline/Terrain/Lit"));
-        AssetDatabase.DeleteAsset(D100Generated + "/Land.mat");
-        AssetDatabase.CreateAsset(terrain.materialTemplate, D100Generated + "/Land.mat");
-        terrain.drawInstanced = true;
+        terrain.materialTemplate = Land();
+        terrain.drawInstanced = false;                            // Rosel/Land is a plain shader
         terrain.heightmapPixelError = 4f;
         terrain.basemapDistance = 20000f;                         // the simplified far material shows up white
         land = terrain;
         EditorUtility.SetDirty(ground);
     }
 
-    static TerrainLayer Layer(string name, Texture2D texture, Vector2 size, Color tint, Texture2D normal = null)
+    /// <summary>One material for the terrain and the hills around it.</summary>
+    static Material Land()
     {
-        string path = $"{D100Generated}/{name}.terrainlayer";
-        AssetDatabase.DeleteAsset(path);
-        var layer = new TerrainLayer { diffuseTexture = texture, normalMapTexture = normal, tileSize = size,
-            smoothness = 0f, smoothnessSource = TerrainLayerSmoothnessSource.Constant,       // else opaque pictures shine like a mirror
-            diffuseRemapMax = new Vector4(tint.r, tint.g, tint.b, 1f) };
-        AssetDatabase.CreateAsset(layer, path);
-        return layer;
+        string path = D100Generated + "/Land.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null) AssetDatabase.CreateAsset(m = new Material(Shader.Find("Rosel/Land")), path);
+        m.shader = Shader.Find("Rosel/Land");
+        foreach (var (name, area) in new[] { ("Near", Near), ("Far", FarArea) })
+        {
+            m.SetTexture($"_{name}Map", Satellite(name.ToLowerInvariant() + ".jpg", true));
+            m.SetTexture($"_{name}Cover", Satellite(name.ToLowerInvariant() + "_cover.png", false));
+            m.SetVector($"_{name}Area", new Vector4(area.x, area.y, area.width, area.height));
+        }
+        m.SetColor("_Tint", new Color(0.90f, 0.87f, 0.85f));
+        m.SetTexture("_Grass", Picture("Meadow.jpg"));
+        m.SetTexture("_GrassNormal", Picture("MeadowNormal.png", normal: true));
+        m.SetTexture("_Soil", Picture("Field.jpg"));
+        EditorUtility.SetDirty(m);
+        return m;
     }
 
     // Columns of Trees.png (see Tools/art/build_plants.py): fir, fir, fir, broad-leaved, broad-leaved, bush, poplar. Share of the column used, and height of the tree in m
@@ -223,7 +208,7 @@ public static partial class DriveDemoScene
         Material median = Scanned(D100Generated, "Median", "Meadow.jpg", "MeadowNormal.png", 0.05f);
         tarmac.color = new Color(0.74f, 0.74f, 0.75f);
         verge.color = new Color(0.78f, 0.78f, 0.76f);
-        median.color = new Color(0.58f, 0.58f, 0.50f);
+        median.color = new Color(0.56f, 0.52f, 0.46f);
         Material sand = Scanned(D100Generated, "Sand", "Gravel.jpg", "GravelNormal.png", 0.05f);
         sand.color = new Color(0.86f, 0.83f, 0.78f);
         for (int from = 0, to; from < road.Count - 1; from = to)      // soil and grass between kerbs, sand between rails

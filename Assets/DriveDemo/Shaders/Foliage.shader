@@ -9,6 +9,9 @@ Shader "Rosel/Foliage"
         _Sway("Wind sway at 1 m height (m)", Float) = 0.02
         _Through("Light through the leaves", Range(0, 1)) = 0.5
         _Baked("1: many plants in one mesh, 2: one modelled plant; shade and height above the root in the second coordinates", Float) = 0
+        _LandMap("Colour of the land, for grass", 2D) = "white" {}
+        _LandArea("Area of the land map: x, z, width, height (m); width 0 = off", Vector) = (0, 0, 0, 0)
+        _LandMean("Mean colour of the picture", Color) = (0.2, 0.25, 0.1, 1)
         _FadeEnd("Shrinks to nothing at this distance (m), 0 = never", Float) = 0
     }
     SubShader
@@ -19,10 +22,11 @@ Shader "Rosel/Foliage"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_LandMap); SAMPLER(sampler_LandMap);
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
-            half4 _BaseColor;
+            half4 _BaseColor, _LandMean;
+            float4 _LandArea;
             half _Cutoff, _Through;
             float _Sway, _FadeEnd, _Baked;
         CBUFFER_END
@@ -95,6 +99,12 @@ Shader "Rosel/Foliage"
                 c.a = saturate((c.a - _Cutoff) / max(fwidth(c.a), 0.001) + 0.5);
                 clip(c.a - 0.05);
                 half3 albedo = c.rgb * i.shadeAndFog.x;
+                if (_LandArea.z > 0)                              // far grass melts into the ground below it
+                {
+                    half3 land = SAMPLE_TEXTURE2D_LOD(_LandMap, sampler_LandMap, (i.world.xz - _LandArea.xy) / _LandArea.zw, 0).rgb;
+                    half3 same = land * 0.78 * lerp(0.7, 1.15, saturate(dot(c.rgb, 1) / dot(_LandMean.rgb, 1) - 0.5));
+                    albedo = lerp(albedo, same, 0.45 + 0.5 * saturate(distance(i.world, _WorldSpaceCameraPos) / 60));
+                }
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half3 n = normalize(i.normal), view = GetWorldSpaceNormalizeViewDir(i.world);
                 half facing = saturate(dot(n, sun.direction) * 0.6 + 0.4);

@@ -58,17 +58,24 @@ public static partial class DriveDemoScene
                     trees.Add(new Vector4(p.x, p.z, 0.8f + 1.5f * (float)random.NextDouble(), BushKind));
                 }
 
+        int real = trees.Count;
+        using (var hills = new BinaryReader(File.OpenRead(D100Data + "/farforest.bytes")))      // forest on the hills around, as far as it can be seen
+            for (int n = hills.ReadInt32(); n > 0; n--) trees.Add(new Vector4(hills.ReadSingle(), hills.ReadSingle(), hills.ReadSingle(), hills.ReadSingle()));
+
         var chunks = new Dictionary<Vector2Int, Leaves>();
+        int index = 0;
         var close = new List<float>();                            // for the TreeField; the others become cards in fixed meshes
         foreach (Vector4 t in trees)
         {
+            bool hill = index++ >= real;
             road.Locate(t.x, t.y, out _, out _, out double aside);
-            if (Mathf.Abs((float)aside) < 260f)
+            if (!hill && Mathf.Abs((float)aside) < 260f)
             {
                 close.AddRange(new[] { t.x, Ground(road, t.x, t.y) - 0.02f * t.z, t.y, t.z * (0.9f + 0.2f * (float)random.NextDouble()), t.w, 360f * (float)random.NextDouble() });
                 continue;
             }
-            var key = new Vector2Int(Mathf.FloorToInt(t.x / 500f), Mathf.FloorToInt(t.y / 500f));
+            float cell = hill ? 2500f : 500f;
+            var key = new Vector2Int(Mathf.FloorToInt(t.x / cell) + (hill ? 1000 : 0), Mathf.FloorToInt(t.y / cell));
             if (!chunks.TryGetValue(key, out Leaves m)) chunks[key] = m = new Leaves();
             int kind = (int)t.w;
             (float wide, float high, _) = Kinds[kind];
@@ -76,7 +83,9 @@ public static partial class DriveDemoScene
             float width = t.z * 0.5f * wide / high * (0.9f + 0.3f * (float)random.NextDouble()), turn = 180f * (float)random.NextDouble();
             var foot = new Vector3(t.x, Ground(road, t.x, t.y) - 0.1f, t.y);
             road.Locate(t.x, t.y, out _, out _, out double off);
-            int cards = Mathf.Abs((float)off) < 250f ? 3 : 2;
+            int cards = hill ? 1 : Mathf.Abs((float)off) < 250f ? 3 : 2;
+            if (hill) turn = Mathf.Atan2(t.x - Mathf.Clamp(t.x, Near.xMin, Near.xMax), t.y - 200f) * Mathf.Rad2Deg + 30f * (float)random.NextDouble() - 15f;     // seen only from the road
+            if (hill) width *= 1.5f;
             float shade = 0.78f + 0.40f * (float)random.NextDouble();
             for (int k = 0; k < cards; k++)
             {
