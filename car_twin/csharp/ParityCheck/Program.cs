@@ -36,6 +36,11 @@ static class Program
                 road_grip = D("road_grip", 1), slope_x = D("slope_x", 0), slope_y = D("slope_y", 0), load_factor = D("load_factor", 1)
             };
             if (cfg.TryGetValue("road", out string c)) env.road_height = RoadEnvironment.RoughRoad(c[0], (int)D("seed", 0));
+            if (cfg.ContainsKey("hills"))
+            {
+                double a = D("hills", 0);
+                env.terrain = (X, Y) => (a * Math.Sin(X / 20), 0.5 * a * Math.Cos(Y / 9));
+            }
             if (cfg.ContainsKey("grass_beyond"))
             {
                 double edge = D("grass_beyond", 0);

@@ -47,6 +47,7 @@ CASES = {
     "sport_mode": (COUPE, 6, 1, 0, lambda t: (0.08 if t > 3 else 0, 1, 0), dict(sport=1)),
     "off_the_road_with_aids": (COUPE, 6, 1, 25, lambda t: (0.03 if t < 2 else -0.05, 0.3 if t < 4 else 0, 0 if t < 4 else 1), dict(grass_beyond=2.0)),
     "split_brake_no_aids": (COUPE, 4, 0, 25, lambda t: (0, 0, 0.6), dict(grass_beyond=0.0)),
+    "hilly_road_with_aids": (COUPE, 8, 1, 25, lambda t: (0.03 * math.sin(t), 0.8 if t < 5 else 0, 0 if t < 5 else 0.7), dict(hills=0.08)),
     "parked_on_a_hill": (SEDAN, 3, 0, 0, lambda t: (0, 0, 0.5), dict(gear=0, slope_x=0.12)),
 }
 
@@ -67,6 +68,9 @@ def record(job):
         if "grass_beyond" in cfg:
             edge = cfg.pop("grass_beyond")
             cfg["ground"] = lambda X, Y: GRASS if Y > edge else (1.0, 0.0)
+        if "hills" in cfg:
+            a = cfg.pop("hills")
+            cfg["terrain"] = lambda X, Y: (a * math.sin(X / 20), 0.5 * a * math.cos(Y / 9))
         env = Environment(**cfg)
     m = FourWheelModel(VehicleParams.from_json(path), gear=gear, env=env)
     states = []

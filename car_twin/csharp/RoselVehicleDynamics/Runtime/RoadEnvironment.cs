@@ -15,6 +15,17 @@ namespace Rosel.VehicleDynamics
         /// <summary>Bumps relative to the road plane: height (m) at world X, Y. May be null.</summary>
         public Func<double, double, double> road_height;
 
+        /// <summary>Hills: slopes along world X and Y at a place, added to slope_x and slope_y. May be null.
+        /// Called 12 times per ms. The model works out crests and dips itself.</summary>
+        public Func<double, double, (double x, double y)> terrain;
+
+        public (double x, double y) Slope(double X, double Y)
+        {
+            if (terrain == null) return (slope_x, slope_y);
+            (double a, double b) = terrain(X, Y);
+            return (slope_x + a, slope_y + b);
+        }
+
         /// <summary>Surface under a wheel at world X, Y: grip relative to dry asphalt and extra rolling
         /// resistance coefficient. May be null. Called 16 times per ms: keep it fast.</summary>
         public Func<double, double, (double grip, double rolling)> ground;

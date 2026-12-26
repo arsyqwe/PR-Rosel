@@ -6,7 +6,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
     /// Runs the vehicle model and places the car's objects. Put it on the car's root object,
     /// at road height below the centre of gravity, facing along +Z.
     /// The model owns the motion: no Rigidbody or WheelCollider on the car, no collisions.
-    /// The road is the flat plane at the start height, plus whatever Simulation.Model.Env describes.
+    /// The road is the flat plane at the start height, or the hills of a GroundSurface.
+    /// On hills the model counts metres along the road; the map is 0.3% shorter on an 8% slope, which is ignored.
     /// Model axes x forward, y left, z up become Unity z, -x, y.
     /// </summary>
     public sealed class VehicleBridge : MonoBehaviour
@@ -18,8 +19,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         [SerializeField] bool driverAids = true;
         [Tooltip("Start with ESP in sport mode, which allows wheelspin and a slide")]
         [SerializeField] bool sportMode = true;
-        [Tooltip("Where tarmac ends and grass begins. Empty: tarmac everywhere")]
-        [SerializeField] TrackSurface track;
+        [Tooltip("Hills, and where tarmac ends and grass begins. Empty: flat tarmac everywhere")]
+        [SerializeField] GroundSurface track;
         [Tooltip("Visual body, a child of this object and not a parent of the wheels")]
         [SerializeField] Transform body;
         [Tooltip("Visual wheels in the order FL, FR, RL, RR; children of this object")]
@@ -34,7 +35,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
         readonly Quaternion[] wheelRest = new Quaternion[4];
         readonly double[] spin = new double[4];
-        Vector3 startPosition, bodyRestPosition;
+        Vector3 startPosition, startAhead, bodyRestPosition;
         Quaternion startRotation, bodyRestRotation;
         double pending;
         string json;
@@ -55,7 +56,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
             body = bodyVisual;
             wheels = wheelVisuals;
             startPosition = transform.position;
-            startRotation = transform.rotation;
+            startRotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            startAhead = startRotation * Vector3.forward;
             if (body != null) { bodyRestPosition = body.localPosition; bodyRestRotation = body.localRotation; }
             for (int i = 0; i < wheels.Length; i++)
                 if (wheels[i] != null) wheelRest[i] = wheels[i].localRotation;
@@ -88,6 +90,17 @@ namespace Rosel.VehicleDynamics.DriveDemo
                     Vector3 at = startPosition + startRotation * new Vector3(-(float)Y, 0f, (float)X);
                     return track.At(at.x, at.z);
                 };
+            if (track != null && track.Hilly)
+            {
+                model.Env.terrain = (X, Y) =>
+                {
+                    Vector3 at = startPosition + startRotation * new Vector3(-(float)Y, 0f, (float)X);
+                    (double x, double z) = track.Slope(at.x, at.z);
+                    return (x * startAhead.x + z * startAhead.z, -(x * startAhead.z - z * startAhead.x));
+                };
+                model.Env.altitude = track.SeaLevelOffset + track.Height(startPosition.x, startPosition.z);
+                model.Env.rho_air = null;   // follows from altitude and temperature
+            }
             if (airTemperature != null)   // before the start state: brakes begin at air temperature
             {
                 model.Env.T_air = airTemperature.Value;
@@ -130,9 +143,16 @@ namespace Rosel.VehicleDynamics.DriveDemo
         {
             double[] s = Simulation.State;
             FourWheelModel m = Simulation.Model;
-            transform.SetPositionAndRotation(
-                startPosition + startRotation * new Vector3(-(float)s[FourWheelModel.Y], 0f, (float)s[FourWheelModel.X]),
-                startRotation * Quaternion.Euler(0f, -Degrees(s[FourWheelModel.PSI]), 0f));
+            Vector3 at = startPosition + startRotation * new Vector3(-(float)s[FourWheelModel.Y], 0f, (float)s[FourWheelModel.X]);
+            Quaternion facing = startRotation * Quaternion.Euler(0f, -Degrees(s[FourWheelModel.PSI]), 0f);
+            if (track != null && track.Hilly)   // stand on the slope; roll and pitch of the model are relative to the road
+            {
+                (double x, double z) = track.Slope(at.x, at.z);
+                at.y = (float)track.Height(at.x, at.z);
+                var up = new Vector3(-(float)x, 1f, -(float)z);
+                facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(facing * Vector3.forward, up), up);
+            }
+            transform.SetPositionAndRotation(at, facing);
 
             if (body != null)   // rolls and pitches about the centre of gravity
             {
