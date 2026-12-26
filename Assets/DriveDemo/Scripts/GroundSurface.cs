@@ -1,0 +1,26 @@
+using UnityEngine;
+
+namespace Rosel.VehicleDynamics.DriveDemo
+{
+    /// <summary>What the car drives on: how high the ground is and how well it grips.</summary>
+    public abstract class GroundSurface : MonoBehaviour
+    {
+        /// <summary>Grip and extra rolling resistance of the ground at a world position.</summary>
+        public abstract (double grip, double rolling) At(float x, float z);
+
+        public virtual bool Hilly => false;
+
+        /// <summary>World y of the ground.</summary>
+        public virtual double Height(double x, double z) => 0.0;
+
+        /// <summary>Metres above sea level of world height 0; thinner air costs power and drag.</summary>
+        public virtual double SeaLevelOffset => 0.0;
+
+        /// <summary>Rise/run along world x and z.</summary>
+        public (double x, double z) Slope(double x, double z)
+        {
+            const double h = 0.2;
+            return ((Height(x + h, z) - Height(x - h, z)) / (2 * h), (Height(x, z + h) - Height(x, z - h)) / (2 * h));
+        }
+    }
+}

@@ -21,7 +21,7 @@ public static partial class DriveDemoScene
     [MenuItem("Rosel/Build Test Ground Scene")]
     public static void BuildTestGround() => Build(TestGroundPath, () => { Ground(); Markers(); });
 
-    static void Build(string path, System.Action world)
+    static void Build(string path, System.Action world, float view = 1500f)
     {
         if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         Directory.CreateDirectory(Generated);
@@ -37,14 +37,16 @@ public static partial class DriveDemoScene
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogColor = new Color(0.72f, 0.78f, 0.84f);
-        RenderSettings.fogStartDistance = 250f;
-        RenderSettings.fogEndDistance = 1500f;
+        RenderSettings.fogStartDistance = view / 6f;
+        RenderSettings.fogEndDistance = view;
 
         world();
         VehicleBridge car = Car();
+        HillRoad hills = Object.FindFirstObjectByType<HillRoad>();
+        if (hills != null) PlaceOnRoad(car.transform, hills);
 
         var cam = new GameObject("Main Camera") { tag = "MainCamera" };
-        cam.AddComponent<Camera>().farClipPlane = 2500f;
+        cam.AddComponent<Camera>().farClipPlane = view + 1000f;
         cam.AddComponent<AudioListener>();
         cam.transform.position = car.transform.position + new Vector3(0f, 2f, -6f);
         cam.transform.LookAt(car.transform.position + Vector3.up * 0.9f);
@@ -145,7 +147,7 @@ public static partial class DriveDemoScene
         var bridge = root.gameObject.AddComponent<VehicleBridge>();
         root.gameObject.AddComponent<DriverInput>();
         Set(root.gameObject.AddComponent<TireEffects>(), ("markMaterial", SeeThrough("SkidMark", false)), ("smokeMaterial", SeeThrough("Smoke", true)));
-        TrackSurface track = Object.FindFirstObjectByType<TrackSurface>();
+        GroundSurface track = Object.FindFirstObjectByType<GroundSurface>();
         if (track != null) Set(bridge, ("track", track));
         Set(bridge, ("carFile", AssetDatabase.LoadAssetAtPath<TextAsset>(Folder + "/Cars/c63s_coupe_c205.json")), ("body", body));
         var so = new SerializedObject(bridge);
