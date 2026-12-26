@@ -10,6 +10,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
     public sealed class HillRoad : GroundSurface
     {
         public const float Lane = 3.5f, InnerShoulder = 1f, OuterShoulder = 2f;   // m, estimated
+        public const float OuterRail = Lane + OuterShoulder + 0.5f, InnerRail = -Lane - InnerShoulder - 0.4f;   // m from the middle of the carriageway
+        const double RailReach = 3.0;                                             // m; past this the car is through
         const double Verge = 1.0, VergeFall = 0.06, Blend = 20.0;                 // m beside the tarmac, slope, m until natural ground
 
         [Tooltip("Stations and height grid (d100.bytes)")]
@@ -135,6 +137,19 @@ namespace Rosel.VehicleDynamics.DriveDemo
             Locate(x, z, out int i, out double t, out double d);
             double gap = Mix(i, Math.Max(0, Math.Min(1, t)), 4), off = Math.Abs(d) - gap;
             return t >= 0 && t <= 1 && off > -Lane - InnerShoulder && off < Lane + OuterShoulder ? (1.0, 0.0) : RoadEnvironment.Grass;
+        }
+
+        public override bool HasRails => true;
+
+        public override (double depth, double x, double z) Rail(double x, double z)
+        {
+            Locate(x, z, out int i, out double t, out double d);
+            if (t < 0 || t > 1) return (0.0, 0.0, 0.0);
+            double off = Math.Abs(d) - Mix(i, t, 4), depth = Math.Max(off - OuterRail, InnerRail - off);
+            if (depth <= 0 || depth > RailReach) return (0.0, 0.0, 0.0);
+            double ax = Get(i + 1, 0) - Get(i, 0), az = Get(i + 1, 1) - Get(i, 1), length = Math.Sqrt(ax * ax + az * az);
+            double way = (off > 0 ? -1.0 : 1.0) * (d < 0 ? -1.0 : 1.0) / length;   // outer rail: towards the middle, inner rail: away from it
+            return (depth, way * az, -way * ax);
         }
 
         /// <summary>Height above the untouched ground: positive on an embankment.</summary>

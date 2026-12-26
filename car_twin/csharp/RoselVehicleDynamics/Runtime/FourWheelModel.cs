@@ -419,6 +419,15 @@ namespace Rosel.VehicleDynamics
             // Body
             double ax = (fxSum - fDrag) / p.mass + gx, ay = (fySum + fSide) / p.mass + gy;
             mz += p.aero_side_x * fSide;
+            o.railForce = 0.0;
+            if (env.barrier != null && p.body_width > 0.0)
+            {
+                (double Fx, double Fy, double M) rail = RailForces(s, cp, sp);
+                ax += rail.Fx / p.mass;
+                ay += rail.Fy / p.mass;
+                mz += rail.M;
+                o.railForce = Math.Sqrt(rail.Fx * rail.Fx + rail.Fy * rail.Fy);
+            }
             d[X] = vx * cp - vy * sp;
             d[Y] = vx * sp + vy * cp;
             d[PSI] = r;
@@ -461,6 +470,30 @@ namespace Rosel.VehicleDynamics
             o.drag = fDrag;
             o.sideForce = fSide;
             o.steerTorque = -mzFront / p.steering_ratio;
+        }
+
+        /// <summary>Push and friction of a guard rail on the four corners of the body, in body axes.</summary>
+        (double, double, double) RailForces(double[] s, double cp, double sp)
+        {
+            double front = P.a + P.overhang_front, rear = -P.b - P.overhang_rear, half = P.body_width / 2;
+            double sumX = 0, sumY = 0, moment = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                double cx = i < 2 ? front : rear, cy = i % 2 == 0 ? half : -half;
+                (double depth, double wx, double wy) = Env.barrier(s[X] + cx * cp - cy * sp, s[Y] + cx * sp + cy * cp);
+                if (depth <= 0.0) continue;
+                double nx = wx * cp + wy * sp, ny = -wx * sp + wy * cp;
+                double ux = s[VX] - cy * s[R], uy = s[VY] + cx * s[R];
+                double closing = -(ux * nx + uy * ny), along = -ux * ny + uy * nx;
+                double share = 0.5 * (1 + RoadEnvironment.RailSpringBack) + 0.5 * (1 - RoadEnvironment.RailSpringBack) * Math.Tanh(closing / 0.2);
+                double push = RoadEnvironment.RailStiffness * depth * (1 + Math.Pow(depth / RoadEnvironment.RailTight, 4)) * share;
+                double drag = -RoadEnvironment.RailFriction * push * Math.Tanh(along / 0.3);
+                double fx = push * nx - drag * ny, fy = push * ny + drag * nx;
+                sumX += fx;
+                sumY += fy;
+                moment += cx * fy - cy * fx;
+            }
+            return (sumX, sumY, moment);
         }
 
         /// <summary>Call once per step before the driver aids: picks the gear. pedal: the driver's throttle 0..1.</summary>

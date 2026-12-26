@@ -45,6 +45,9 @@ class VehicleParams:
 
     # --- Used by the four-wheel model only -------------------------------------
     # Suspension values are per wheel, measured at the wheel. None = not provided.
+    overhang_front: float = 0.0    # body beyond the axles, for contact with guard rails (m)
+    overhang_rear: float = 0.0
+    body_width: float = 0.0        # 0 = the body touches nothing
     roll_inertia: float = None     # Ixx (kg m^2)
     pitch_inertia: float = None    # Iyy (kg m^2)
     spring_front: float = None     # (N/m)

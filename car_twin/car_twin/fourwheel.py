@@ -18,7 +18,7 @@ contact with the road, no force from the slope of a bump, drag at CG height.
 import math
 import numpy as np
 
-from .environment import Environment
+from .environment import Environment, RAIL_FRICTION, RAIL_SPRING_BACK, RAIL_STIFFNESS, RAIL_TIGHT
 from .params import VehicleParams, G
 from .tire import slip_force
 
@@ -113,6 +113,26 @@ class FourWheelModel:
         return self.env.road_grip * sum(self.env.ground(*self._wheel_place(i, s))[0] for i in range(4)) / 4
 
     # -------------------------------------------------------------- drivetrain
+    def _rail_forces(self, s, cp, sp):
+        """Push and friction of a guard rail on the four corners of the body: Fx, Fy, Mz in body axes."""
+        p = self.p
+        front, rear, half = p.a + p.overhang_front, -p.b - p.overhang_rear, p.body_width / 2
+        Fx = Fy = M = 0.0
+        for cx, cy in ((front, half), (front, -half), (rear, half), (rear, -half)):
+            depth, nx, ny = self.env.barrier(s[X] + cx * cp - cy * sp, s[Y] + cx * sp + cy * cp)
+            if depth <= 0.0:
+                continue
+            nx, ny = nx * cp + ny * sp, -nx * sp + ny * cp
+            ux, uy = s[VX] - cy * s[R], s[VY] + cx * s[R]
+            closing, along = -(ux * nx + uy * ny), -ux * ny + uy * nx
+            # The steel is bent for good: full force on the way in, little on the way back
+            share = 0.5 * (1 + RAIL_SPRING_BACK) + 0.5 * (1 - RAIL_SPRING_BACK) * math.tanh(closing / 0.2)
+            push = RAIL_STIFFNESS * depth * (1 + (depth / RAIL_TIGHT) ** 4) * share
+            drag = -RAIL_FRICTION * push * math.tanh(along / 0.3)
+            fx, fy = push * nx - drag * ny, push * ny + drag * nx
+            Fx, Fy, M = Fx + fx, Fy + fy, M + cx * fy - cy * fx
+        return Fx, Fy, M
+
     def _full_torque(self, rpm):
         """Wide-open-throttle torque (Nm); the rev limiter fades it out over 100 rpm."""
         p = self.p
@@ -365,6 +385,9 @@ class FourWheelModel:
         # --- Body ------------------------------------------------------------------------
         ax, ay = (Fx_sum - F_drag) / p.mass + g_x, (Fy_sum + F_side) / p.mass + g_y
         Mz += p.aero_side_x * F_side
+        if env.barrier is not None and p.body_width > 0.0:
+            Fx, Fy, M = self._rail_forces(s, cp, sp)
+            ax, ay, Mz = ax + Fx / p.mass, ay + Fy / p.mass, Mz + M
         d[X] = vx * cp - vy * sp
         d[Y] = vx * sp + vy * cp
         d[PSI] = r

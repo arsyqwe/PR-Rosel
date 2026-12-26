@@ -9,6 +9,15 @@ from typing import Callable, Optional
 GRASS = (0.38, 0.05)
 
 
+# Steel guard rail, per body corner touching it. Stiffness: all sideways energy of the EN 1317 TB32 crash (1500 kg,
+# 110 km/h, 20 deg) in one spring, stretched 1.3 m like one tested N2 product. In the model the car also turns along the
+# rail, which then moves 0.93 m: stiffer than that product. Friction and spring-back are estimates
+RAIL_STIFFNESS = 100000.0  # (N/m)
+RAIL_TIGHT = 1.3           # beyond this the rail pulls tight like a rope (m)
+RAIL_FRICTION = 0.3
+RAIL_SPRING_BACK = 0.1     # share of the force left when the car moves away again
+
+
 @dataclass
 class Environment:
     T_air: float = 20.0        # (degC)
@@ -23,6 +32,8 @@ class Environment:
     terrain: Optional[Callable[[float, float], tuple]] = None
     road_height: Optional[Callable[[float, float], float]] = None  # bumps: f(X, Y) in m
     ground: Optional[Callable[[float, float], tuple]] = None  # surface under a wheel: f(X, Y) -> (grip, extra crr)
+    # Guard rails: f(X, Y) -> (how far a point is past the rail in m, direction back to the road x, y); <= 0 = clear
+    barrier: Optional[Callable[[float, float], tuple]] = None
     rho_air: float = None      # fixed air density (kg/m^3); None = from T_air and altitude
 
     def slope(self, X, Y):

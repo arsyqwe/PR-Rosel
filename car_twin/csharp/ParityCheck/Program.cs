@@ -36,6 +36,11 @@ static class Program
                 road_grip = D("road_grip", 1), slope_x = D("slope_x", 0), slope_y = D("slope_y", 0), load_factor = D("load_factor", 1)
             };
             if (cfg.TryGetValue("road", out string c)) env.road_height = RoadEnvironment.RoughRoad(c[0], (int)D("seed", 0));
+            if (cfg.ContainsKey("rail_at"))
+            {
+                double at = D("rail_at", 0);
+                env.barrier = (X, Y) => (Y - at, 0.0, -1.0);
+            }
             if (cfg.ContainsKey("hills"))
             {
                 double a = D("hills", 0);

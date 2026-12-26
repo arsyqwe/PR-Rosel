@@ -10,6 +10,11 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
         public virtual bool Hilly => false;
 
+        public virtual bool HasRails => false;
+
+        /// <summary>How far a point is past a guard rail (m, 0 or less = clear), and the world direction back to the road.</summary>
+        public virtual (double depth, double x, double z) Rail(double x, double z) => (0.0, 0.0, 0.0);
+
         /// <summary>World y of the ground.</summary>
         public virtual double Height(double x, double z) => 0.0;
 

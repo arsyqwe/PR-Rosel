@@ -26,6 +26,13 @@ namespace Rosel.VehicleDynamics
             return (slope_x + a, slope_y + b);
         }
 
+        /// <summary>Guard rails: how far a point is past the rail (m, 0 or less = clear) and the direction back
+        /// to the road. May be null. Called 16 times per ms.</summary>
+        public Func<double, double, (double depth, double nx, double ny)> barrier;
+
+        // environment.py says where the values come from
+        public const double RailStiffness = 100000.0, RailTight = 1.3, RailFriction = 0.3, RailSpringBack = 0.1;
+
         /// <summary>Surface under a wheel at world X, Y: grip relative to dry asphalt and extra rolling
         /// resistance coefficient. May be null. Called 16 times per ms: keep it fast.</summary>
         public Func<double, double, (double grip, double rolling)> ground;
