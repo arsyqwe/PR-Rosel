@@ -103,8 +103,10 @@ and was not fitted to the C 63. In-gear times of a C 63 S estate (listing at aut
 | 4th gear | 3.54 s | 3.19 s | 3.5 s |
 | 5th gear | 4.95 s | 4.50 s | 5.4 s |
 
-Still too quick: rolling starts with the automatic gearbox, 5-60 mph 3.87 s (4.3 s measured by Car and Driver), 30-50 mph 1.74 s
-(1.9 s) and 50-70 mph 2.19 s (2.9 s). A real gearbox probably takes longer to react to the pedal; the model changes down at once.
+The automatic gearbox waits 0.45 s before a downshift and drops two gears at a time. Both are estimates from a patent and from
+owners of the previous C 63, not fitted. Rolling starts then come out closer to Car and Driver's figures (read second-hand,
+model year not stated): 30-50 mph 1.85 s (1.71 s with an instant gearbox, 1.9 s measured), 50-70 mph 2.61 s (2.16 s, 2.9 s measured).
+From 5 to 60 mph there is no downshift, and the model is still 9% too quick: 3.91 s against 4.3 s.
 
 **Brake heat.** Each disc has a temperature: 95% of the brake heat goes in, air and radiation take it out. Mass and surface are
 estimated from the disc sizes. Above 400 degC the pads lose friction (judgement, no measurement of these pads was found). Ten full
@@ -214,7 +216,7 @@ lists which values are published and which are estimates.
 The level 2 model, driver aids and environment as a Unity package without any engine
 dependency (`Package Manager > Add package from disk > package.json`). It reads the same
 car files. Entry point: `VehicleSimulation.Step()`, 1000 times per simulated second.
-`tests/test_csharp.py` replays 14 manoeuvres and compares every state at every step.
+`tests/test_csharp.py` replays 15 manoeuvres and compares every state at every step.
 
 The package sample **Drive Demo** (Package Manager > Samples > Import) drives a car object:
 `VehicleBridge` moves body and wheels, `DriverInput` reads keyboard and gamepad (1/2/3 switch ESP, TCS

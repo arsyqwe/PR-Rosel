@@ -89,6 +89,7 @@ namespace Rosel.VehicleDynamics
             nextShiftOk = 0.0;
             demand = 0.0;
             demandTime = double.NaN;
+            downshiftAt = double.NaN;
             return s;
         }
 
@@ -138,6 +139,7 @@ namespace Rosel.VehicleDynamics
         const double DiscShare = 0.95, DiscH = 8.0, DiscHSpeed = 2.2, DiscRadiation = 0.3 * 5.67e-8;
         const double DemandFade = 4.0;   // s, how long the automatic remembers a hard driven car
         double demand, demandTime = double.NaN;
+        double downshiftAt = double.NaN;   // when the downshift asked for will start
 
         int Highest(double perRatio, double rpm, int other)
         {
@@ -170,6 +172,13 @@ namespace Rosel.VehicleDynamics
                 next = CruiseGear(v, best);
                 if (stronger && best > Gear) next = Math.Max(next, best);
             }
+            if (next < Gear && !first)
+            {
+                if (double.IsNaN(downshiftAt)) downshiftAt = t + P.kickdown_delay;
+                if (t < downshiftAt) return;
+                next = Math.Max(next, Gear - (int)P.downshift_step);
+            }
+            downshiftAt = double.NaN;
             if (next != Gear)
             {
                 Gear = next;

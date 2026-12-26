@@ -400,6 +400,21 @@ def test_pedal_beyond_its_stop_is_full_throttle():
     assert np.array_equal(*gears)
 
 
+def test_rolling_starts_with_the_automatic():
+    """Car and Driver figures for the C 63 S, read second-hand (0-60-time.com). Nothing is fitted to them: the reaction
+    time is the middle of 0.3 - 0.6 s (US patent 10641683), two gears at a time as W204 C 63 owners report."""
+    def sprint(v0, v1, car):
+        m, go = FourWheelModel(car), hold(v0 * 1.609344)
+        r = m.simulate(DriverAids(m)(lambda t, s: go(t, s) if t < 3 else (0, 1, 0)), m.initial_state(v0 * 0.44704, boost=0.0),
+                       12.0, stop=lambda t, s: t > 3.05 and s[VX] >= v1 * 0.44704)
+        return r["t"][-1] - 3.0, [int(g) for g in dict.fromkeys(r["gear"][2900:])]
+    instant = dataclasses.replace(COUPE, kickdown_delay=0.0, downshift_step=9)
+    for v0, v1, real in ((30, 50, 1.9), (50, 70, 2.9)):
+        (t, gears), (t0, _) = sprint(v0, v1, COUPE), sprint(v0, v1, instant)
+        print(f"   {v0}-{v1} mph: {t:.2f} s through gears {gears}, {t0:.2f} s with an instant gearbox, measured {real}")
+        assert abs(t / real - 1) < 0.12 and abs(t - real) < abs(t0 - real)
+
+
 def test_full_throttle_kicks_down_and_braking_holds_the_gear():
     cruise = hold(80)
     m = FourWheelModel(COUPE)
@@ -407,8 +422,8 @@ def test_full_throttle_kicks_down_and_braking_holds_the_gear():
     best = FourWheelModel(COUPE)
     q = best.simulate(lambda t, s: (0, 1, 0), best.initial_state(80 / 3.6), 3.0)
     lost = (np.argmax(q["vx"] > 110 / 3.6) - (np.argmax(r["vx"] > 110 / 3.6) - 2000)) / -1000
-    print(f"   80-110 km/h from cruising: gear {r['gear'][1990]:.0f} -> {r['gear'][2300]:.0f}, {lost:.2f} s later than in the right gear")
-    assert r["gear"][2300] < r["gear"][1990] and 0 < lost < 0.35
+    print(f"   80-110 km/h from cruising: gear {r['gear'][1990]:.0f} -> {r['gear'][3500]:.0f}, {lost:.2f} s later than in the right gear")
+    assert r["gear"][2700] < r["gear"][1990] and 0 < lost < 1.0
     # Braking for a corner after full throttle must not change up
     m = FourWheelModel(COUPE)
     r = m.simulate(lambda t, s: (0, 1, 0) if t < 3 else (0, 0, 0.3), m.initial_state(20.0), 5.0)
