@@ -18,7 +18,11 @@ by Mustafa Kemal Dalman (youtube.com/watch?v=uE3gLhMxUyE). No picture, texture o
 picture are drawn by `observed.py`. The westbound edge was only seen from across the road. Season: early summer, green.
 
 Rails, barriers and the wall stop the car; kerbs are drawn only and the car drives over them without a bump. The traffic lights always show green.
-Missing: the lorry park and weigh station west of the crossroads, turning lanes and their arrows, other traffic.
+Missing: the weigh station west of the crossroads, separate turning lanes, moving traffic.
+
+`DetailsBuilder.cs` adds what the pictures show of markings (arrows, bars, the closed area beside the stone wall), signs, the lorry park and the concrete
+works. Places are good to about 30 m. Estimated: the size of the works and of the paved ground, number and places of the lorries. The lorry park is only
+drawn: the tyres still find grass there, and nothing stops the car at a lorry or a silo.
 
 Houses (`HouseBuilder.cs`): 571 of the 7036 buildings lie within 650 m of the road and are modelled, the others are simple. Place, size and direction come
 from the map. The kinds follow what stands along this road (long whitewashed houses of one storey, white houses of two storeys with balconies and wide
@@ -37,3 +41,6 @@ The first download of the tree heights needs `rasterio`; everything else needs n
 Colours of the asphalt, rails, kerbs, stone wall, grass, leaves and sky were set by eye against street level pictures taken in June (14 places along the
 road, side by side). They are not measured, and no picture or texture from there is used. Parts of the road that were only seen in winter pictures look
 greener here than in those.
+
+Light: the sun gives level ground about five times the light of the sky, as on a clear day (estimate; it was 1.7 times before, which washed the shadows
+out). Shadows reach 320 m.

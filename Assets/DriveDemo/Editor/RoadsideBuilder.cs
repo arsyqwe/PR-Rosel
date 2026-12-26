@@ -51,7 +51,7 @@ public static partial class DriveDemoScene
         for (int n = file.ReadInt32(); n > 0; n--) trees.Add(new Vector4(file.ReadSingle(), file.ReadSingle(), file.ReadSingle(), file.ReadSingle()));
         for (int i = 2; i + 2 < road.Count; i++)                  // low bushes behind the rail, which the tree map does not show
             foreach (int side in new[] { -1, 1 })
-                if (random.NextDouble() < 0.22)
+                if (random.NextDouble() < 0.45)
                 {
                     Vector3 p = road.Beside(i, side * (road.HalfGap(i) + 9f + 9f * (float)random.NextDouble()));
                     if (road.ToSideRoad(p.x, p.z, out _) < 2.0) continue;

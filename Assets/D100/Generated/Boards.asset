@@ -109,7 +109,7 @@ Mesh:
       m_NumItems: 60
       m_Range: 1
       m_Start: 0
-      m_Data: 000008c0ff7fffff3780000000008040010814003f03f03380ff03f83f0044baf0ab7b3abb40a40bbfbaa7b30b45b9009c7b3aba50940bc0b9a7a30b45b9009c7b3aba50940bc0b9a7a30b
+      m_Data: 00a80ac0ff7fffffb7aa00540580aa40a90a54553f57f5b3aaffabfa7f5544d2f5aba73ad345245dbf7aaa335d45d1059ca73ad255145dc079aa235d45d1059ca73ad255145dc079aa235d
       m_BitSize: 10
     m_Normals:
       m_NumItems: 60

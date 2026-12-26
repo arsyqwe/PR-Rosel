@@ -169,6 +169,10 @@ def build(raw, out, line, half_gap, near, to_plane):
         t = trees[a:a + 5000]
         clear[a:a + 5000] = np.min(np.hypot(t[:, None, 0] - paths[None, ::2, 0], t[:, None, 1] - paths[None, ::2, 1]) - paths[None, ::2, 2], axis=1) > 1.8
     trees = trees[clear]
+    # The lorry park south of the road is paved
+    k = np.array([np.argmin(np.hypot(*(line - t[:2]).T)) for t in trees[trees[:, 0] < -3150]])
+    west, lot = np.nonzero(trees[:, 0] < -3150)[0], (line[:, 0] > -3345) & (line[:, 0] < -3175)
+    trees = np.delete(trees, west[lot[k] & (trees[west, 1] < line[k, 1]) & (np.hypot(*(trees[west, :2] - line[k]).T) < half_gap[k] + 46)], axis=0)
 
     # Signs: a village sign 120 m before each side road that leads to a village, towns at intervals
     villages = [(e["tags"]["name"], points(e)[0]) for e in elements if e.get("tags", {}).get("place") == "village" and "name" in e["tags"]]

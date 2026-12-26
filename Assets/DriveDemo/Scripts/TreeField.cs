@@ -42,8 +42,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
             {
                 int k = (int)file[6 * i + 4], at = count[k]++;
                 var foot = new Vector3(file[6 * i], file[6 * i + 1], file[6 * i + 2]);
-                float tall = file[6 * i + 3];
-                trees[k][at] = Matrix4x4.TRS(foot, Quaternion.Euler(0f, file[6 * i + 5], 0f), Vector3.one * tall);
+                float tall = file[6 * i + 3], turn = file[6 * i + 5], wide = tall * (0.80f + 0.42f * Mathf.Repeat(turn * 0.377f, 1f));   // slender and broad ones
+                trees[k][at] = Matrix4x4.TRS(foot, Quaternion.Euler(0f, turn, 0f), new Vector3(wide, tall, wide));
                 spheres[k][at] = new Vector4(foot.x, foot.y + tall / 2f, foot.z, tall);
             }
         }

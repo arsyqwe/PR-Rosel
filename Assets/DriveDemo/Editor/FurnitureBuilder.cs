@@ -158,7 +158,7 @@ public static partial class DriveDemoScene
     static void Furniture(Transform root, HillRoad road)
     {
         Faces3 steel = new Faces3(), boards = new Faces3(), black = new Faces3(), mast = new Faces3(), green = new Faces3(), lens = new Faces3(), wood = new Faces3(), white = new Faces3(),
-            red = new Faces3(), paint = new Faces3(), heap = new Faces3();
+            red = new Faces3(), paint = new Faces3();
 
         // Place beside a station: foot on the ground, direction of travel, right of it
         (Vector3 foot, Vector3 ahead, Vector3 right) Spot(int i, int side, float off)
@@ -178,7 +178,7 @@ public static partial class DriveDemoScene
         void Plate(Vector3 middle, Vector3 right, float w, float h, Rect px)
         {
             Vector3 P(float x, float y) => middle + right * (x * w / 2f) + Vector3.up * (y * h / 2f);
-            Vector2 T(float x, float y) => new Vector2(x / 2048f, 1f - y / 1024f);
+            Vector2 T(float x, float y) => new Vector2(x / 2048f, 1f - y / 1536f);
             boards.Add(new[] { P(-1, -1), P(-1, 1), P(1, 1), P(1, -1) }, new[] { T(px.xMin, px.yMax), T(px.xMin, px.yMin), T(px.xMax, px.yMin), T(px.xMax, px.yMax) });
             Vector3 back = Vector3.Cross(right, Vector3.up) * 0.03f;
             steel.Outward(middle, 1f, right, P(-1, -1) + back, P(1, -1) + back, P(1, 1) + back, P(-1, 1) + back);
@@ -187,7 +187,7 @@ public static partial class DriveDemoScene
         {
             (Vector3 foot, Vector3 ahead, Vector3 right) = Spot(i, side, off);
             Vector3 c = foot + Vector3.up * 1.9f;
-            Vector2 T(float x, float y) => new Vector2((cell + x) / 2048f, 1f - y / 1024f);
+            Vector2 T(float x, float y) => new Vector2((cell + x) / 2048f, 1f - y / 1536f);
             boards.Add(new[] { c - right * 0.6f, c + Vector3.up * 1.04f, c + right * 0.6f }, new[] { T(10f, 978f), T(256f, 530f), T(502f, 978f) });
             Vector3 b = ahead * 0.03f;
             steel.Outward(c, 1f, right, c - right * 0.6f + b, c + right * 0.6f + b, c + Vector3.up * 1.04f + b);
@@ -318,30 +318,6 @@ public static partial class DriveDemoScene
             black.Box(foot, ahead, right, 2.4f, 1.1f, y + 2.2f, y + 2.32f, 1f);
         }
 
-        // Concrete works south of the road
-        {
-            (Vector3 foot, Vector3 ahead, Vector3 right) = Spot(StationAt(road, -795f), 1, 66f);
-            float y = foot.y = Ground(road, foot.x, foot.z);
-            void Turned(Faces3 to, Vector3 at, params Vector2[] line)
-            {
-                for (int k = 0; k + 1 < line.Length; k++)
-                    for (int j = 0; j < 16; j++)
-                    {
-                        Vector3 P(int n, Vector2 q) => at + Quaternion.Euler(0f, 22.5f * n, 0f) * new Vector3(q.x, 0f, 0f) + Vector3.up * q.y;
-                        to.Outward(at + Vector3.up * (Mathf.Min(line[k].y, line[k + 1].y) - 0.01f), 1f, Vector3.right, P(j, line[k]), P(j + 1, line[k]), P(j + 1, line[k + 1]), P(j, line[k + 1]));
-                    }
-            }
-            foreach (float s in new[] { -5.4f, 0f, 5.4f })
-            {
-                Vector3 at = foot + ahead * s;
-                foreach (float p in new[] { -1.4f, 1.4f }) foreach (float q in new[] { -1.4f, 1.4f }) red.Box(at + ahead * p + right * q, ahead, right, 0.15f, 0.15f, y - 2f, y + 9f, 1f);
-                Turned(white, at, new Vector2(0.4f, 6f), new Vector2(2.6f, 9f), new Vector2(2.6f, 24f), new Vector2(0.05f, 25.5f));
-                Turned(red, at, new Vector2(2.64f, 21.5f), new Vector2(2.64f, 23.5f));
-            }
-            Turned(heap, foot + ahead * 28f + right * 6f, new Vector2(15f, -2f), new Vector2(7f, 4.2f), new Vector2(0.05f, 7.5f));
-            Turned(heap, foot + ahead * 46f + right * 12f, new Vector2(12f, -2f), new Vector2(5f, 3.4f), new Vector2(0.05f, 5.8f));
-        }
-
         // Marker posts where no rail stands
         for (int i = 5; i < road.Count - 1; i += 10)
             foreach (int side in new[] { -1, 1 })
@@ -397,12 +373,10 @@ public static partial class DriveDemoScene
         wood.Save("Shelters", root, PaintIn(D100Generated, "OldWood", new Color(0.42f, 0.30f, 0.20f), 0.15f));
         white.Save("White parts", root, PaintIn(D100Generated, "WhiteParts", new Color(0.72f, 0.71f, 0.68f), 0.25f));
         red.Save("Red parts", root, PaintIn(D100Generated, "RedParts", new Color(0.52f, 0.12f, 0.05f), 0.25f));
-        Material gravel = Scanned(D100Generated, "Heap", "Gravel.jpg", "GravelNormal.png", 0.03f);
-        gravel.color = new Color(0.95f, 0.85f, 0.70f);
-        heap.Save("Gravel heaps", root, gravel);
         paint.Save("Rumble bars", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/RoadPaint.mat"));
         Material signs = PaintIn(D100Generated, "Boards", Color.white, 0.3f);
         signs.mainTexture = Drawn("boards.png", false);
         boards.Save("Boards", root, signs);
+        Details(root, road);
     }
 }

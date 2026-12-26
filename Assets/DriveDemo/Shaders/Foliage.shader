@@ -36,7 +36,7 @@ Shader "Rosel/Foliage"
         struct Varyings
         {
             float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; half3 normal : TEXCOORD2;
-            half3 shadeAndFog : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO
+            half3 shadeAndFog : TEXCOORD3; half tone : TEXCOORD4; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO
         };
 
         float3 Place(Attributes v, out half shade)
@@ -94,6 +94,7 @@ Shader "Rosel/Foliage"
                 float2 root = TransformObjectToWorld(float3(0, 0, 0)).xz;   // dry plants stand in groups, a few alone
                 float alone = frac(sin(dot(floor(root * 10), float2(39.35, 11.13))) * 43758.5453), group = 0.5 + 0.25 * (sin(root.x * 0.43 + 2 * sin(root.y * 0.17)) + sin(root.y * 0.51 + 1.7 * sin(root.x * 0.21)));
                 o.shadeAndFog.z = _Dry > 0 ? smoothstep(1 - _Dry, 1.25 - _Dry, 0.55 * alone + 0.55 * group) : 0;
+                o.tone = _Baked > 1.5 ? frac(sin(dot(floor(root * 7), float2(27.17, 61.7))) * 24634.6345) : _Baked > 0 ? frac(v.baked.x * 37.7) : 0.5;   // from yellowish to bluish green
                 return o;
             }
             half4 Frag(Varyings i) : SV_Target
@@ -102,7 +103,7 @@ Shader "Rosel/Foliage"
                 c.a *= FacingCard(i.world);
                 c.a = saturate((c.a - _Cutoff) / max(fwidth(c.a), 0.001) + 0.5);
                 clip(c.a - 0.05);
-                half3 albedo = c.rgb * i.shadeAndFog.x;
+                half3 albedo = c.rgb * i.shadeAndFog.x * lerp(half3(1.22, 1.06, 0.80), half3(0.78, 0.94, 1.02), i.tone);
                 if (_LandArea.z > 0)                              // far grass melts into the ground below it
                 {
                     half3 land = SAMPLE_TEXTURE2D_LOD(_LandMap, sampler_LandMap, (i.world.xz - _LandArea.xy) / _LandArea.zw, 0).rgb;

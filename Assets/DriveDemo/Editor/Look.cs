@@ -27,17 +27,17 @@ public static partial class DriveDemoScene
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.color = new Color(1f, 0.955f, 0.88f);
-        sun.intensity = 2.1f;
+        sun.intensity = 3.3f;                                   // about five times the light of the sky on level ground, as on a clear day
         sun.shadows = LightShadows.Soft;
-        sun.shadowStrength = 0.95f;
+        sun.shadowStrength = 1f;
         sun.transform.rotation = Quaternion.LookRotation(-toSun);
         RenderSettings.sun = sun;
         RenderSettings.skybox = box;
         RenderSettings.ambientMode = AmbientMode.Trilight;
         Color Softer(Color c) => Color.Lerp(c, Color.white * c.grayscale, 0.55f);      // light bounced off dry land is less blue than the sky
-        RenderSettings.ambientSkyColor = Softer(above) * 1.75f;
-        RenderSettings.ambientEquatorColor = Softer(level) * 1.6f;
-        RenderSettings.ambientGroundColor = new Color(0.36f, 0.34f, 0.24f);
+        RenderSettings.ambientSkyColor = Softer(above) * 1.1f;
+        RenderSettings.ambientEquatorColor = Softer(level) * 0.95f;
+        RenderSettings.ambientGroundColor = new Color(0.24f, 0.23f, 0.16f);
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
         RenderSettings.customReflectionTexture = SkyCube("SkyAndGround.hdr", readable: false);
         RenderSettings.fog = true;                              // haze: takes on the colour of the sky low down
@@ -121,8 +121,8 @@ public static partial class DriveDemoScene
         bloom.intensity.Override(0.25f);
         bloom.scatter.Override(0.6f);
         var colour = Add<ColorAdjustments>();
-        colour.postExposure.Override(0.22f);
-        colour.contrast.Override(24f);
+        colour.postExposure.Override(0f);
+        colour.contrast.Override(14f);
         colour.saturation.Override(6f);
         Add<Vignette>().intensity.Override(0.18f);
         EditorUtility.SetDirty(profile);
