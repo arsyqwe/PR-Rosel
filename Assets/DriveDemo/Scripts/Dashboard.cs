@@ -29,10 +29,12 @@ namespace Rosel.VehicleDynamics.DriveDemo
         public static StringBuilder Speed(StringBuilder b, VehicleSimulation sim, double throttle)
         {
             int gear = sim.Telemetry.gear;
-            b.Clear().AppendFormat("<size=260%><b>{0:0}</b></size> km/h   <size=180%><b>{1}</b></size> {2}\n",
+            b.Clear().AppendFormat("<size=260%><b>{0:0}</b></size> km/h   <size=180%><b>{1}</b></size> {2}",
                 System.Math.Abs(sim.State[FourWheelModel.VX]) * 3.6,
                 gear < 0 ? "R" : gear == 0 ? "N" : gear.ToString(), sim.Model.FixedGear == null ? "otomatik" : "manuel");
-            b.AppendFormat("{0:0} devir/dk", Mathf.Round(CarSynth.EngineRpm(sim, throttle) / 50f) * 50f);
+            if (sim.Model.P.turbo_lag > 0.0)
+                b.AppendFormat("<size=82%><pos=76%>Turbo %{0:0}</size>", 100.0 * sim.State[FourWheelModel.BOOST]);
+            b.AppendFormat("\n{0:0} devir/dk", Mathf.Round(CarSynth.EngineRpm(sim, throttle) / 50f) * 50f);
             b.AppendFormat("<size=82%><pos=40%>Yağ {0:0}°C<pos=68%>[T] Hava {1:0}°C</size>",
                 sim.State[FourWheelModel.T_OIL], sim.Model.Env.T_air);
             DriverAids a = sim.Aids;
@@ -58,13 +60,13 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
         public static StringBuilder Tires(StringBuilder b, VehicleSimulation sim)
         {
-            b.Clear().Append("<color=#A8B4C0>Lastik<pos=30%>Isı<pos=52%>Basınç<pos=78%>Tutuş</color>");
+            b.Clear().Append("<color=#A8B4C0>Lastik<pos=27%>Isı<pos=44%>Basınç<pos=66%>Tutuş<pos=84%>Fren</color>");
             for (int i = 0; i < 4; i++)
             {
                 TireParams t = sim.Model.Tires[i];
                 double T = sim.State[FourWheelModel.T_SURF + i], body = sim.State[FourWheelModel.T_TIRE + i];
-                b.AppendFormat("\n{0}<pos=30%>{1:0}°C<pos=52%>{2:0.0} bar<pos=78%>%{3:0}", WheelNames[i], T,
-                    t.Pressure(body) / 100.0, 100.0 * t.ThermalGrip(T, body) * sim.Telemetry.groundGrip[i]);
+                b.AppendFormat("\n{0}<pos=27%>{1:0}°C<pos=44%>{2:0.0} bar<pos=66%>%{3:0}<pos=84%>{4:0}°C", WheelNames[i], T,
+                    t.Pressure(body) / 100.0, 100.0 * t.ThermalGrip(T, body) * sim.Telemetry.groundGrip[i], sim.State[FourWheelModel.T_DISC + i]);
             }
             return b;
         }
