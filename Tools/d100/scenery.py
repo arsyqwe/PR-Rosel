@@ -12,6 +12,8 @@ import subprocess
 
 import numpy as np
 
+import observed
+
 BUILDINGS = ("https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Turkey/"
              "quadkey=122101101/part-00014-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz")
 CANOPY = "/vsicurl/https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/122101101.tif"
@@ -125,7 +127,7 @@ def build(raw, out, line, half_gap, near, to_plane):
         kind = (BUSH if tall[k] < 3 else (PINE if roll < 0.6 else FIR if roll < 0.8 else FIR2) if forest and z[k] > 300
                 else POPLAR if tall[k] > 7 and roll < 0.55 else BROAD if roll < 0.8 else BROAD2)
         trees.append((x[k], z[k], tall[k], kind))
-    trees = np.array(trees)
+    trees = np.vstack([trees, observed.plants(line, half_gap, random)])
 
     tunnels = [q for e in elements if "highway" in e.get("tags", {}) and "tunnel" in e["tags"] for q in points(e)[[0, -1]]]
     under = lambda q: min(np.hypot(*(q - t)) for t in tunnels) < 1 and distance(q) < 30  # noqa: E731
@@ -188,10 +190,10 @@ def build(raw, out, line, half_gap, near, to_plane):
             signs += [(k - 24, 1, "village", name, "right" if east_side else "left"), (k + 24, -1, "village", name, "left" if east_side else "right")]
     for k in range(70, len(line) - 40, 420):
         signs += [(k, 1, "town", "Gerede|Ankara", "up"), (k + 60, -1, "town", "Yeniçağa|Bolu", "up")]
-    # The crossroads with the road to Çaycuma (D750), which leaves to the north
+    # The crossroads with the D750, which leaves to the north; eastbound it has the boards of observed.py
     cross = int(np.argmin(np.hypot(*(line - points(next(e for e in elements if e["id"] == 77513333))[-1]).T)))
-    signs = [s for s in signs if s[2] != "town" or min(abs(s[0] - cross + 60), abs(s[0] - cross - 60)) > 12]
-    signs += [(cross - 60, 1, "town", "Çaycuma|Zonguldak", "left"), (cross + 60, -1, "town", "Çaycuma|Zonguldak", "right")]
+    signs = [s for s in signs if s[2] != "town" or min(abs(s[0] - cross + 30), abs(s[0] - cross - 60)) > 25]
+    signs += [(cross + 60, -1, "town", "Mengen|Zonguldak", "right")]
     signs = [s for s in signs if 5 < s[0] < len(line) - 5] + [(0, 1, "stop", "DUR", "")]            # the last one is put up at every side road
     print(f"{len(buildings)} buildings ({len(local)} on the detailed terrain, {int((buildings[:, 7] == MOSQUE).sum())} mosques), {len(trees)} trees, "
           f"{len(roads)} pieces of side road, {len(fuel)} filling stations, signs: {[(s[0], s[3]) for s in signs]}")
@@ -208,6 +210,9 @@ def build(raw, out, line, half_gap, near, to_plane):
         f.write(struct.pack("<i", len(roads)))
         for tarmac, one_way, p, half in roads:
             f.write(struct.pack("<iii", tarmac, one_way, len(p)) + np.c_[p, half].astype("<f4").tobytes())
+        f.write(observed.rails(line).tobytes())
+    observed.draw_boards(out / "boards.png")
+    observed.draw_stones(out / "stones.png")
 
 
 def side_road(p, width, tarmac, one_way, line, half_gap, inside):

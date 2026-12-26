@@ -11,11 +11,17 @@ fetches the data and writes the input files; the menu *Rosel > Build D-100 Scene
 | NASA SRTM, from AWS Terrain Tiles | height of land and road | public domain |
 | Sentinel-2 cloudless 2016 by EOX (s2maps.eu), contains modified Copernicus Sentinel data | colour of the land | CC BY 4.0 |
 
-Look of the road (guard rails along both edges and the median, ripe fields, bushes): modelled by hand after the cover picture of
-"Gerede-Yeniçağa-Bolu Yolu, Temmuz 2016" by Mustafa Kemal Dalman (youtube.com/watch?v=uE3gLhMxUyE). No part of the video is used here.
+Look of the road: `observed.py` lists where steel rails, concrete barriers, the stone wall, kerbs and planting stand; `FurnitureBuilder.cs` places lamps,
+the board bridge, boards, warning signs, traffic lights, shelters, the concrete works and marker posts. All of this was noted by eye from street level
+pictures of 2014 to 2026 (Google Street View, eastbound lane; places good to about 30 m) and the cover picture of "Gerede-Yeniçağa-Bolu Yolu, Temmuz 2016"
+by Mustafa Kemal Dalman (youtube.com/watch?v=uE3gLhMxUyE). No picture, texture or measurement from either is part of this project: boards and the wall
+picture are drawn by `observed.py`. The westbound edge was only seen from across the road. Season: early summer, green.
 
-Estimated, not measured: lane and shoulder widths, road markings, crossfall and banking, ends of the guard rails; storeys, colours, windows and roofs
-of the houses; kind of the trees and low bushes along the rails; text and place of the road signs (villages from the map, look by hand); the filling
+Rails, barriers and the wall stop the car; kerbs are drawn only and the car drives over them without a bump. The traffic lights always show green.
+Missing: the lorry park and weigh station west of the crossroads, turning lanes and their arrows, power lines, other traffic.
+
+Estimated, not measured: lane and shoulder widths, road markings, crossfall and banking, size of kerbs, barriers, wall, lamps and boards; storeys, colours, windows and roofs
+of the houses; kind of the trees; text and place of the road signs (villages from the map, look by hand); the filling
 station, which is moved clear of the road. SRTM is off by a few metres, so the road height is smoothed over 200 m: long climbs are right, small bumps
 and dips are missing. Side roads join as mapped (shape and place real; widths, wider mouths, markings, stop signs and the way into the filling station
 estimated). The underpass at the middle of the section is missing: its road ends at the slope. No overpass crosses this section on the map.

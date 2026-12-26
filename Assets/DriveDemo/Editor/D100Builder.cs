@@ -6,12 +6,12 @@ using UnityEngine;
 
 /// <summary>D-100 state road from Yeniçağa towards Gerede: 6.8 km built from open map data (see Tools/d100).
 /// Real: road line, carriageway spacing, terrain, satellite colours, what stands beside the road (RoadsideBuilder).
-/// From summer 2016 footage: guard rails, ripe fields, bushes. Estimated: lane and shoulder widths, markings, banking.</summary>
+/// Noted by eye from street level pictures: rails, walls, kerbs, lamps, boards, planting (Tools/d100/observed.py). Estimated: lane and shoulder widths, markings, banking.</summary>
 public static partial class DriveDemoScene
 {
     const string D100Data = "Assets/D100/Data", D100Generated = "Assets/D100/Generated";
     public const string D100Path = "Assets/D100/D100.unity";
-    const float StartX = -2550f;                                  // east of the junction with the Çaycuma road
+    const float StartX = -3250f;                                  // before the crossroads with the D750
     static readonly Rect Near = new Rect(-3700f, -1500f, 6800f, 3400f), FarArea = new Rect(-13000f, -9000f, 26000f, 18000f);
 
     [MenuItem("Rosel/Build D-100 Scene")]
@@ -43,8 +43,10 @@ public static partial class DriveDemoScene
         Carriageways(root, road);
         Roadside(root, road);
         Rails(root, road);
+        Kerbs(root, road);
+        Furniture(root, road);
         Set(root.gameObject.AddComponent<RoadsideGrass>(), ("road", road), ("tuft", Cards(D100Generated + "/Tuft.asset", 3, 1f, 1f, 0f, 1f, 1f)),
-            ("material", Leafy(D100Generated, "DryGrass", "Grass.png", new Color(0.88f, 0.85f, 0.79f), 0.05f, 0.6f, 150f)));
+            ("material", Leafy(D100Generated, "DryGrass", "Grass.png", new Color(0.52f, 0.67f, 0.42f), 0.05f, 0.6f, 150f)));
     }
 
     static Texture2D Satellite(string name)
@@ -87,7 +89,7 @@ public static partial class DriveDemoScene
                 if (Inside(Flat(vertices[v]), 205f) && Inside(Flat(vertices[v + columns + 1]), 205f)) continue;
                 triangles.AddRange(new[] { v, v + columns, v + 1, v + 1, v + columns, v + columns + 1 });
             }
-        Material m = PaintIn(D100Generated, "FarLand", new Color(1.1f, 1.07f, 0.95f), 0f);
+        Material m = PaintIn(D100Generated, "FarLand", new Color(0.60f, 0.80f, 0.47f), 0f);
         m.mainTexture = Satellite("far");
         SaveMesh("Far land", root, m, vertices, uv, triangles, false);
         return m;
@@ -144,10 +146,10 @@ public static partial class DriveDemoScene
         Texture2D picture = Satellite("near");
         ground.terrainLayers = new[]
         {
-            Layer("Satellite", picture, new Vector2(Near.width, Near.height), new Color(0.95f, 0.90f, 0.72f)),
-            Layer("Soil", Picture("Field.jpg"), Vector2.one * 3.1f, new Color(0.62f, 0.63f, 0.60f), Picture("FieldNormal.png", normal: true)),
-            Layer("Grass", Picture("Meadow.jpg"), Vector2.one * 7f, new Color(0.60f, 0.64f, 0.52f), Picture("MeadowNormal.png", normal: true)),
-            Layer("Stubble", Picture("Stubble.jpg"), Vector2.one * 41f, new Color(0.85f, 0.83f, 0.76f), Picture("StubbleNormal.png", normal: true))
+            Layer("Satellite", picture, new Vector2(Near.width, Near.height), new Color(0.47f, 0.67f, 0.34f)),
+            Layer("Soil", Picture("Field.jpg"), Vector2.one * 3.1f, new Color(0.46f, 0.58f, 0.36f), Picture("FieldNormal.png", normal: true)),
+            Layer("Grass", Picture("Meadow.jpg"), Vector2.one * 7f, new Color(0.54f, 0.68f, 0.44f), Picture("MeadowNormal.png", normal: true)),
+            Layer("Stubble", Picture("Stubble.jpg"), Vector2.one * 41f, new Color(0.50f, 0.68f, 0.37f), Picture("StubbleNormal.png", normal: true))
         };
         var mix = new float[a, a, 4];
         for (int j = 0; j < a; j++)
@@ -219,10 +221,19 @@ public static partial class DriveDemoScene
         const float wide = 2f * HillRoad.Lane + HillRoad.InnerShoulder + HillRoad.OuterShoulder;
         Material tarmac = Scanned(D100Generated, "Road", "Road.png", "RoadNormal.png", -1f);     // 10 m across, 12 m along
         Material verge = Scanned(D100Generated, "Verge", "Gravel.jpg", "GravelNormal.png", 0.05f);
-        Material median = Scanned(D100Generated, "Median", "Field.jpg", "FieldNormal.png", 0.05f);
+        Material median = Scanned(D100Generated, "Median", "Meadow.jpg", "MeadowNormal.png", 0.05f);
         tarmac.color = new Color(0.74f, 0.74f, 0.75f);
-        verge.color = new Color(0.66f, 0.64f, 0.60f);
-        median.color = new Color(0.50f, 0.53f, 0.52f);
+        verge.color = new Color(0.78f, 0.78f, 0.76f);
+        median.color = new Color(0.58f, 0.68f, 0.46f);
+        Material sand = Scanned(D100Generated, "Sand", "Gravel.jpg", "GravelNormal.png", 0.05f);
+        sand.color = new Color(0.86f, 0.83f, 0.78f);
+        for (int from = 0, to; from < road.Count - 1; from = to)      // soil and grass between kerbs, sand between rails
+        {
+            HillRoad.Edge kind = road.EdgeAt(from, 1, false);
+            for (to = from + 1; to < road.Count - 1 && to < from + 100 && road.EdgeAt(to, 1, false) == kind; to++) { }
+            foreach (int side in new[] { -1, 1 })
+                Ribbon("Median", root, kind == HillRoad.Edge.Steel ? sand : median, road, from, to, side, i => 0f, 0f, 0f, 0f, 1f, 2f);
+        }
 
         for (int from = 0; from < road.Count - 1; from += 100)
         {
@@ -231,7 +242,6 @@ public static partial class DriveDemoScene
             {
                 Ribbon("Road", root, tarmac, road, from, to, side, i => road.HalfGap(i) - HillRoad.Lane - HillRoad.InnerShoulder, wide, 0f, 0f, 1f, 12f);
                 Ribbon("Verge", root, verge, road, from, to, side, i => road.HalfGap(i) + HillRoad.Lane + HillRoad.OuterShoulder, 6.5f, 0f, -0.45f, 3f, 2.2f, 5);     // in pieces, or it hangs above hollow ground
-                Ribbon("Median", root, median, road, from, to, side, i => 0f, 0f, 0f, 0f, 1f, 2f);
             }
         }
     }
@@ -260,12 +270,12 @@ public static partial class DriveDemoScene
         SaveMesh($"{name} {(side > 0 ? "east" : "west")}bound {from}", root, m, vertices.ToArray(), uv.ToArray(), triangles, false);
     }
 
-    /// <summary>Steel guard rails along the outside and on both sides of the median, as on summer 2016 footage of this road.
+    /// <summary>Steel guard rails along the outside and on both sides of the median, where they stand on the real road.
     /// Open where a side road joins; heights and post spacing are estimates.</summary>
     static void Rails(Transform root, HillRoad road)
     {
-        Material metal = PaintIn(D100Generated, "Steel", new Color(0.15f, 0.147f, 0.14f), 0.24f);
-        metal.SetFloat("_Metallic", 0.45f);
+        Material metal = PaintIn(D100Generated, "Steel", new Color(0.20f, 0.19f, 0.17f), 0.12f);
+        metal.SetFloat("_Metallic", 0.2f);
         metal.SetFloat("_Cull", 0f);                              // the rail is a single sheet, seen from both sides
         metal.doubleSidedGI = true;
         const int piece = 100;                                    // stations per mesh, so that hidden ones are not drawn
@@ -278,6 +288,7 @@ public static partial class DriveDemoScene
                     float Edge(int k) => side * (road.HalfGap(k) + (outer ? HillRoad.OuterRail : HillRoad.InnerRail));
                     for (int i = from; i < Mathf.Min(from + piece, road.Count - 1); i++)
                     {
+                        if (road.EdgeAt(i, side, outer) != HillRoad.Edge.Steel) continue;
                         if (road.RailOpen(i, 0f, side, outer) || road.RailOpen(i, 0.5f, side, outer) || road.RailOpen(i, 0.99f, side, outer)) continue;
                         Vector3 a = road.Beside(i, Edge(i)), b = road.Beside(i + 1, Edge(i + 1)), ahead = (b - a).normalized;
                         Vector3 away = Vector3.Cross(Vector3.up, ahead) * (outer ? side : -side) * 0.06f;   // from the traffic
