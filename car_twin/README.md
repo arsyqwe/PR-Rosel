@@ -119,7 +119,8 @@ shows the same pattern (Vehicles 2024, 6, 1637). Surface mass, heat flow to the 
 scaled from a Formula One tire model that was fitted to track data (W. J. West, University of Pretoria).
 Known weakness: in a made-up lap at over 200 kW mean power the front tires settle near 100 degC and the rear near 115 degC,
 or 100 - 125 degC if every stop is a full one. ABS and traction control now aim at 80% of the slip where the tire's own
-curve peaks (a judgement); a fixed 15% had been past the peak of the new curve and made 8 - 11 K more heat. Michelin quotes 70 - 105 degC for its Cup track tire, so this is probably still
+curve peaks (a judgement: the peak is at 13.5% slip, and NHTSA report DOT HS 809 747 gives 10 - 20% for dry asphalt and
+15% for one measured tire, but its slip tables are for stops without ABS); a fixed 15% had been past the peak of the new curve and made 8 - 11 K more heat. Michelin quotes 70 - 105 degC for its Cup track tire, so this is probably still
 too hot. No temperature log of a real C 63 S was found.
 
 **Cornering, checked against real driving.** Stanford's Revs database has logs of a 1963 Corvette
