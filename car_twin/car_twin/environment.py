@@ -7,6 +7,9 @@ from typing import Callable, Optional
 # (grip relative to dry asphalt, extra rolling resistance coefficient) of short dry grass on firm ground.
 # Grip is fitted to stops with ABS (tests/test_controls.py); the rolling resistance is a judgement
 GRASS = (0.38, 0.05)
+# Soft ground (extra rolling resistance > 0) shears itself under a sliding tire. Share of the usual sliding heat that still
+# reaches the tire; a judgement, no measurement found
+SOFT_GROUND_HEAT = 0.25
 
 
 # Steel guard rail, per body corner touching it. Stiffness: all sideways energy of the EN 1317 TB32 crash (1500 kg,

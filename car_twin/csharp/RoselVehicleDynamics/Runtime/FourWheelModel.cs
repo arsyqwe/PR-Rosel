@@ -137,6 +137,7 @@ namespace Rosel.VehicleDynamics
 
         // Brake discs: share of the heat, cooling at rest and per m/s (W/m^2/K), radiation (W/m^2/K^4)
         const double DiscShare = 0.95, DiscH = 8.0, DiscHSpeed = 2.2, DiscRadiation = 0.3 * 5.67e-8;
+        const double SoftGroundHeat = 0.25;   // share of the sliding heat that reaches the tire on soft ground (judgement)
         const double DemandFade = 4.0;   // s, how long the automatic remembers a hard driven car
         double demand, demandTime = double.NaN;
         double downshiftAt = double.NaN;   // when the downshift asked for will start
@@ -386,7 +387,9 @@ namespace Rosel.VehicleDynamics
                 }
 
                 double qSlip = Math.Max(0.0, fx * slideX + fy * slideY);
-                double cooling = (t.cool_base + t.cool_speed * Math.Abs(vx)) * (surface - env.T_air);
+                if (groundRolling > 0.0) qSlip *= SoftGroundHeat;
+                // Air passes a turning tire even when the car stands still (the cooling was measured on a drum)
+                double cooling = (t.cool_base + t.cool_speed * Math.Max(Math.Abs(vx), Math.Abs(wR))) * (surface - env.T_air);
                 double inward = t.surface_to_body * (surface - T);
                 d[T_SURF + i] = (t.slip_heat_fraction * qSlip - cooling - inward) / t.surface_capacity;
                 d[T_TIRE + i] = (mTire * w + inward) / t.heat_capacity;

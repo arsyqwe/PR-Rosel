@@ -18,7 +18,7 @@ contact with the road, no force from the slope of a bump, drag at CG height.
 import math
 import numpy as np
 
-from .environment import Environment, RAIL_FRICTION, RAIL_SPRING_BACK, RAIL_STIFFNESS, RAIL_TIGHT
+from .environment import Environment, RAIL_FRICTION, RAIL_SPRING_BACK, RAIL_STIFFNESS, RAIL_TIGHT, SOFT_GROUND_HEAT
 from .params import VehicleParams, G
 from .tire import slip_force
 
@@ -357,7 +357,10 @@ class FourWheelModel:
             q_slip, q_roll = max(0.0, fx * slide_x + fy * slide_y), M_tire * w
             P_slip += fx * slide_x + fy * slide_y - Mz_tire * r
             P_roll += M_roll * w
-            cooling = (t.cool_base + t.cool_speed * abs(vx)) * (T_surf - env.T_air)
+            if ground_crr > 0.0:
+                q_slip *= SOFT_GROUND_HEAT
+            # Air passes a turning tire even when the car stands still (the cooling was measured on a drum)
+            cooling = (t.cool_base + t.cool_speed * max(abs(vx), abs(wR))) * (T_surf - env.T_air)
             inward = t.surface_to_body * (T_surf - T)
             d[T_SURF + i] = (t.slip_heat_fraction * q_slip - cooling - inward) / t.surface_capacity
             d[T_TIRE + i] = (q_roll + inward) / t.heat_capacity
