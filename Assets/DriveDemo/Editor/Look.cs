@@ -26,7 +26,7 @@ public static partial class DriveDemoScene
 
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(1f, 0.955f, 0.88f);
+        sun.color = new Color(1f, 0.975f, 0.935f);
         sun.intensity = 3.3f;                                   // about five times the light of the sky on level ground, as on a clear day
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 1f;
