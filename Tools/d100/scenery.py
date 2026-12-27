@@ -5,6 +5,7 @@ Side roads, villages, mosques, filling stations: (c) OpenStreetMap contributors 
 Real: where things stand, size and direction of buildings, height of trees. Estimated: storeys, roofs, kind of tree, signs."""
 import csv
 import gzip
+import importlib.util
 import json
 import math
 import struct
@@ -18,6 +19,9 @@ import town
 BUILDINGS = ("https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Turkey/"
              "quadkey=122101101/part-00014-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz")
 CANOPY = "/vsicurl/https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/122101101.tif"
+# The picture from which the buildings of Yeniçağa were traced lies 6 m too far west. Fitted: the shift that takes the fewest footprints off the
+# mapped streets (the same in every 200 m between these two x; the villages before and after need none).
+TOWN_X, TOWN_SHIFT = (-6400.0, -4800.0), (6.0, -1.5)
 AROUND = 4000.0                                     # m beyond the detailed terrain in which buildings are kept
 HOUSE, SHED, MOSQUE, BARN = 0, 1, 2, 3
 FIR, FIR2, PINE, BROAD, BROAD2, BUSH, POPLAR = range(7)
@@ -143,6 +147,8 @@ def build(raw, out, line, half_gap, near, to_plane):
         if len(p) < 3 or not inside(p[0], AROUND):
             continue
         middle, long, short, d = rectangle(p)
+        if TOWN_X[0] <= middle[0] < TOWN_X[1]:
+            middle = middle + TOWN_SHIFT
         if distance(middle) < 22 + short or any(np.hypot(*(middle - f)) < 22 for f in fuel):
             continue
         area = 4 * long * short
@@ -292,6 +298,8 @@ def build(raw, out, line, half_gap, near, to_plane):
         f.write(observed.rails(line).tobytes())
     observed.draw_boards(out / "boards.png")
     town.build(out)
+    if importlib.util.find_spec("seen"):              # looks taken from Street View; only in the local copy
+        importlib.import_module("seen").build(out)
 
 
 def side_road(p, width, tarmac, one_way, line, half_gap, inside):

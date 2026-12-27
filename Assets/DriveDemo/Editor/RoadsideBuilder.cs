@@ -62,6 +62,7 @@ public static partial class DriveDemoScene
                     trees.Add(new Vector4(p.x, p.z, 0.8f + 1.5f * (float)random.NextDouble(), BushKind));
                 }
 
+        SeenTrees(road, trees);
         int real = trees.Count;
         using (var hills = new BinaryReader(File.OpenRead(D100Data + "/farforest.bytes")))      // forest on the hills around, as far as it can be seen
             for (int n = hills.ReadInt32(); n > 0; n--) trees.Add(new Vector4(hills.ReadSingle(), hills.ReadSingle(), hills.ReadSingle(), hills.ReadSingle()));
@@ -199,6 +200,7 @@ public static partial class DriveDemoScene
             float x = file.ReadSingle(), z = file.ReadSingle(), half = file.ReadSingle(), other = file.ReadSingle(), ux = file.ReadSingle(), uz = file.ReadSingle();
             all[k] = (new Vector3(x, 0f, z), Mathf.Max(1.2f, half), Mathf.Max(1.2f, other), new Vector3(ux, 0f, uz), file.ReadSingle(), (int)file.ReadSingle());
         }
+        SeenPlan(ref all);
         PlanTown(all);
         var full = new Dictionary<Vector2Int, HouseParts>();
         yardHeight = p => Ground(road, p.x, p.z);
@@ -218,6 +220,9 @@ public static partial class DriveDemoScene
                     mean += y / 4f;
                 }
             float floor = mean + 0.15f, eaves = floor + tall;
+            bool done = false;
+            SeenHouse(road, middle, u, l, w, low, floor, kind, full, ref done);
+            if (done) continue;
             if (kind != Mosque && 4f * l * w < 900f && Near.Contains(new Vector2(middle.x, middle.z)))
             {
                 road.Locate(middle.x, middle.z, out int station, out _, out double off);

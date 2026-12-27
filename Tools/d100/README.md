@@ -35,6 +35,10 @@ Yeniçağa: place, size and direction of the buildings, streets, mosques, fillin
 real. Estimated: kind and storeys of the buildings, kerbs along the road through the town, the narrow median, ground between the houses. No pictures of the
 inside of the town were at hand, so the look of single buildings and their colours are not those of the real place.
 
+Fitted: in the town (x from -6400 to -4800) the footprints are moved 6.0 m east and 1.5 m south (`TOWN_SHIFT` in `scenery.py`), because the picture they were
+traced from lies off there. The shift is the one that takes the fewest buildings off the mapped streets (overlap 7662 before, about 1980 after, same direction in
+every 200 m of the town); the villages before and after the town need none and are not moved.
+
 Between the houses (`TownBuilder.cs`, `town.py`): which ground is paved or trodden comes from the satellite picture (grey or brown instead of green, 10 m per
 pixel). Fourteen shops and offices carry their real name near their real place (OpenStreetMap), in plain letters without logos. Estimated: all other shops and
 their signs, footways, yards, garden walls, sheds, poles with wires, parked cars (no particular make). Pines in front of the works east of the town were seen in

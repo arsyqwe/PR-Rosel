@@ -85,6 +85,7 @@ public static partial class DriveDemoScene
         Faces3 wall = to.Walls[IsSeen(middle, out _) ? 0 : kind == Home.Long ? (Chance(0.85f) ? 0 : 1) : random.Next(40) switch { < 25 => 0, < 36 => 1, < 38 => 2, _ => 3 }];
         bool raw = kind == Home.Two && !IsSeen(middle, out _) && Chance(0.10f);                      // never plastered
         if (raw) wall = to.Brick;
+        else if (toStreet != default && kind != Home.Stable) SeenPaint(middle, ref wall);
         Vector3 inside = middle;
         inside.y = floor + 1f;
         Vector3 P(float a, float b, float y) { Vector3 p = middle + u * a + v * b; p.y = y; return p; }

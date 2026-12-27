@@ -18,6 +18,15 @@ public static partial class DriveDemoScene
     static Faces3 shopSigns, awnings;
     static int signRows, signKinds;
 
+    // Buildings and lamps with the looks of the real ones: made in SeenTown.cs, which only the local copy has (Street View, see Tools/d100/README.md)
+    static partial void SeenPlan(ref (Vector3 middle, float l, float w, Vector3 u, float tall, int kind)[] all);
+    static partial void SeenHouse(HillRoad road, Vector3 middle, Vector3 u, float l, float w, float low, float floor, int kind, Dictionary<Vector2Int, HouseParts> full, ref bool done);
+    static partial void SeenPaint(Vector3 middle, ref Faces3 wall);
+    static partial void SeenLamp(Vector3 foot, Vector3 along, Vector3 inward, ref bool done);
+    static partial void SeenTrees(HillRoad road, List<Vector4> trees);
+    static partial void SeenFootway(Vector3 middle, ref bool paved);
+    static partial void SeenTown(Transform root, HillRoad road);
+
     static bool InTown(Vector3 p) => TownArea.Contains(new Vector2(p.x, p.z));
     static Vector2Int Plot(Vector3 p) => new Vector2Int(Mathf.FloorToInt(p.x / 60f), Mathf.FloorToInt(p.z / 60f));
 
@@ -192,9 +201,18 @@ public static partial class DriveDemoScene
                 float near = HillRoad.OuterRail + 0.05f;
                 Vector3 mid = On(i + 0.25f, near + 1.6f);
                 if (road.ToSideRoad(mid.x, mid.z, out _) < 1.6) continue;
+                bool paved = true;
+                SeenFootway(mid, ref paved);
+                if (!paved)                                        // concrete up to the shoulder
+                {
+                    Vector3 Low(float at, float off) => On(at, off) + Vector3.down * 0.13f;
+                    float edge = HillRoad.Lane + HillRoad.OuterShoulder - 0.1f;
+                    Flat(yard, Low(i, edge), Low(i + 0.5f, edge), On(i + 0.5f, near), On(i, near), 1f);
+                    for (float s = 0f; s < 0.5f; s += 0.12f) { Bare(On(i + s, edge + 0.3f)); Bare(On(i + s, near)); }
+                }
                 for (float o = 0f; o < 3f; o += 1.5f)
                 {
-                    Flat(paving, On(i, near + o), On(i + 0.5f, near + o), On(i + 0.5f, near + o + 1.5f), On(i, near + o + 1.5f), 1.6f);
+                    Flat(paved ? paving : yard, On(i, near + o), On(i + 0.5f, near + o), On(i + 0.5f, near + o + 1.5f), On(i, near + o + 1.5f), paved ? 1.6f : 1f);
                     for (float s = 0f; s < 0.5f; s += 0.12f) { Bare(On(i + s, near + o)); Bare(On(i + s, near + o + 0.8f)); Bare(On(i + s, near + o + 1.5f)); }
                 }
             }
@@ -240,6 +258,9 @@ public static partial class DriveDemoScene
                 if (!InTown(foot) || FromMain(s.At[i]) > 420f || FromMain(new Vector2(foot.x, foot.z)) < 4f || road.ToSideRoad(foot.x, foot.z, out _) < 1.0 || Closest(foot, out _) < 0.5f) { last = null; continue; }
                 Vector2 a = Ahead(i);
                 Vector3 inward = new Vector3(a.y, 0f, -a.x) * -hang, along = new Vector3(a.x, 0f, a.y), head = foot + Vector3.up * 8.4f;
+                bool lit = false;
+                SeenLamp(foot, along, inward, ref lit);
+                if (lit) { last = null; continue; }
                 Bar(poles, foot - Vector3.up * 0.3f, head, 0.14f, 0.085f);
                 Bar(poles, head - inward * 0.55f - Vector3.up * 0.25f, head + inward * 0.55f - Vector3.up * 0.25f, 0.04f, 0.04f);
                 Bar(poles, foot + Vector3.up * 6.9f, foot + Vector3.up * 7.3f + inward * 1.3f, 0.025f, 0.025f);
@@ -384,6 +405,7 @@ public static partial class DriveDemoScene
         Keep("Parked bright parts", bright, Coloured("ParkedBright", new Color(0.62f, 0.63f, 0.64f), 0.75f, 0.4f), false);
         Keep("Parked rear lamps", redLamp, Coloured("ParkedRed", new Color(0.35f, 0.02f, 0.02f), 0.8f), false);
         TownWalls(root, chunks);
+        SeenTown(root, road);
         int shops = 0;
         foreach (Standing b in standing) if (b.Shop) shops++;
         Debug.Log($"Town: {standing.Count} buildings, {shops} with shops ({named.Count} real names), {walls} pieces of garden wall, {poleCount} poles, {cars} parked cars");
