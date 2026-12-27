@@ -368,7 +368,7 @@ public static partial class DriveDemoScene
         Material blocks = PaintIn(D100Generated, "Paving", new Color(0.72f, 0.71f, 0.69f), 0.10f), names = PaintIn(D100Generated, "ShopSigns", new Color(0.85f, 0.85f, 0.85f), 0.35f);
         blocks.mainTexture = Drawn("paving.png", true);
         names.mainTexture = Drawn("shopsigns.png", false);
-        void Keep(string name, Faces3 f, Material m, bool shadows) { if (f.At.Count > 0) SaveMesh(name, root, m, f.At.ToArray(), f.Uv.ToArray(), f.Triangles, shadows); }
+        void Keep(string name, Faces3 f, Material m, bool shadows) { if (f.At.Count > 0) SaveTiles(name, root, m, f, shadows, 300f); }
         Keep("Town paving", paving, blocks, false);
         Keep("Town kerbs", kerb, Worn("TownKerb", 0, new Color(0.45f, 0.44f, 0.42f), Vector2.one, 0.08f), false);
         Keep("Town yards", yard, Worn("Yard", 2, new Color(0.43f, 0.415f, 0.39f), Vector2.one, 0.08f), false);

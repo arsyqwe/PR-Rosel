@@ -342,6 +342,32 @@ public static partial class DriveDemoScene
         return m;
     }
 
+    /// <summary>Large things cut into square tiles, so that only those in view are drawn.</summary>
+    static void SaveTiles(string name, Transform root, Material material, Faces3 f, bool shadows, float size = 400f)
+    {
+        AssetDatabase.DeleteAsset($"{D100Generated}/{name}.asset");
+        var tiles = new SortedDictionary<(int, int), (Faces3 part, Dictionary<int, int> moved)>();
+        for (int t = 0; t < f.Triangles.Count; t += 3)
+        {
+            Vector3 c = (f.At[f.Triangles[t]] + f.At[f.Triangles[t + 1]] + f.At[f.Triangles[t + 2]]) / 3f;
+            var key = (Mathf.FloorToInt(c.x / size), Mathf.FloorToInt(c.z / size));
+            if (!tiles.TryGetValue(key, out var tile)) tiles[key] = tile = (new Faces3(), new Dictionary<int, int>());
+            for (int k = 0; k < 3; k++)
+            {
+                int old = f.Triangles[t + k];
+                if (!tile.moved.TryGetValue(old, out int now))
+                {
+                    tile.moved[old] = now = tile.part.At.Count;
+                    tile.part.At.Add(f.At[old]);
+                    tile.part.Uv.Add(f.Uv[old]);
+                }
+                tile.part.Triangles.Add(now);
+            }
+        }
+        foreach (var (key, tile) in tiles)
+            SaveMesh($"{name} {key.Item1} {key.Item2}", root, material, tile.part.At.ToArray(), tile.part.Uv.ToArray(), tile.part.Triangles, shadows);
+    }
+
     static void SaveMesh(string name, Transform root, Material material, Vector3[] vertices, Vector2[] uv, List<int> triangles, bool shadows, bool compress = false)
     {
         var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, vertices = vertices };

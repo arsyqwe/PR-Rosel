@@ -158,9 +158,31 @@ public static partial class DriveDemoScene
         TMP_Text speed = Panel(canvas, "Speed", new Vector2(0f, 0f), new Vector2(430f, 122f), 19f);
         TMP_Text g = Panel(canvas, "G Force", new Vector2(1f, 1f), new Vector2(240f, 66f), 19f);
         TMP_Text tires = Panel(canvas, "Tires", new Vector2(0f, 1f), new Vector2(360f, 124f), 17f);
-        Panel(canvas, "Keys", new Vector2(1f, 0f), new Vector2(300f, 122f), 15f).text =
-            "W / S<pos=38%>Gaz / fren\nA / D<pos=38%>Direksiyon\nBoşluk<pos=38%>Tam fren\nM, sonra E / Q<pos=38%>Manuel, vites + / -\nR<pos=38%>Geri vites\nBackspace / C<pos=38%>Başa dön / soğuk";
+        Panel(canvas, "Keys", new Vector2(1f, 0f), new Vector2(300f, 140f), 15f).text =
+            "W / S<pos=38%>Gaz / fren\nA / D<pos=38%>Direksiyon\nBoşluk<pos=38%>Tam fren\nM, sonra E / Q<pos=38%>Manuel, vites + / -\nR<pos=38%>Geri vites\nBackspace / C<pos=38%>Başa dön / soğuk\nK<pos=38%>Kaynaklar";
+        TMP_Text sources = Panel(canvas, "Credits", new Vector2(0.5f, 0.5f), new Vector2(800f, 400f), 15f);
+        sources.text = CreditText();
+        var plate = (RectTransform)sources.transform.parent;
+        plate.anchoredPosition = Vector2.zero;
+        plate.GetComponent<Image>().color = new Color(0.03f, 0.04f, 0.06f, 0.95f);
+        Set(canvas.gameObject.AddComponent<Credits>(), ("plate", plate.gameObject));
+        plate.gameObject.SetActive(false);
         Set(canvas.gameObject.AddComponent<Dashboard>(), ("car", car), ("speedText", speed), ("gForceText", g), ("tireText", tires));
+    }
+
+    /// <summary>Everybody whose data or pictures are in the scenes; the full list with links is in Tools/*/README.md.</summary>
+    static string CreditText()
+    {
+        string text = "<size=20><b>Kaynaklar</b></size>\n\n" +
+            "Map data and Street View imagery © 2026 Google\n" +
+            "© OpenStreetMap contributors (ODbL)\n" +
+            "Microsoft Global ML Building Footprints (ODbL)\n" +
+            "High Resolution Canopy Height Maps, Meta and World Resources Institute (CC BY 4.0)\n" +
+            "Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH\n2014-2018, provided under COPERNICUS by the European Union and ESA\n" +
+            "Sentinel-2 cloudless 2016 by EOX (s2maps.eu), contains modified Copernicus\nSentinel data (CC BY 4.0)\n" +
+            "Poly Haven: sky, textures and plants (CC0)\n";
+        if (Directory.Exists("Assets/DriveDemo/Art/Car")) text += "Car model: \"Mercedes-AMG C 63 Coupe S (W205)\" by GT Cars: Hyperspeed (CC BY 4.0), changed\n";
+        return text + "\nNon-commercial, educational project. No connection with Google or with any car maker.";
     }
 
     /// <summary>Text on a dark plate in a corner of the screen.</summary>

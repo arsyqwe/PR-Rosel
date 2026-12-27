@@ -3,6 +3,9 @@
 10.4 km of the divided state road, from west of the town of Yeniçağa, made from open data. `py build_d100.py <raw folder> ../../Assets/D100/Data --download`
 fetches the data and writes the input files; the menu *Rosel > Build D-100 Scene* in Unity builds the scene from them.
 
+Map data and Street View imagery © 2026 Google. Street View was only looked at, for the notes in `observed.py` and some colours; no picture from it is in this
+repository. The project is non-commercial and educational. The key K shows all sources in the running scene.
+
 | Source | Used for | Licence |
 |---|---|---|
 | © OpenStreetMap contributors | road line, distance between the carriageways, side roads, villages, mosques, filling station | ODbL, openstreetmap.org/copyright |
