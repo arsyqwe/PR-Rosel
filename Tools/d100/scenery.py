@@ -291,6 +291,7 @@ def build(raw, out, line, half_gap, near, to_plane):
             p = p[(np.abs(p[:, 0]) < 9000) & (np.abs(p[:, 1]) < 6000)]
             print(f"power line {kv:.0f} kV: {len(p)} towers, {np.median(np.hypot(*np.diff(p, axis=0).T)):.0f} m apart")
             f.write(struct.pack("<fi", kv, len(p)) + p.astype("<f4").tobytes())
+    roads = [pave(*r) for r in roads]
     with open(out / "sideroads.bytes", "wb") as f:
         f.write(struct.pack("<i", len(roads)))
         for tarmac, one_way, p, half in roads:
@@ -300,6 +301,15 @@ def build(raw, out, line, half_gap, near, to_plane):
     town.build(out)
     if importlib.util.find_spec("seen"):              # looks taken from Street View; only in the local copy
         importlib.import_module("seen").build(out)
+
+
+PAVED = (-7100.0, -1900.0, -4900.0, -60.0)       # Yeniçağa and the south shore of its lake
+
+
+def pave(tarmac, one_way, p, half):
+    """The map does not give the surface of streets; asphalt in and round the town, at least 5.5 m wide, is an estimate. Tracks stay gravel."""
+    inside = ((p > PAVED[:2]) & (p < PAVED[2:])).all(1).mean() > 0.5
+    return (True, one_way, p, np.maximum(half, 2.75)) if inside and not tarmac and np.median(half) > 1.8 else (tarmac, one_way, p, half)
 
 
 def side_road(p, width, tarmac, one_way, line, half_gap, inside):

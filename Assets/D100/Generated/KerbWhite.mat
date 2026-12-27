@@ -45,6 +45,7 @@ Material:
     - _Kind: 0
     - _Smooth: 0.12
     - _Stone: 1
+    - _Tinted: 0
     m_Colors:
     - _Color: {r: 0.36, g: 0.35, b: 0.32, a: 1}
     - _Paint: {r: 0.7, g: 0.69, b: 0.65, a: 1}

@@ -15,12 +15,14 @@ Shader "Rosel/Worn"
         _Foot("Height of the ground in the up coordinate (m)", Float) = 0
         _Stone("Length of one kerb stone or barrier (m)", Float) = 1
         _Smooth("Smoothness", Range(0, 1)) = 0.15
+        _Tinted("Colours of the mesh corners are used", Float) = 0
     }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry" }
 
         HLSLINCLUDE
+        #define _SPECULAR_SETUP
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         TEXTURE2D(_Base); TEXTURE2D(_BaseNormal); TEXTURE2D(_Second); TEXTURE2D(_SecondNormal);
@@ -29,10 +31,10 @@ Shader "Rosel/Worn"
             half4 _Color, _Paint;
             float4 _Size;
             float _Kind, _Foot, _Stone;
-            half _Smooth;
+            half _Smooth, _Tinted;
         CBUFFER_END
-        struct Attributes { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; };
-        struct Varyings { float4 clip : SV_POSITION; float3 world : TEXCOORD0; half3 normal : TEXCOORD1; float2 at : TEXCOORD2; half fog : TEXCOORD3; };
+        struct Attributes { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; half4 tint : COLOR; };
+        struct Varyings { float4 clip : SV_POSITION; float3 world : TEXCOORD0; half3 normal : TEXCOORD1; float2 at : TEXCOORD2; half fog : TEXCOORD3; half3 tint : TEXCOORD4; };
 
         Varyings Vert(Attributes v)
         {
@@ -42,6 +44,7 @@ Shader "Rosel/Worn"
             o.normal = TransformObjectToWorldNormal(v.normal);
             o.at = v.uv * _Size.xy;
             o.fog = ComputeFogFactor(o.clip.z);
+            o.tint = _Tinted > 0.5 ? v.tint.rgb * v.tint.rgb : 1;      // stored as square roots
             return o;
         }
         ENDHLSL
@@ -93,7 +96,7 @@ Shader "Rosel/Worn"
             void Tarmac(Varyings i, out half3 albedo, out half smoothness, out half2 bump)
             {
                 float2 q = i.at, g = i.world.xz;                   // q: metres from the inner edge, metres along
-                half fresh = smoothstep(0.42, 0.62, Rough(g / float2(31, 31)));
+                half fresh = smoothstep(0.24, 0.44, Rough(g / float2(31, 31)));
                 float2 a = g / 1.6, b = g / 1.9;
                 half3 one = Grain(TEXTURE2D_ARGS(_Base, sampler_Base), a), two = Grain(TEXTURE2D_ARGS(_Second, sampler_Base), b);
                 half3 grain = lerp(one, two, fresh);
@@ -126,12 +129,8 @@ Shader "Rosel/Worn"
                     float lane = frac((q.x - INNER) / LANE) * LANE - 0.5 * LANE;
                     half on = step(INNER - 0.3, q.x) * step(q.x, INNER + 2 * LANE + 0.3);
                     half track = on * (exp(-pow((abs(lane) - 0.8) / 0.34, 2))), oil = on * exp(-pow(lane / 0.3, 2)) * Rough(q / float2(1.1, 9));
-                    albedo *= 1 - 0.13 * track - 0.20 * oil;
-                    smoothness += 0.09 * track + 0.06 * oil;
-                    // Marks of hard braking
-                    float s = floor(q.y / 61), mark = lane - 0.8 * sign(Hash(float2(s, 3.3)) - 0.5) - 0.1 * (Noise(float2(q.y / 14, s)) - 0.5);
-                    float run = q.y / 61 - s;
-                    albedo *= 1 - 0.35 * on * Line(mark, 0.10) * (Hash(float2(s, 9.9)) < 0.35) * (abs(q.x - INNER - LANE * (Hash(float2(s, 1.1)) < 0.6 ? 1.5 : 0.5)) < 0.5 * LANE) * smoothstep(0.2, 0.35, run) * smoothstep(0.62, 0.55, run);
+                    albedo *= 1 - 0.05 * track - 0.08 * oil;
+                    smoothness += 0.04 * track + 0.03 * oil;
                 }
                 albedo = lerp(albedo, 0.045, 0.8 * tar);
                 smoothness = lerp(smoothness, 0.42, 0.7 * tar);
@@ -179,12 +178,12 @@ Shader "Rosel/Worn"
                 half3 grain = Grain(TEXTURE2D_ARGS(_Base, sampler_Base), q / 2.6);
                 bump = UnpackNormal(SAMPLE_TEXTURE2D(_BaseNormal, sampler_Base, q / 2.6)).xy * 0.8;
                 half up = q.y - _Foot;
-                albedo = _Color.rgb * lerp(1, grain, 0.7) * (0.90 + 0.20 * Rough(g / 2.3));
+                albedo = _Color.rgb * i.tint * lerp(1, grain, 0.7) * (0.90 + 0.20 * Rough(g / 2.3));
                 // Splashes from the ground, rain that ran down, a few spots where the paint has come off
                 half splash = smoothstep(0.75, 0.05, up + 0.5 * (Rough(g * 2.7) - 0.5)) * 0.5;
                 half run = 0.24 * smoothstep(0.55, 0.85, Noise(float2(g.x * 4.5, g.y * 0.35))) * Noise(float2(g.x * 0.8, 4));
-                albedo = lerp(albedo, half3(0.27, 0.235, 0.19), saturate(splash + run));
-                half off = smoothstep(0.735, 0.76, Rough(g * 0.9 + 20) + 0.12 * (1 - saturate(up)));
+                albedo = lerp(albedo, half3(0.27, 0.235, 0.19), saturate(splash + run) * (_Tinted > 0.5 ? 0.6 : 1));
+                half off = (_Tinted > 0.5 ? 0.12 : 1) * smoothstep(0.735, 0.76, Rough(g * 0.9 + 20) + 0.12 * (1 - saturate(up)));
                 albedo = lerp(albedo, half3(0.36, 0.34, 0.31) * grain, off);
                 smoothness = _Smooth;
             }
@@ -212,6 +211,8 @@ Shader "Rosel/Worn"
                 SurfaceData s = (SurfaceData)0;
                 s.albedo = saturate(albedo);
                 s.smoothness = saturate(smoothness);
+                s.specular = _Kind > 0.5 && _Kind < 2.5 ? 0.010 : 0.04;      // rough stones shade each other: against the sun a road does not turn pale (by eye)
+                if (_Kind > 0.5 && _Kind < 2.5) s.smoothness *= 0.25;
                 s.occlusion = 1;
                 s.alpha = 1;
                 half4 c = UniversalFragmentPBR(d, s);

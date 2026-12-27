@@ -11,14 +11,14 @@ Mesh:
   m_SubMeshes:
   - serializedVersion: 2
     firstByte: 0
-    indexCount: 60
+    indexCount: 48
     topology: 0
     baseVertex: 0
     firstVertex: 0
-    vertexCount: 40
+    vertexCount: 32
     localAABB:
-      m_Center: {x: -3354.8416, y: 99.89369, z: -674.83105}
-      m_Extent: {x: 121.833984, y: 20.449123, z: 165.86269}
+      m_Center: {x: -3354.8416, y: 102.722534, z: -674.83105}
+      m_Extent: {x: 121.833984, y: 17.620281, z: 165.86269}
   m_Shapes:
     vertices: []
     shapes: []
@@ -100,22 +100,22 @@ Mesh:
     _typelessdata: 
   m_CompressedMesh:
     m_Vertices:
-      m_NumItems: 120
+      m_NumItems: 96
       m_Range: 3597.0183
       m_Start: -3476.6755
-      m_Data: aa1251c0fd33324d391105dc6f2cd37c1421aefd53311d3911e2da0f0cd3a61351c0fdd0321d491105dc3f36d3781521aefdf031dd4811e2dadf15d3f3571090fdbf8ecc8a0501d91fdfc86757e07dfdcc8cec6a05ded7afd9c8ba581090fde28d3c970501d93fd1c82e58e07dfdef8b5c7705ded7dfcbc89b12d016fd0717fd26016dd19f81d11f140029fd5e18bd440190d2df74d16c12d016fd2d180d24016dd1ef93d1f0130029fd8419bd410190d22f87d1717810dbfd2ca0dc9607b1dd0f0aca237ae0c8fd129f7c92078edcffe9c97f7910dbfda8a0bca707b1ddcf11ca317be0c8fd8e9f6ca3078edcbff1c93600b0edffa5b9cb0100dbfe9fabbbcf01f0ffffe2baab1e00ffffef9cbb1a00b0edffcdba0b0000dbfe1fbebbb301f0ffff0abcdb1c00ffff6fafbb
+      m_Data: aa1251c0fd33324d391105dc6f2cd37c1421aefd53311d3911e2da0f0cd3a61351c0fdd0321d491105dc3f36d3781521aefdf031dd4811e2dadf15d3f3571090fdbf8ecc8a0501d91fdfc86757e07dfdcc8cec6a05ded7afd9c8ba581090fde28d3c970501d93fd1c82e58e07dfdef8b5c7705ded7dfcbc8717810dbfd2ca0dc9607b1dd0f0aca237ae0c8fd129f7c92078edcffe9c97f7910dbfda8a0bca707b1ddcf11ca317be0c8fd8e9f6ca3078edcbff1c93600b0edffa5b9cb0100dbfe9fabbbcf01f0ffffe2baab1e00ffffef9cbb1a00b0edffcdba0b0000dbfe1fbebbb301f0ffff0abcdb1c00ffff6fafbb
       m_BitSize: 20
     m_UV:
-      m_NumItems: 80
+      m_NumItems: 64
       m_Range: 3.8154826
       m_Start: -1.0001858
-      m_Data: 1200d0ff9ff08ffcff03ff8870d800000987de11b5ff7f0ce1fcffc1108e70881d1107870a00b4ff4ff00ffcff04ff7c70a800000787d111d1ff0f0c21fbffc0106e70181dd108870e008c7058f0cf078706ffb8ff0f0180fcffcf119970680c610887c710c2ff1f1d51fdff0000c0ffefef0ffbff0aff4470c800400587c011c5ffef0b61fbffca104a70c81c9105870e00c87038f04f0c8704fff8ffff00c0ffffcb119170f80b610c87c010feffcf1c91fcff
+      m_Data: 1200d0ff9ff08ffcff03ff8870d800000987de11b5ff7f0ce1fcffc1108e70881d1107870a00b4ff4ff00ffcff04ff7c70a800000787d111d1ff0f0c21fbffc0106e70181dd108870000c0ffefef0ffbff0aff4470c800400587c011c5ffef0b61fbffca104a70c81c9105870e00c87038f04f0c8704fff8ffff00c0ffffcb119170f80b610c87c010feffcf1c91fcff
       m_BitSize: 18
     m_Normals:
-      m_NumItems: 80
+      m_NumItems: 64
       m_Range: 1.3843284
       m_Start: -0.5522564
-      m_Data: 71fe1fe7ff71fe1fe7ff71fe1fe7ff71fe1fe7ff67fc7fc6ff67fc7fc6ff67fc7fc6ff67fc7fc6ff03fc3fc0ff03fc3fc0ff03fc3fc0ff03fc3fc0ff43fe3fe4ff43fe3fe4ff43fe3fe4ff43fe3fe4ff00fc0fc0ff00fc0fc0ff00fc0fc0ff00fc0fc0ff
+      m_Data: 71fe1fe7ff71fe1fe7ff71fe1fe7ff71fe1fe7ff67fc7fc6ff67fc7fc6ff67fc7fc6ff67fc7fc6ff43fe3fe4ff43fe3fe4ff43fe3fe4ff43fe3fe4ff00fc0fc0ff00fc0fc0ff00fc0fc0ff00fc0fc0ff
       m_BitSize: 10
     m_Tangents:
       m_NumItems: 0
@@ -128,7 +128,7 @@ Mesh:
       m_Data: 
       m_BitSize: 0
     m_NormalSigns:
-      m_NumItems: 40
+      m_NumItems: 32
       m_Data: 
       m_BitSize: 0
     m_TangentSigns:
@@ -146,13 +146,13 @@ Mesh:
       m_Data: 
       m_BitSize: 0
     m_Triangles:
-      m_NumItems: 60
-      m_Data: 402000c2401406611c48a220cac2340ee33c502441d2445516655d58a661dac6751ee77d602882e2489626699e
-      m_BitSize: 6
+      m_NumItems: 48
+      m_Data: 200820062986988392426ab1e6987b304a2827ad96da8bb3c67af3eeb9ff
+      m_BitSize: 5
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: -3354.8416, y: 99.89369, z: -674.83105}
-    m_Extent: {x: 121.833984, y: 20.449123, z: 165.86269}
+    m_Center: {x: -3354.8416, y: 102.722534, z: -674.83105}
+    m_Extent: {x: 121.833984, y: 17.620281, z: 165.86269}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

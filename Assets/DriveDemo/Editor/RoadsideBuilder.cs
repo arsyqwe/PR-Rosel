@@ -185,6 +185,20 @@ public static partial class DriveDemoScene
         }
     }
 
+    /// <summary>The two maps (buildings, roads) disagree by some metres here and there.</summary>
+    static bool OnRoad(HillRoad road, Vector3 middle, Vector3 u, float l, float w)
+    {
+        if (!Near.Contains(new Vector2(middle.x, middle.z))) return false;
+        int hit = 0;
+        for (int i = -2; i <= 2; i++)
+            for (int j = -2; j <= 2; j++)
+            {
+                Vector3 p = middle + u * (0.45f * i * l) + new Vector3(-u.z, 0f, u.x) * (0.45f * j * w);
+                if (road.ToSideRoad(p.x, p.z, out _) < -0.3) hit++;
+            }
+        return hit > 2;
+    }
+
     static void Buildings(Transform root, HillRoad road, BinaryReader file)
     {
         // Paint of the houses (estimated): white, cream, yellow, salmon, pale green
@@ -200,6 +214,9 @@ public static partial class DriveDemoScene
             float x = file.ReadSingle(), z = file.ReadSingle(), half = file.ReadSingle(), other = file.ReadSingle(), ux = file.ReadSingle(), uz = file.ReadSingle();
             all[k] = (new Vector3(x, 0f, z), Mathf.Max(1.2f, half), Mathf.Max(1.2f, other), new Vector3(ux, 0f, uz), file.ReadSingle(), (int)file.ReadSingle());
         }
+        int before = all.Length;
+        all = System.Array.FindAll(all, h => h.kind == Mosque || !OnRoad(road, h.middle, h.u, h.l, h.w));
+        Debug.Log($"Buildings left out because a road of the map runs through them: {before - all.Length}");
         SeenPlan(ref all);
         PlanTown(all);
         var full = new Dictionary<Vector2Int, HouseParts>();
@@ -387,7 +404,7 @@ public static partial class DriveDemoScene
     /// Place and shape are real; widths, surface, markings and signs are estimates.</summary>
     static void SideRoads(Transform root, HillRoad road, Faces3 plates, Faces3 steel, Rect stop)
     {
-        Faces3 tarmac = new Faces3(), gravel = new Faces3(), verge = new Faces3(), paint = new Faces3();
+        Faces3 tarmac = new Faces3(), gravel = new Faces3(), verge = new Faces3(), grown = new Faces3(), paint = new Faces3();
         int number = 0;
         foreach (HillRoad.SideRoad s in road.SideRoads)
         {
@@ -439,9 +456,13 @@ public static partial class DriveDemoScene
                 Vector3 p = On(i, side * (s.Half[i] + 0.8f), 0f);
                 return road.ToSideRoad(p.x, p.z, out _) < 0.3;
             }
-            Strip(verge, i => s.Half[i] - 0.1f, i => s.Half[i] + 3.2f, 2, 0.008f, -0.15f, Stones, i => distant || NearMain(i) || Covered(i, 1f));
-            Strip(verge, i => -s.Half[i] - 3.2f, i => 0.1f - s.Half[i], 2, -0.15f, 0.008f, Stones, i => distant || NearMain(i) || Covered(i, -1f));
-            float line = above + 0.012f;
+            // A narrow shoulder of gravel, then the land itself over the dip of the terrain
+            Faces3 shoulder = InTown(On(n / 2, 0f, 0f)) ? grown : verge;      // between the houses the ground is trodden up to the asphalt
+            Strip(shoulder, i => s.Half[i] - 0.1f, i => s.Half[i] + 0.5f, 1, 0.008f, 0f, Stones, i => distant || NearMain(i) || Covered(i, 1f));
+            Strip(shoulder, i => -s.Half[i] - 0.5f, i => 0.1f - s.Half[i], 1, 0f, 0.008f, Stones, i => distant || NearMain(i) || Covered(i, -1f));
+            Strip(grown, i => s.Half[i] + 0.45f, i => s.Half[i] + 3.2f, 2, 0f, -0.15f, Stones, i => distant || NearMain(i) || Covered(i, 1f));
+            Strip(grown, i => -s.Half[i] - 3.2f, i => -s.Half[i] - 0.45f, 2, -0.15f, 0f, Stones, i => distant || NearMain(i) || Covered(i, -1f));
+            float line = above + 0.022f;
             Vector2 White(float share, float a) => Vector2.zero;
             if (s.Tarmac && s.OneWay)
                 foreach (float side in new[] { -1f, 1f })
@@ -485,6 +506,7 @@ public static partial class DriveDemoScene
         Save("Side roads", tarmac, m);
         Save("Tracks", gravel, g);
         Save("Side road verges", verge, edge);
+        Save("Side road grass", grown, Land());
         Save("Side road markings", paint, PaintIn(D100Generated, "RoadPaint", new Color(0.62f, 0.61f, 0.58f), 0.15f));
     }
 

@@ -9,7 +9,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
     {
         const int Segments = 2000;           // of skid mark, all wheels together; the oldest disappear first
         const float SegmentLength = 0.25f;   // m
-        const float MarkFrom = 1.0f, SmokeFrom = 3.0f;   // m/s of sliding (judgement)
+        const float MarkFrom = 2.0f, SmokeFrom = 3.0f;   // m/s of sliding (judgement)
 
         [Tooltip("Transparent material that shows vertex colours")]
         [SerializeField] Material markMaterial, smokeMaterial;
@@ -131,7 +131,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
             {
                 int v = 4 * next;
                 vertices[v] = lastLeft[i]; vertices[v + 1] = lastRight[i]; vertices[v + 2] = left; vertices[v + 3] = right;
-                for (int k = 0; k < 4; k++) colors[v + k] = new Color(0.02f, 0.02f, 0.02f, 0.75f * dark);
+                for (int k = 0; k < 4; k++) colors[v + k] = new Color(0.02f, 0.02f, 0.02f, 0.32f * dark);
                 next = (next + 1) % Segments;
                 MarkCount = Math.Min(MarkCount + 1, Segments);
             }

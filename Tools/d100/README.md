@@ -64,3 +64,7 @@ greener here than in those.
 
 Light: the sun gives level ground about five times the light of the sky, as on a clear day (estimate; it was 1.7 times before, which washed the shadows
 out). Shadows reach 320 m.
+
+Streets of Yeniçağa and the roads on the south shore of its lake have asphalt at least 5.5 m wide (`pave` in `scenery.py`): an estimate, the map does not say
+what they are made of. Buildings of the one map that stand on a road of the other are left out. The parked cars are bodies without a make, drawn by
+`cars3d.py`; `py parked.py ../../Assets/D100/Data` writes them.

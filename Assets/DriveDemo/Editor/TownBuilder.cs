@@ -422,69 +422,40 @@ public static partial class DriveDemoScene
         }
     }
 
-    /// <summary>A plain small car, no particular make. shape 0 hatchback, 1 saloon, 2 van.</summary>
+    static (Vector3[] at, int[] triangles)[][] bodies;
+
+    /// <summary>A car of no particular make, from Tools/d100/parked.py. shape 0 hatchback or estate, 1 saloon, 2 van.</summary>
     static void ParkedCar(Faces3 paint, Faces3 glass, Faces3 black, Faces3 bright, Faces3 red, Vector3 at, Vector3 ahead, int shape)
     {
-        Vector3 right = new Vector3(ahead.z, 0f, -ahead.x);
-        Vector3 P(float x, float y, float z) => at + ahead * x + Vector3.up * y + right * z;
-        // Skin through cross sections, each given as one half from the bottom to the middle; shared corners make it round
-        void Skin(Faces3 f, Vector2[][] half, float[] x)
+        if (bodies == null)
         {
-            int m = half[0].Length, ring = 2 * m, v = f.At.Count;
-            for (int k = 0; k < x.Length; k++)
-                for (int j = 0; j < ring; j++)
-                {
-                    Vector2 q = j < m ? half[k][j] : half[k][ring - 1 - j];
-                    f.At.Add(P(x[k], q.y, j < m ? q.x : -q.x));
-                    f.Uv.Add(Vector2.zero);
-                }
-            for (int k = 0; k + 1 < x.Length; k++)
-                for (int j = 0; j + 1 < ring; j++)
-                {
-                    int a = v + k * ring + j, b = a + ring;         // x falls from the front to the rear
-                    f.Triangles.AddRange(new[] { a, b, a + 1, b, b + 1, a + 1 });
-                }
-            foreach (int end in new[] { 0, x.Length - 1 })
-                for (int j = 1; j + 1 < ring; j++)
-                {
-                    int a = v + end * ring;
-                    f.Triangles.AddRange(end == 0 ? new[] { a, a + j, a + j + 1 } : new[] { a, a + j + 1, a + j });
-                }
-        }
-        Vector2[] Body(float w, float low, float belt) => new[] { new Vector2(0.90f * w, low), new Vector2(w, low + 0.16f), new Vector2(w, belt - 0.20f), new Vector2(0.965f * w, belt - 0.05f), new Vector2(0.88f * w, belt), new Vector2(0f, belt + 0.035f) };
-        bool saloon = shape == 1, van = shape == 2;
-        float rear = saloon ? -2.25f : -2.02f, boot = van ? 1.02f : 0.98f;
-        Skin(paint, new[] { Body(0.66f, 0.32f, 0.62f), Body(0.80f, 0.22f, 0.70f), Body(0.855f, 0.19f, 0.83f), Body(0.87f, 0.19f, 0.94f), Body(0.875f, 0.19f, 0.96f), Body(0.86f, 0.20f, boot), Body(0.82f, 0.25f, boot - 0.03f), Body(0.74f, 0.34f, 0.80f) },
-            new[] { 2.08f, 1.94f, 1.45f, 0.85f, -0.6f, rear + 0.40f, rear + 0.10f, rear });
-        float height = van ? 1.80f : saloon ? 1.43f : 1.48f, screen = van ? 1.25f : 0.95f, roof0 = van ? 0.75f : 0.22f, roof1 = van ? rear + 0.18f : saloon ? -1.02f : -1.30f, tail = van ? rear + 0.06f : saloon ? -1.72f : rear + 0.12f;
-        Vector2[] Cabin(float w, float top, float topW) => new[] { new Vector2(w, 0.90f), new Vector2(Mathf.Lerp(w, topW, 0.5f) + 0.02f, Mathf.Lerp(0.90f, top, 0.5f)), new Vector2(topW, top), new Vector2(0f, top + 0.012f) };
-        Skin(glass, new[] { Cabin(0.74f, 0.93f, 0.70f), Cabin(0.80f, height - 0.055f, 0.61f), Cabin(0.80f, height - 0.055f, 0.61f), Cabin(0.76f, 0.95f, 0.70f) }, new[] { screen, roof0, roof1, tail });
-        Vector2[] Top(float w, float y) => new[] { new Vector2(w, y - 0.075f), new Vector2(w - 0.03f, y - 0.02f), new Vector2(w - 0.14f, y + 0.005f), new Vector2(0f, y + 0.02f) };
-        Skin(paint, new[] { Top(0.61f, height - 0.035f), Top(0.655f, height), Top(0.655f, height), Top(0.61f, height - 0.035f) }, new[] { roof0 + 0.10f, roof0 - 0.08f, roof1 + 0.10f, roof1 - 0.08f });
-        foreach (int side in new[] { -1, 1 })
-        {
-            Bar(paint, P(screen, 0.93f, side * 0.775f), P(roof0, height - 0.06f, side * 0.62f), 0.035f, 0.03f);
-            Bar(paint, P(tail, 0.93f, side * 0.77f), P(roof1, height - 0.06f, side * 0.62f), van ? 0.05f : 0.07f, 0.045f);
-            Bar(paint, P(-0.32f, 0.93f, side * 0.80f), P(-0.36f, height - 0.06f, side * 0.625f), 0.035f, 0.03f);
-            black.Box(P(0.78f, 0f, side * 0.93f), ahead, right, 0.06f, 0.09f, at.y + 0.95f, at.y + 1.08f, 1f);
-            bright.Box(P(1.93f, 0f, side * 0.58f), ahead, right, 0.085f, 0.17f, at.y + 0.56f, at.y + 0.68f, 1f);
-            red.Box(P(rear + 0.07f, 0f, side * 0.63f), ahead, right, 0.075f, 0.12f, at.y + 0.66f, at.y + 0.86f, 1f);
-            foreach (float axle in new[] { 1.30f, rear + 0.72f })
+            using var r = new BinaryReader(File.OpenRead(D100Data + "/parked.bytes"));
+            bodies = new (Vector3[], int[])[r.ReadInt32()][];
+            for (int k = 0; k < bodies.Length; k++)
             {
-                const int round = 16;
-                Vector3 c = P(axle, 0.30f, side * 0.80f);
-                Vector3 Rim(float r, float z, int k) => c + right * (side * z) + (ahead * Mathf.Cos(2f * Mathf.PI * k / round) + Vector3.up * Mathf.Sin(2f * Mathf.PI * k / round)) * r;
-                for (int k = 0; k < round; k++)
+                bodies[k] = new (Vector3[], int[])[5];
+                for (int part = 0; part < 5; part++)
                 {
-                    black.Outward(c - right * (side * 0.3f), 1f, ahead, Rim(0.37f, 0.077f, k), Rim(0.37f, 0.077f, k + 1), c + right * (side * 0.077f));        // the dark arch
-                    black.Outward(c, 1f, right, Rim(0.30f, 0f, k), Rim(0.30f, 0f, k + 1), Rim(0.30f, 0.095f, k + 1), Rim(0.30f, 0.095f, k));
-                    black.Outward(c, 1f, ahead, Rim(0.30f, 0.095f, k), Rim(0.30f, 0.095f, k + 1), Rim(0.19f, 0.098f, k + 1), Rim(0.19f, 0.098f, k));
-                    bright.Outward(c, 1f, ahead, Rim(0.19f, 0.098f, k), Rim(0.19f, 0.098f, k + 1), Rim(0.05f, 0.085f, k + 1), Rim(0.05f, 0.085f, k));
+                    var p = new Vector3[r.ReadInt32()];
+                    var t = new int[r.ReadInt32()];
+                    for (int i = 0; i < p.Length; i++) p[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    for (int i = 0; i < t.Length; i++) t[i] = r.ReadInt32();
+                    bodies[k][part] = (p, t);
                 }
             }
         }
-        black.Box(P(2.03f, 0f, 0f), ahead, right, 0.05f, 0.42f, at.y + 0.34f, at.y + 0.47f, 1f);
-        bright.Box(P(2.07f, 0f, 0f), ahead, right, 0.025f, 0.26f, at.y + 0.36f, at.y + 0.46f, 1f);
-        bright.Box(P(rear - 0.01f, 0f, 0f), ahead, right, 0.02f, 0.26f, at.y + 0.60f, at.y + 0.70f, 1f);
+        Vector3 right = new Vector3(ahead.z, 0f, -ahead.x);
+        if (shape == 0 && (Mathf.FloorToInt(at.x * 7f) & 1) == 1) shape = 3;
+        Faces3[] to = { paint, glass, black, bright, red };
+        for (int part = 0; part < 5; part++)
+        {
+            int v = to[part].At.Count;
+            foreach (Vector3 p in bodies[shape][part].at)
+            {
+                to[part].At.Add(at + ahead * p.x + Vector3.up * p.y + right * p.z);
+                to[part].Uv.Add(Vector2.zero);
+            }
+            foreach (int t in bodies[shape][part].triangles) to[part].Triangles.Add(v + t);
+        }
     }
 }
