@@ -85,7 +85,7 @@ public static partial class DriveDemoScene
             int kind = (int)t.w;
             (float wide, float high, _) = Kinds[kind];
             float middle = (kind + 0.5f) / Kinds.Length, half = 0.5f * wide / Kinds.Length;
-            float width = t.z * 0.5f * wide / high * (0.9f + 0.3f * (float)random.NextDouble()), turn = 180f * (float)random.NextDouble();
+            float width = t.z * CardShape * wide / high * (0.9f + 0.3f * (float)random.NextDouble()), turn = 180f * (float)random.NextDouble();
             var foot = new Vector3(t.x, Ground(road, t.x, t.y) - 0.1f, t.y);
             road.Locate(t.x, t.y, out _, out _, out double off);
             int cards = hill ? 1 : Mathf.Abs((float)off) < 250f ? 3 : 2;
@@ -107,7 +107,7 @@ public static partial class DriveDemoScene
                 m.Triangles.AddRange(new[] { v, v + 2, v + 1, v + 1, v + 2, v + 3 });
             }
         }
-        Material leaves = Leafy(D100Generated, "Trees", "Trees.png", LeafTint, 0.006f, 0.5f, 0f);
+        Material leaves = Crowns("Trees");
         leaves.SetFloat("_Baked", 1f);
         PlantTrees(root, close);
         foreach (var (key, m) in chunks)

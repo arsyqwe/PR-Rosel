@@ -34,6 +34,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Baked: 0
+    - _Crown: 1
     - _Cutoff: 0.4
     - _Dry: 0
     - _FadeEnd: 0

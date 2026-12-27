@@ -221,7 +221,7 @@ public static partial class DriveDemoScene
         (float wide, float high, float metres) = Kinds[kind];
         float middle = (kind + 0.5f) / Kinds.Length, half = 0.5f * wide / Kinds.Length;
         string name = "Tree " + kind;
-        Mesh mesh = Cards($"{folder}/{name}.asset", 3, metres * 0.5f * wide / high, metres, middle - half, middle + half, high);
+        Mesh mesh = Cards($"{folder}/{name}.asset", 3, metres * CardShape * wide / high, metres, middle - half, middle + half, high);
         var o = new GameObject(name);
         o.AddComponent<MeshFilter>().sharedMesh = mesh;
         o.AddComponent<MeshRenderer>().sharedMaterial = Leafy(folder, "Trees", "Trees.png", LeafTint, 0.006f, 0.5f, 0f);

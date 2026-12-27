@@ -13,6 +13,7 @@ Shader "Rosel/Foliage"
         _LandArea("Area of the land map: x, z, width, height (m); width 0 = off", Vector) = (0, 0, 0, 0)
         _LandMean("Mean colour of the picture", Color) = (0.2, 0.25, 0.1, 1)
         _Dry("Share of dry, straw coloured plants", Range(0, 1)) = 0
+        _Crown("1: picture of a whole tree", Float) = 0
         _FadeEnd("Shrinks to nothing at this distance (m), 0 = never", Float) = 0
     }
     SubShader
@@ -29,7 +30,7 @@ Shader "Rosel/Foliage"
             half4 _BaseColor, _LandMean;
             float4 _LandArea;
             half _Cutoff, _Through, _Dry;
-            float _Sway, _FadeEnd, _Baked;
+            float _Sway, _FadeEnd, _Baked, _Crown;
         CBUFFER_END
 
         struct Attributes { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float2 baked : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -94,7 +95,7 @@ Shader "Rosel/Foliage"
                 float2 root = TransformObjectToWorld(float3(0, 0, 0)).xz;   // dry plants stand in groups, a few alone
                 float alone = frac(sin(dot(floor(root * 10), float2(39.35, 11.13))) * 43758.5453), group = 0.5 + 0.25 * (sin(root.x * 0.43 + 2 * sin(root.y * 0.17)) + sin(root.y * 0.51 + 1.7 * sin(root.x * 0.21)));
                 o.shadeAndFog.z = _Dry > 0 ? smoothstep(1 - _Dry, 1.25 - _Dry, 0.55 * alone + 0.55 * group) : 0;
-                o.tone = _Baked > 1.5 ? frac(sin(dot(floor(root * 7), float2(27.17, 61.7))) * 24634.6345) : _Baked > 0 ? frac(v.baked.x * 37.7) : 0.5;   // from yellowish to bluish green
+                o.tone = _Baked > 1.5 || _Crown * (1 - _Baked) > 0.5 ? frac(sin(dot(floor(root * 7), float2(27.17, 61.7))) * 24634.6345) : _Baked > 0 ? frac(v.baked.x * 37.7) : 0.5;   // from yellowish to bluish green
                 return o;
             }
             half4 Frag(Varyings i) : SV_Target
@@ -116,6 +117,7 @@ Shader "Rosel/Foliage"
                 half facing = saturate(dot(n, sun.direction) * 0.6 + 0.4);
                 half through = _Through * pow(saturate(dot(-view, sun.direction)), 4) * 1.5;
                 half3 sky = lerp(unity_AmbientEquator.rgb, unity_AmbientSky.rgb, 0.5 + 0.5 * n.y);
+                if (_Crown > 0) { sky *= 0.75; facing *= 0.62; }                 // leaves of a model shade each other
                 half3 light = sky + sun.color * sun.shadowAttenuation * (facing + through);
                 return half4(MixFog(albedo * light, i.shadeAndFog.y), c.a);
             }

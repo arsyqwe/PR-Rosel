@@ -18,7 +18,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         [SerializeField] Mesh[] cards;
         [SerializeField] Material picture;
         [Tooltip("Whole models up to here (m)")]
-        [SerializeField] float modelRange = 120f;
+        [SerializeField] float modelRange = 160f;
         [SerializeField] float range = 3000f;
 
         Vector4[] place;                 // middle of the tree, height
@@ -88,7 +88,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
                     bool seen = true;
                     for (int p = 0; p < 4 && seen; p++) seen = frustum[p].GetDistanceToPoint(new Vector3(s.x, s.y, s.z)) > -margin;
                     if (!seen) continue;
-                    float reach = modelRange * Mathf.Clamp(s.w / 7f, 0.35f, 1.3f);        // small plants change sooner
+                    float reach = modelRange * Mathf.Clamp(s.w / 7f, 0.6f, 1.3f);        // small plants change sooner
                     if (d2 < reach * reach) { near[close++] = trees[k][i]; if (close == near.Length) Models(); }
                     else { far[away++] = trees[k][i]; if (away == far.Length) Pictures(); }
                 }
