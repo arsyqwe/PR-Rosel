@@ -17,7 +17,9 @@ public static partial class DriveDemoScene
     {
         public readonly Faces3[] Walls = { new Faces3(), new Faces3(), new Faces3(), new Faces3() };    // white, cream, ochre, pale green
         public readonly Faces3 Brick = new Faces3(), Stone = new Faces3(), Plinth = new Faces3(), Planks = new Faces3(), Beams = new Faces3(), Tiles = new Faces3(), OldTiles = new Faces3(),
-            Sheet = new Faces3(), Frames = new Faces3(), Glass = new Faces3(), Curtains = new Faces3(), Doors = new Faces3(), Iron = new Faces3(), Panels = new Faces3();
+            Sheet = new Faces3(), Frames = new Faces3(), Glass = new Faces3(), Curtains = new Faces3(), Doors = new Faces3(), Iron = new Faces3(), Panels = new Faces3(),
+            Concrete = new Faces3(), Gutters = new Faces3(), Lights = new Faces3(), HallDoors = new Faces3();
+        public readonly Faces3[] Halls = { new Faces3(), new Faces3(), new Faces3() };                  // plain, cream, blue-grey sheet
     }
 
     /// <summary>Hash of a place, 0..1: the same building looks the same after every build.</summary>
@@ -42,11 +44,14 @@ public static partial class DriveDemoScene
         Material brick = PaintIn(D100Generated, "Brick", Color.white, 0.05f);
         brick.mainTexture = Picture("Brick.jpg");
         Material sheet = PaintIn(D100Generated, "RoofMetal", new Color(0.62f, 0.63f, 0.64f), 0.35f);
-        sheet.mainTexture = Picture("RoofMetal.jpg");
+        Sheeting(sheet);
         var glass = PaintIn(D100Generated, "Glass", new Color(0.16f, 0.19f, 0.21f), 0.93f);
         var curtain = PaintIn(D100Generated, "GlassCurtain", new Color(0.42f, 0.42f, 0.41f), 0.85f);
         glass.SetFloat("_Metallic", 0.35f);                       // stands for the sky in the two panes
         curtain.SetFloat("_Metallic", 0.20f);
+        curtain.EnableKeyword("_EMISSION");                        // black by day, lit by Night
+        curtain.SetColor("_EmissionColor", Color.black);
+        curtain.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         Material stone = Pictured("HouseStone", "StoneWall", new Color(0.72f, 0.69f, 0.64f), 0.05f), planks = Pictured("Planks", "Planks", new Color(0.46f, 0.47f, 0.47f), 0.06f), beams = Pictured("Beams", "Planks", new Color(0.30f, 0.21f, 0.15f), 0.10f);
         Material tiles = Pictured("RoofTile", "RoofTile", new Color(0.70f, 0.52f, 0.46f), 0.10f, 1.4f), old = Pictured("RoofTileOld", "RoofTileOld", new Color(0.72f, 0.66f, 0.62f), 0.06f, 1.3f);
         Material plinth = Worn("Plinth", 0, new Color(0.40f, 0.39f, 0.37f), Vector2.one, 0.06f, -1.15f, 50f);
@@ -62,6 +67,7 @@ public static partial class DriveDemoScene
             p.Tiles.Save("House tiles" + at, root, tiles);
             p.OldTiles.Save("House old tiles" + at, root, old);
             p.Sheet.Save("House sheet" + at, root, sheet);
+            HallMaterials(root, p, at.ToString());
             p.Frames.Save("House frames" + at, root, PaintIn(D100Generated, "WindowFrame", new Color(0.72f, 0.72f, 0.71f), 0.35f));
             p.Glass.Save("House glass" + at, root, glass);
             p.Curtains.Save("House curtains" + at, root, curtain);

@@ -36,7 +36,7 @@ Material:
     - _Baked: 0
     - _Crown: 0
     - _Cutoff: 0.4
-    - _Dry: 0.36
+    - _Dry: 0.2
     - _FadeEnd: 150
     - _Sway: 0.05
     - _Through: 0.6

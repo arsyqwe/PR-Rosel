@@ -60,11 +60,11 @@ public static partial class DriveDemoScene
         importer.generateCubemap = TextureImporterGenerateCubemap.Cylindrical;
         var settings = new TextureImporterSettings();
         importer.ReadTextureSettings(settings);
-        settings.cubemapConvolution = file == "Sky.hdr" ? TextureImporterCubemapConvolution.None : TextureImporterCubemapConvolution.Specular;
+        settings.cubemapConvolution = !file.StartsWith("SkyAnd") ? TextureImporterCubemapConvolution.None : TextureImporterCubemapConvolution.Specular;
         settings.readable = readable;
         importer.SetTextureSettings(settings);
         importer.maxTextureSize = 4096;
-        importer.mipmapEnabled = file != "Sky.hdr";
+        importer.mipmapEnabled = file.StartsWith("SkyAnd");
         importer.textureCompression = readable ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
         importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Cubemap>(path);
@@ -143,6 +143,7 @@ public static partial class DriveDemoScene
     {
         string path = $"{Art}/{file}";
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        string before = EditorJsonUtility.ToJson(importer);
         importer.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
         importer.maxTextureSize = 4096;
         importer.anisoLevel = 16;
@@ -155,7 +156,7 @@ public static partial class DriveDemoScene
             importer.mipMapsPreserveCoverage = true;             // trees keep their leaves in the distance
             importer.alphaTestReferenceValue = 0.4f;
         }
-        importer.SaveAndReimport();
+        if (EditorJsonUtility.ToJson(importer) != before) importer.SaveAndReimport();           // half a minute for all of them
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 

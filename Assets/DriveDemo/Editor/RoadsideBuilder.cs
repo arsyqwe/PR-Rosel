@@ -222,6 +222,7 @@ public static partial class DriveDemoScene
         var full = new Dictionary<Vector2Int, HouseParts>();
         yardHeight = p => Ground(road, p.x, p.z);
         int modelled = 0;
+        standsOn.Clear();
 
         foreach (var (middle, l, w, u, tall, kind) in all)
         {
@@ -237,9 +238,19 @@ public static partial class DriveDemoScene
                     mean += y / 4f;
                 }
             float floor = mean + 0.15f, eaves = floor + tall;
+            standsOn.Add((new Vector2(middle.x, middle.z), new Vector2(u.x, u.z), l, w));
             bool done = false;
             SeenHouse(road, middle, u, l, w, low, floor, kind, full, ref done);
             if (done) continue;
+            var place = new Vector2Int(Mathf.FloorToInt(middle.x / 500f), Mathf.FloorToInt(middle.z / 500f));
+            if ((kind == Barn || kind == Shed) && 4f * l * w >= 900f && Near.Contains(new Vector2(middle.x, middle.z)))
+            {
+                if (!full.TryGetValue(place, out HouseParts store)) full[place] = store = new HouseParts();
+                road.Locate(middle.x, middle.z, out int beside, out _, out _);
+                Vector2 way = road.Middle(beside) - new Vector2(middle.x, middle.z);
+                Hall(store, middle, l >= w ? u : v, l >= w ? v : -u, Mathf.Max(l, w), Mathf.Min(l, w), low, floor, tall, new Vector3(way.x, 0f, way.y), p => ToAnyRoad(road, p));
+                continue;
+            }
             if (kind != Mosque && 4f * l * w < 900f && Near.Contains(new Vector2(middle.x, middle.z)))
             {
                 road.Locate(middle.x, middle.z, out int station, out _, out double off);
@@ -350,7 +361,7 @@ public static partial class DriveDemoScene
         tiles.Save("Roofs", root, tile);
         oldTiles.Save("Roofs old", root, old);
         Material sheet = PaintIn(D100Generated, "RoofMetal", new Color(0.62f, 0.63f, 0.64f), 0.35f);
-        sheet.mainTexture = Picture("RoofMetal.jpg");
+        Sheeting(sheet);
         metal.Save("Roofs metal", root, sheet);
         lead.Save("Domes", root, PaintIn(D100Generated, "Lead", new Color(0.36f, 0.39f, 0.42f), 0.45f));
     }

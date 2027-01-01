@@ -125,8 +125,7 @@ public static partial class DriveDemoScene
         Material rock = Scanned(D100Generated, "StoneWall", "StoneWall.jpg", "StoneWallNormal.png", 0.05f, 1.5f);
         rock.color = new Color(0.74f, 0.71f, 0.67f);
         stone.Save("Stone wall", root, rock);
-        Material grass = Scanned(D100Generated, "Bank", "Meadow.jpg", "MeadowNormal.png", 0.03f);
-        grass.color = new Color(0.50f, 0.50f, 0.38f);
+        Material grass = OwnLand("Bank", new Color(0.215f, 0.235f, 0.100f, 0.5f));
         bank.Save("Bank", root, grass);
         layby.Save("Layby", root, AssetDatabase.LoadAssetAtPath<Material>(D100Generated + "/SideRoad.mat"));
     }
@@ -213,6 +212,7 @@ public static partial class DriveDemoScene
             {
                 Vector3 end = top + right * (1.7f * s) + Vector3.up * 0.45f;
                 Bar(steel, top, end, 0.035f, 0.03f);
+                Shine(end + right * (0.35f * s) - Vector3.up * 0.12f, 0);
                 Bar(black, end - right * (0.1f * s), end + right * (0.75f * s) + Vector3.up * 0.08f, 0.10f, 0.07f);
             }
         }

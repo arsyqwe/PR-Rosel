@@ -141,6 +141,11 @@ public static partial class DriveDemoScene
 
     static void PlantTrees(Transform root, List<float> list)
     {
+        var road = root.GetComponent<HillRoad>();
+        var clear = new List<float>();                                // no crown hangs over a street that can be driven
+        for (int k = 0; k + 5 < list.Count; k += 6)
+            if (road == null || road.ToSideRoad(list[k], list[k + 2], out _, true) > 1.2f + 0.38f * list[k + 3]) clear.AddRange(list.GetRange(k, 6));
+        list = clear;
         string path = D100Generated + "/NearTrees.bytes";
         var bytes = new byte[4 * list.Count];
         System.Buffer.BlockCopy(list.ToArray(), 0, bytes, 0, bytes.Length);
@@ -184,7 +189,7 @@ public static partial class DriveDemoScene
         {
             m.SetTexture("_LandMap", Satellite("near.jpg", true));
             m.SetVector("_LandArea", new Vector4(Near.x, Near.y, Near.width, Near.height));
-            m.SetFloat("_Dry", 0.36f);
+            m.SetFloat("_Dry", 0.2f);
             m.SetColor("_LandMean", new Color(0.42f, 0.47f, 0.25f));
         }
         Set(root.gameObject.AddComponent<RoadsideGrass>(), ("road", road), ("tuft", Cards(D100Generated + "/Tuft.asset", 3, 1f, 1f, 0f, 1f, 1f)),

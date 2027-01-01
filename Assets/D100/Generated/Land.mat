@@ -133,6 +133,7 @@ Material:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _FarArea: {r: -13000, g: -9000, b: 26000, a: 18000}
     - _NearArea: {r: -7300, g: -2100, b: 10400, a: 4000}
+    - _Own: {r: 0, g: 0, b: 0, a: 0}
     - _Tint: {r: 0.7, g: 0.735, b: 0.6, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

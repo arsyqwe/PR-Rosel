@@ -11,14 +11,14 @@ Mesh:
   m_SubMeshes:
   - serializedVersion: 2
     firstByte: 0
-    indexCount: 36
+    indexCount: 60
     topology: 0
     baseVertex: 0
     firstVertex: 0
-    vertexCount: 24
+    vertexCount: 40
     localAABB:
-      m_Center: {x: -4266.0938, y: 56.657555, z: -440.7661}
-      m_Extent: {x: 157.56714, y: 4.465914, z: 69.889725}
+      m_Center: {x: -4272.1465, y: 56.657555, z: -419.60452}
+      m_Extent: {x: 163.61938, y: 4.465914, z: 91.0513}
   m_Shapes:
     vertices: []
     shapes: []
@@ -100,22 +100,22 @@ Mesh:
     _typelessdata: 
   m_CompressedMesh:
     m_Vertices:
-      m_NumItems: 72
-      m_Range: 4484.7847
-      m_Start: -4423.661
-      m_Data: 6ed800c1ffb404ee140d10fcbf09e203d87097ff52222ef20d77f9af66e0b9d17097fffe029ea90c77f95feee14ed100c1ff9b20ee860d10fc4f4be0821fc0b8ff4c6dde08008cfb4fb3e60000707dff5b735eef01d7f72f57e70f20707dff2665ae1100d7f7ef30e68d00c0b8ff346b2ef8018cfbcfd4e6c013f1ffffeaf8adc610ffffdf52e17c1821aeff4f181efd11e2facfc0dfae0721aeffc9f59d0510e2facf20e16a0cf1ffff2d150e3c11ffffaf8edf
+      m_NumItems: 120
+      m_Range: 4496.889
+      m_Start: -4435.7656
+      m_Data: dfe220c1ff12064ebc0d12fc6f1ee274e2b097ff9b23fe980e7bf97f7ce02fdcb097ff5d044e510d7bf91f03e2c4db20c1ffe621fe2d0e12fc2f61e0732a00b9ff626e3eb90090fbbfc4e6060bc07dff6c747e9e02dcf72f68e7002bc07dff41660ec200dcf7bf42e6930b00b9ff4b6c3ea70290fb2fe6e6020f00c6ffd79bfe1e0160fc9f7ce7ed02809fff91760e0000f8f90faae90000c09dffa09ade2e00dcf91f69e7ef1140c4ffc9772ef00044fc7fbde9051e809fff0f9d2e0f02f8f90f90e7ef1100c6ffc9772ef00060fc7fbde9020f40c4ffd79bfe1e0144fc9f7ce7f220c09dff00795ee001dcf9ffd0e9081ef1ffff50fa8d6b11ffff0f68e1c12251aeff9f191ea112e5faffd6dfff1151aeff31f7fdaa10e5fa0f36e1b816f1ffff80168ee011ffff0fa5df
       m_BitSize: 20
     m_UV:
-      m_NumItems: 48
-      m_Range: 11.32497
-      m_Start: -5.662485
-      m_Data: 4593108c92ba6c6f8c92bc6c5f905547930090554393509055b86c0f9055ba6c1f8c924593608c920200f09e99fdff0f9f99fbffbf9b4f0000b09b4f0300b09b4fffffbf9b4ffdffff9e990200009f99e97850e89b1687ffe89b1687ffbd2ce87850bd2ce978f0bd2c17875fbd2c16875fe89be978f0e89b
+      m_NumItems: 80
+      m_Range: 13.238899
+      m_Start: -6.6194496
+      m_Data: 0ea6a1dd8ff159eedd8ff259deb25b10a6a1b25b0da6d1b25bef59aeb25bf159aedd8f0ea6e1dd8f1528c1ea95ead7ceea95e9d7ae9a561428a19a561628a19a56ecd7ae9a56ead7ceea951528c1ea950000c0cb85ffff9fcc85feff5fe119000090e0190000f0fc0efeffbffd0effffefe87a000020e87a010050e119ffff9fe019ffffcfcb85000090cc850000e0e87affff2fe87afffffffc0e0100b0fd0e818f81df977e700ee0977d704ec738818fc1c638828f41c7387e70cec6387e708edf97818f01e097
       m_BitSize: 20
     m_Normals:
-      m_NumItems: 48
-      m_Range: 1.3035744
-      m_Start: -0.36736187
-      m_Data: 2cfecfe2ff2cfecfe2ff15fc5fc1ff15fc5fc1ff0aadafd0fa0aadafd0fa36ad6fd3fa36ad6fd3fa41da1fa4fd41da1fa4fd00d80f80fd00d80f80fd
+      m_NumItems: 80
+      m_Range: 1.9748819
+      m_Start: -0.98744094
+      m_Data: b0920f2bf9b0920f2bf94f91ff14f94f91ff14f9f15d1fdff5f15d1fdff50e5eefe0f50e5eefe0f5aefdefdaffaefdefdaff5102102500510210250051fe1fe5ff51fe1fe5ffae01e01a00ae01e01a00be7eefebf7be7eefebf7417d1fd4f7417d1fd4f7
       m_BitSize: 10
     m_Tangents:
       m_NumItems: 0
@@ -128,8 +128,8 @@ Mesh:
       m_Data: 
       m_BitSize: 0
     m_NormalSigns:
-      m_NumItems: 24
-      m_Data: 0f0f0f
+      m_NumItems: 40
+      m_Data: 0f0ff00f0f
       m_BitSize: 1
     m_TangentSigns:
       m_NumItems: 0
@@ -146,13 +146,13 @@ Mesh:
       m_Data: 
       m_BitSize: 0
     m_Triangles:
-      m_NumItems: 36
-      m_Data: 200820062986988392426ab1e6987b304a2827ad96da0b
-      m_BitSize: 5
+      m_NumItems: 60
+      m_Data: 402000c2401406611c48a220cac2340ee33c502441d2445516655d58a661dac6751ee77d602882e2489626699e
+      m_BitSize: 6
     m_UVInfo: 5
   m_LocalAABB:
-    m_Center: {x: -4266.0938, y: 56.657555, z: -440.7661}
-    m_Extent: {x: 157.56714, y: 4.465914, z: 69.889725}
+    m_Center: {x: -4272.1465, y: 56.657555, z: -419.60452}
+    m_Extent: {x: 163.61938, y: 4.465914, z: 91.0513}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

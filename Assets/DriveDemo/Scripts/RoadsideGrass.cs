@@ -28,7 +28,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
         public void KeepBare(Vector2 from, int columns, byte[] bits) => (bareFrom, bareColumns, bareBits) = (from, columns, bits);
 
-        bool Bare(Vector2 p)
+        public bool Bare(Vector2 p)
         {
             if (bareColumns == 0) return false;
             int x = Mathf.FloorToInt(p.x - bareFrom.x), at = Mathf.FloorToInt(p.y - bareFrom.y) * bareColumns + x;
@@ -37,10 +37,12 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
         readonly Dictionary<int, Matrix4x4[]> grown = new Dictionary<int, Matrix4x4[]>();
         readonly Dictionary<int, Matrix4x4[]> strewn = new Dictionary<int, Matrix4x4[]>();
-        readonly Matrix4x4[] batch = new Matrix4x4[1000];
+        TuftPool<int> pool;
         readonly List<Matrix4x4>[] close = { new List<Matrix4x4>(), new List<Matrix4x4>(), new List<Matrix4x4>() };
         readonly Plane[] frustum = new Plane[6];
         const int Stones = 26;                    // per station, beside the tarmac
+
+        void OnDisable() => pool?.Release();
 
         void LateUpdate()
         {
@@ -50,9 +52,10 @@ namespace Rosel.VehicleDynamics.DriveDemo
         public void Draw(Camera view)
         {
             if (road == null || tuft == null || material == null) return;
+            pool ??= new TuftPool<int>(2 * Outside + Median, 2 * Mathf.CeilToInt(range / (float)road.Spacing) + 8);
             Vector3 eye = view.transform.position;
             road.Locate(eye.x, eye.z, out int here, out _, out _);
-            int reach = Mathf.CeilToInt(range / (float)road.Spacing), count = 0;
+            int reach = Mathf.CeilToInt(range / (float)road.Spacing);
             var how = new RenderParams(material)
             {
                 worldBounds = new Bounds(eye, Vector3.one * 2f * range), receiveShadows = true,
@@ -69,48 +72,30 @@ namespace Rosel.VehicleDynamics.DriveDemo
                 if (!grown.TryGetValue(i, out Matrix4x4[] tufts)) grown[i] = tufts = Grow(i);
                 bool byFoot = Mathf.Abs(i - here) * (float)road.Spacing < nearRange + 8f && patches.Length > 0;
                 int away = Mathf.Abs(i - here) * (int)road.Spacing, every = away > 90 ? 3 : away > 50 ? 2 : 1;      // thinner far away
-                if (!byFoot)                                  // both roadsides and the median: each as a whole, in or out of the picture
+                // Both roadsides and the median: each as a whole, in or out of the picture
+                Vector2 ahead = road.Ahead(i);
+                float gap = road.HalfGap(i), ground = tufts[2 * Outside].m13;
+                for (int part = 0; part < 3; part++)
                 {
-                    Vector2 ahead = road.Ahead(i);
-                    float gap = road.HalfGap(i), ground = tufts[2 * Outside].m13;
-                    for (int part = 0; part < 3; part++)
-                    {
-                        float off = part == 2 ? 0f : (part == 0 ? 1f : -1f) * (gap + 28f), radius = part == 2 ? gap + 4f : 26f;
-                        var centre = new Vector3(middle.x + ahead.y * off, ground == 0f ? eye.y : ground, middle.y - ahead.x * off);
-                        if (left.GetDistanceToPoint(centre) < -radius || right.GetDistanceToPoint(centre) < -radius) continue;
-                        // Their order is random, so the first half is as good as every second one
-                        for (int from = part * Outside, end = from + (part == 2 ? Median : Outside) / every; from < end;)
-                        {
-                            int some = Mathf.Min(end - from, batch.Length - count);
-                            System.Array.Copy(tufts, from, batch, count, some);
-                            from += some;
-                            count += some;
-                            if (count < batch.Length) continue;
-                            Graphics.RenderMeshInstanced(how, tuft, 0, batch, count);
-                            count = 0;
-                        }
-                    }
-                    continue;
+                    float off = part == 2 ? 0f : (part == 0 ? 1f : -1f) * (gap + 28f), radius = part == 2 ? gap + 4f : 26f;
+                    var centre = new Vector3(middle.x + ahead.y * off, ground == 0f ? eye.y : ground, middle.y - ahead.x * off);
+                    if (left.GetDistanceToPoint(centre) < -radius || right.GetDistanceToPoint(centre) < -radius) continue;
+                    // Their order is random, so the first half is as good as every second one
+                    pool.Add(i, tufts, part * Outside, (part == 2 ? Median : Outside) / every);
                 }
+                if (!byFoot) continue;
                 int n = 0;
                 foreach (Matrix4x4 m in tufts)
                 {
-                    if (++n % every != 0) continue;
-                    if ((m.m03 - eye.x) * look.x + (m.m13 - eye.y) * look.y + (m.m23 - eye.z) * look.z < -1.5f) continue;
+                    n++;
+                    float x = m.m03 - eye.x, z = m.m23 - eye.z;
+                    if (x * x + z * z >= nearRange * nearRange || x * look.x + (m.m13 - eye.y) * look.y + z * look.z < -1.5f) continue;
                     var foot = new Vector3(m.m03, m.m13, m.m23);
                     if (left.GetDistanceToPoint(foot) < -1.5f || right.GetDistanceToPoint(foot) < -1.5f) continue;     // beside the picture
-                    if (byFoot && (new Vector2(m.m03 - eye.x, m.m23 - eye.z)).sqrMagnitude < nearRange * nearRange)
-                    {
-                        close[n % patches.Length].Add(m);
-                        continue;
-                    }
-                    batch[count++] = m;
-                    if (count < batch.Length) continue;
-                    Graphics.RenderMeshInstanced(how, tuft, 0, batch, count);
-                    count = 0;
+                    close[n % patches.Length].Add(m);
                 }
             }
-            if (count > 0) Graphics.RenderMeshInstanced(how, tuft, 0, batch, count);
+            pool.Draw(how, tuft, eye, patches.Length > 0 ? nearRange : 0f);
             how.material = blades;
             for (int k = 0; k < patches.Length; k++)
             {

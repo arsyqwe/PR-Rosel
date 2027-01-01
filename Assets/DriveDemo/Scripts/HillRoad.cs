@@ -24,6 +24,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         public sealed class SideRoad
         {
             public bool Tarmac, OneWay;
+            public bool Closed;       // only to be seen: barriers stand where it meets a road that is open
             public Vector2[] At;
             public float[] Half;      // half width at each point (m)
         }
@@ -33,7 +34,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         public const float Layby = 3.5f;                          // m of extra tarmac in front of a stone wall, estimated
 
         static readonly (double, double) Gravel = (0.6, 0.02);   // grip, extra rolling resistance of a village track: a judgement
-        const float Cell = 10f, Reach = 8f;                      // m; side roads are found up to Reach beyond their edge
+        const float Cell = 10f, Reach = 9f;                      // m; side roads are found up to Reach beyond their edge
         const double Opening = 1.5;                              // m of guard rail left out beside a side road
         SideRoad[] sideRoads;
         byte[] edges;                                            // per station: right side, left side, median; empty = steel everywhere
@@ -83,7 +84,10 @@ namespace Rosel.VehicleDynamics.DriveDemo
             sideRoads = new SideRoad[r.ReadInt32()];
             for (int k = 0; k < sideRoads.Length; k++)
             {
-                var road = sideRoads[k] = new SideRoad { Tarmac = r.ReadInt32() == 1, OneWay = r.ReadInt32() == 1 };
+                var road = sideRoads[k] = new SideRoad { Tarmac = r.ReadInt32() == 1 };
+                int flags = r.ReadInt32();
+                road.OneWay = (flags & 1) != 0;
+                road.Closed = (flags & 2) != 0;
                 int n = r.ReadInt32();
                 road.At = new Vector2[n];
                 road.Half = new float[n];
@@ -102,6 +106,73 @@ namespace Rosel.VehicleDynamics.DriveDemo
                 }
             }
             edges = r.ReadBytes(3 * Count);
+            FindBarriers();
+        }
+
+        /// <summary>A barrier across a closed road. Out: the way back to the open road.</summary>
+        public struct Barrier { public Vector2 At, Out; public float Half; }
+        /// <summary>Here the car stays near the open roads; the rest of the town is only to be seen.</summary>
+        public static readonly Rect Town = new Rect(-6750f, -1500f, 2050f, 1100f);
+        const double BesideMain = 15.0, BesideOpen = 5.0;         // m the car may leave the main road or an open side road in the town, a judgement
+        readonly List<Barrier> barriers = new List<Barrier>();
+        readonly Dictionary<(int, int), List<Barrier>> barriersNear = new Dictionary<(int, int), List<Barrier>>();     // by cells of 20 m
+        static (int, int) Place(double x, double z) => ((int)Math.Floor(x / 20.0), (int)Math.Floor(z / 20.0));
+        public IReadOnlyList<Barrier> Barriers { get { Load(); return barriers; } }
+
+        double FromMain(double x, double z)
+        {
+            Locate(x, z, out int i, out double t, out double d);
+            return t < 0 || t > 1 ? double.PositiveInfinity : Math.Abs(d) - Mix(i, t, 4) - Lane - OuterShoulder;
+        }
+
+        void FindBarriers()
+        {
+            barriers.Clear();
+            barriersNear.Clear();
+            foreach (SideRoad s in sideRoads)
+            {
+                if (!s.Closed) continue;
+                bool Free(int i) => Math.Min(ToSideRoad(s.At[i].x, s.At[i].y, out _, true) - 2.4, FromMain(s.At[i].x, s.At[i].y) - 3.0) < 0;
+                bool before = Free(0);
+                for (int i = 1; i < s.At.Length; i++)
+                {
+                    bool now = Free(i);
+                    if (now == before) continue;
+                    before = now;
+                    int at = now ? i - 1 : i;
+                    Vector2 ahead = (s.At[Math.Min(at + 1, s.At.Length - 1)] - s.At[Math.Max(at - 1, 0)]).normalized;
+                    if (!barriers.Exists(b => (b.At - s.At[at]).sqrMagnitude < 25f))
+                        barriers.Add(new Barrier { At = s.At[at], Out = now ? ahead : -ahead, Half = s.Half[at] + 1.6f });
+                }
+            }
+            foreach (Barrier b in barriers)
+            {
+                (int x, int z) = Place(b.At.x, b.At.y);
+                for (int i = -1; i <= 1; i++)
+                    for (int j = -1; j <= 1; j++)
+                    {
+                        if (!barriersNear.TryGetValue((x + i, z + j), out List<Barrier> here)) barriersNear[(x + i, z + j)] = here = new List<Barrier>();
+                        here.Add(b);
+                    }
+            }
+        }
+
+        /// <summary>How far a place in the town is from where the car may be.</summary>
+        double Astray(double x, double z) => Math.Min(FromMain(x, z) - BesideMain, ToSideRoad(x, z, out _, true) - BesideOpen);
+
+        (double depth, double x, double z) Closing(double x, double z)
+        {
+            if (barriersNear.TryGetValue(Place(x, z), out List<Barrier> close)) foreach (Barrier b in close)
+            {
+                double dx = x - b.At.x, dz = z - b.At.y, past = -(dx * b.Out.x + dz * b.Out.y);
+                if (past > 0 && past < RailReach && Math.Abs(dx * b.Out.y - dz * b.Out.x) < b.Half) return (past, b.Out.x, b.Out.y);
+            }
+            if (!Town.Contains(new Vector2((float)x, (float)z))) return (0.0, 0.0, 0.0);
+            double depth = Astray(x, z);
+            if (depth <= 0 || depth > RailReach) return (0.0, 0.0, 0.0);
+            const double e = 0.2;
+            double gx = Astray(x + e, z) - Astray(x - e, z), gz = Astray(x, z + e) - Astray(x, z - e), g = Math.Sqrt(gx * gx + gz * gz);
+            return g < 1e-6 || double.IsNaN(g) || double.IsInfinity(g) ? (0.0, 0.0, 0.0) : (depth, -gx / g, -gz / g);
         }
 
         /// <summary>What stands at the outer edge or along the median; side: -1 or 1.</summary>
@@ -127,7 +198,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         public SideRoad[] SideRoads { get { Load(); return sideRoads; } }
 
         /// <summary>Metres to the edge of the nearest side road, negative on it; infinite where none is near.</summary>
-        public double ToSideRoad(double x, double z, out SideRoad road)
+        public double ToSideRoad(double x, double z, out SideRoad road, bool openOnly = false)
         {
             Load();
             road = null;
@@ -137,6 +208,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
             foreach ((int k, int i) in pieces)
             {
                 SideRoad s = sideRoads[k];
+                if (openOnly && s.Closed) continue;
                 double ax = s.At[i].x, az = s.At[i].y, dx = s.At[i + 1].x - ax, dz = s.At[i + 1].y - az;
                 double t = Math.Max(0, Math.Min(1, ((x - ax) * dx + (z - az) * dz) / Math.Max(1e-9, dx * dx + dz * dz)));
                 double ex = x - ax - t * dx, ez = z - az - t * dz;
@@ -245,6 +317,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
         public override (double depth, double x, double z) Rail(double x, double z)
         {
+            var closed = Closing(x, z);
+            if (closed.depth > 0) return closed;
             Locate(x, z, out int i, out double t, out double d);
             if (t < 0 || t > 1) return (0.0, 0.0, 0.0);
             double gap = Mix(i, t, 4), off = zone == Zone.Eastbound ? d - gap : zone == Zone.Westbound ? -d - gap : Math.Abs(d) - gap;

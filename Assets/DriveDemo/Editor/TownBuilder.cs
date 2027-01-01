@@ -11,7 +11,7 @@ public static partial class DriveDemoScene
 {
     struct Standing { public Vector3 Middle, U, V; public float L, W; public bool Shop, Timber; }
 
-    static readonly Rect TownArea = new Rect(-6750f, -1500f, 2050f, 1100f);
+    static readonly Rect TownArea = HillRoad.Town;
     static readonly List<Standing> standing = new List<Standing>();
     static readonly Dictionary<Vector2Int, List<(Vector3 middle, Vector3 u, float l, float w)>> plots = new Dictionary<Vector2Int, List<(Vector3, Vector3, float, float)>>();
     static readonly Dictionary<Vector3, int> named = new Dictionary<Vector3, int>();       // building -> its sign
@@ -264,6 +264,7 @@ public static partial class DriveDemoScene
                 Bar(poles, foot - Vector3.up * 0.3f, head, 0.14f, 0.085f);
                 Bar(poles, head - inward * 0.55f - Vector3.up * 0.25f, head + inward * 0.55f - Vector3.up * 0.25f, 0.04f, 0.04f);
                 Bar(poles, foot + Vector3.up * 6.9f, foot + Vector3.up * 7.3f + inward * 1.3f, 0.025f, 0.025f);
+                Shine(foot + inward * 1.5f + Vector3.up * 7.16f, 1);
                 lamps.Box(foot + inward * 1.5f, along, inward, 0.09f, 0.26f, foot.y + 7.24f, foot.y + 7.33f, 1f);
                 if (last is Vector3 before && (before - head).magnitude < 45f)
                     foreach (float w in new[] { -0.5f, 0f, 0.5f })
@@ -379,7 +380,7 @@ public static partial class DriveDemoScene
             for (int x = 0; x < columns; x++)
             {
                 int px = (int)((TownArea.x + x + 0.5f - Near.x) / Near.width * cover.width), pz = (int)((TownArea.y + z + 0.5f - Near.y) / Near.height * cover.height);
-                if (pixels[pz * cover.width + px].a < 150) bare[(z * columns + x) >> 3] |= (byte)(1 << ((z * columns + x) & 7));
+                if (pixels[pz * cover.width + px].a < 110) bare[(z * columns + x) >> 3] |= (byte)(1 << ((z * columns + x) & 7));
             }
         Object.DestroyImmediate(cover);
         var grass = root.GetComponent<RoadsideGrass>();

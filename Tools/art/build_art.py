@@ -1,6 +1,6 @@
 """Make the textures of the D-100 scene from CC0 material by Poly Haven (polyhaven.com).
 
-    py build_art.py <raw folder> <output folder> [sky road ground walls stubble houses]    missing raw files are downloaded
+    py build_art.py <raw folder> <output folder> [sky skies road ground walls stubble houses]    missing raw files are downloaded
 
 Road, shoulder, field and wall surfaces are blended from scanned textures. Plants: see build_plants.py."""
 import json
@@ -14,6 +14,8 @@ import numpy as np
 
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 SKY = "sunflowers_puresky"
+UNITY_NORTH = 180                                   # degrees from the left edge of the picture to north
+LATER = dict(Evening=("belfast_sunset_puresky", 285), Night=("qwantani_moon_noon_puresky", 150))      # name: sky, way to its brightest spot in degrees from north
 SKY_TURN = 212                                      # degrees clockwise
 LANE, INNER, OUTER = 3.5, 1.0, 2.0                  # m, as in HillRoad.cs
 rng = np.random.default_rng(4)
@@ -113,10 +115,10 @@ def ground():
     dark, light = np.array([0.16, 0.30, 0.40]), np.array([0.50, 0.74, 0.88])
     save("Field.jpg", dark + g[..., None] * (light - dark))
     save("FieldNormal.png", tile(scan("forrest_ground_01", "nor_gl"), n, n, 1, 1))
-    # Early summer meadow: leafy grass with thin, stony places
+    # Early summer meadow: leafy grass, a little thinner here and there. No bare spots: seen repeated on a slope they look like blots
     n = 2048
     lush, thin = tile(scan("leafy_grass", "Diffuse"), n, n, 2, 2), tile(scan("grass_path_2", "Diffuse"), n, n, 2, 2)
-    m = np.clip((cv2.GaussianBlur(noise(n, n, 7, 7), (0, 0), 12) - 0.60) * 5 + 1.2 * (lush.mean(axis=2) - lush.mean()), 0, 0.75)[..., None]
+    m = np.clip((cv2.GaussianBlur(noise(n, n, 23, 23), (0, 0), 9) - 0.55) * 1.5, 0, 0.22)[..., None]
     g = lush.mean(axis=2, keepdims=True)
     green = 0.35 * lush + 0.65 * g * np.array([0.52, 1.22, 0.98])
     save("Meadow.jpg", np.clip((green * (1 - m) + 0.95 * thin * m) * 1.15, 0, 1))
@@ -222,10 +224,34 @@ def houses():
         save(name + "Normal.png", tile(scan(asset, "nor_gl"), n, n, 1, 1))
     n = 1024
     save("Brick.jpg", tile(cells[7], n, n, 1, 1))
+    sheeting()
+
+
+def sheeting():
+    """3 m of galvanised trapezoidal sheet, ribs upwards: 25 cm from rib to rib, sheets 1 m wide, a row of screws every 1.5 m."""
+    n = 2048
     y, x = np.mgrid[0:n, 0:n] / n
-    rust = np.clip((noise(n, n, 9, 5) - 0.55) * 4, 0, 1)[..., None]
-    metal = (0.62 + 0.12 * np.sin(x * 2 * np.pi * 24))[..., None] * np.array([1.0, 1.0, 0.98]) * (0.85 + 0.25 * noise(n, n, 6, 6))[..., None]
-    save("RoofMetal.jpg", metal * (1 - 0.6 * rust) + 0.6 * rust * np.array([0.18, 0.28, 0.42]))
+    rib = (x * 12) % 1
+    height = np.clip((0.5 - np.abs(rib - 0.5) - 0.22) / 0.07, 0, 1)                    # flat, flank, top
+    joint = np.exp(-((((x * 3 + 0.04) % 1) - 0.04) * 1000 / 5) ** 2)
+    lap = np.exp(-(((y * 2 + 0.05) % 1 - 0.05) * 1500 / 7) ** 2)
+    screw = ((np.hypot((rib - 0.5) * 250, ((y * 2 + 0.5) % 1 - 0.5) * 1500) < 9)).astype(np.float32)
+    streak = 0.6 * noise(n, n, 190, 5) + 0.4 * noise(n, n, 60, 3)                        # rain runs down the sheet
+    cloud, grain = noise(n, n, 5, 5), noise(n, n, 700, 700)
+    sheet = np.repeat(rng.random(3), [n // 3, n // 3, n - 2 * (n // 3)])[None, :]        # no two sheets from the same batch
+    tone = 0.60 + 0.06 * (sheet - 0.5) + 0.12 * (streak - 0.5) + 0.08 * (cloud - 0.5) + 0.04 * (grain - 0.5) - 0.05 * (1 - height) - 0.22 * joint - 0.16 * lap - 0.2 * screw
+    below = (y * 2 + 0.5) % 1                                                              # rust runs from a few of the screws
+    chosen = np.repeat((rng.random((2, 12)) < 0.35).astype(np.float32), n // 2, 0)
+    chosen = chosen[:, np.minimum((x[0] * 12).astype(int), 11)]
+    rust = chosen * np.exp(-((rib - 0.5) * 250 / 11) ** 2) * np.exp(-((below - 0.5) % 1) * 9) * (0.4 + 0.6 * streak) + 0.35 * np.clip(noise(n, n, 40, 8) - 0.78, 0, 1) * 4
+    rust = np.clip(rust * 0.6, 0, 0.55)[..., None]
+    save("RoofMetal.jpg", tone[..., None] * np.array([1.02, 1.0, 0.97]) * (1 - rust) + rust * np.array([0.20, 0.31, 0.45]))
+    h = cv2.GaussianBlur((height * 30 - 3 * joint - 2 * lap + 3 * screw + 0.15 * grain).astype(np.float32), (0, 0), 1.2, borderType=cv2.BORDER_REPLICATE)
+    mm = 3000 / n
+    dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * mm), (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * mm)
+    normal = np.dstack([np.ones_like(dx), dy, -dx])
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    save("RoofMetalNormal.png", normal * 0.5 + 0.5)
 
 
 def sky():
@@ -244,9 +270,26 @@ def sky():
     cv2.imwrite(str(OUT / "SkyAndGround.hdr"), (small * (1 - down) + ground * down).astype(np.float32))
 
 
+def skies():
+    """Skies of the evening and the night, their sun or moon turned to where it belongs, and what surfaces mirror of them."""
+    for name, (asset, way) in LATER.items():
+        files = json.loads(fetch(f"https://api.polyhaven.com/files/{asset}", asset + ".json").read_text())
+        whole = cv2.imread(str(fetch(files["hdri"]["4k"]["hdr"]["url"], asset + "_4k.hdr")), cv2.IMREAD_UNCHANGED).astype(np.float32)
+        high, wide = whole.shape[:2]
+        soft = cv2.GaussianBlur(whole.mean(axis=2)[:high // 2], (0, 0), 6)
+        row, column = np.unravel_index(np.argmax(soft), soft.shape)
+        whole = np.roll(whole, round(((way + UNITY_NORTH) / 360 % 1) * wide) - column, axis=1)
+        print(f"{name}: brightest {90 - 180 * row / high:.0f} deg high, upper sky {whole[:high * 2 // 5].mean(axis=(0, 1))[::-1].round(4)}")
+        cv2.imwrite(str(OUT / f"Sky{name}.hdr"), whole)
+        small = cv2.resize(whole, (1024, 512), interpolation=cv2.INTER_AREA)
+        down = np.clip((np.arange(512) - 254) / 6, 0, 1)[:, None, None]
+        ground = np.array([0.13, 0.20, 0.25]) * 0.5 * small[200:254].mean(axis=(0, 1))
+        cv2.imwrite(str(OUT / f"SkyAndGround{name}.hdr"), (small * (1 - down) + ground * down).astype(np.float32))
+
+
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    steps = dict(sky=sky, asphalt=asphalt, road=road, ground=ground, walls=walls, stubble=stubble, houses=houses)
+    steps = dict(sky=sky, skies=skies, asphalt=asphalt, road=road, ground=ground, walls=walls, stubble=stubble, houses=houses)
     for name in sys.argv[3:] or steps:
         steps[name]()

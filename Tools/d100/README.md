@@ -68,3 +68,20 @@ out). Shadows reach 320 m.
 Streets of Yeniçağa and the roads on the south shore of its lake have asphalt at least 5.5 m wide (`pave` in `scenery.py`): an estimate, the map does not say
 what they are made of. Buildings of the one map that stand on a road of the other are left out. The parked cars are bodies without a make, drawn by
 `cars3d.py`; `py parked.py ../../Assets/D100/Data` writes them.
+
+## Ground, lake and halls
+
+Grass away from the main road (`MeadowGrass`) stands where the satellite picture shows neither wood, field nor yard. The outline of the lakes is from the map; where
+reeds stand along the shore, how high they are, and the depth the colour of the water suggests are estimates. Large halls and stores have the ground plan of the
+map; sheeting, doors, windows, rooflights and small offices are estimated (`HallBuilder`). The pattern of the sheeting is drawn by `Tools/art/build_art.py`. Ground
+the map calls paved is shown as earth and gravel, because that is the colour the satellite sees.
+
+## Closed streets, the lake and the night
+
+Most streets of the town are only to be seen: red and white barriers close them, and in the town the car stays within 5 m of an open street or 15 m of the main
+road (`streets.py`, `HillRoad`). The barriers do not exist in the real town. Open are the way through the gate, the street behind the mosque, the street before it
+and the way to the lake. The map also has a road along the lake; it is left out because somebody who knows the place says that it is not there. Only 75 m on
+either side of the way to the lake stay, an estimate.
+
+The lake mirrors the scene: `LakeMirror` draws it once more from below the water, within 240 m of the shore. Key N goes from evening to night to day (`Night`). The headlights throw a low beam for driving on the right; its shape is an estimate, not measured. Colour,
+brightness and range of street lamps and headlights, the moon and the lit windows are estimates set by eye; only the 56 nearest lamps give real light.

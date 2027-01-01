@@ -35,31 +35,51 @@ public static partial class DriveDemoScene
         Set(road, ("data", AssetDatabase.LoadAssetAtPath<TextAsset>(D100Data + "/d100.bytes")),
             ("joining", AssetDatabase.LoadAssetAtPath<TextAsset>(D100Data + "/sideroads.bytes")));
         Transform root = road.transform;
+        shining.Clear();
 
         using var file = new BinaryReader(File.OpenRead(D100Data + "/scenery.bytes"));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        void Lap(string part) { Debug.Log($"Built {part} in {watch.Elapsed.TotalSeconds:0.0} s"); watch.Restart(); }
         Material far = FarLand(root, file);
+        Lap("FarLand");
         NearLand(root, road);
+        Lap("NearLand");
         Skirt(root, road, far);
+        Lap("Skirt");
         Water(root);
+        Lap("Water");
         Carriageways(root, road);
+        Lap("Carriageways");
         Roadside(root, road);
+        Lap("Roadside");
         Rails(root, road);
+        Lap("Rails");
         Kerbs(root, road);
+        Lap("Kerbs");
         Furniture(root, road);
+        Lap("Furniture");
         Lawn(root, road);
+        Lap("Lawn");
         Town(root, road);
+        Lap("Town");
+        Meadows(root, road);
+        Lap("Meadows");
+        Barriers(root, road);
+        Mirror(root);
+        Lap("Barriers");
     }
 
     static Texture2D Satellite(string file, bool colour)
     {
         string path = $"{D100Data}/{file}";
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        string before = EditorJsonUtility.ToJson(importer);
         importer.maxTextureSize = 4096;
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.wrapMode = TextureWrapMode.Clamp;
         importer.sRGBTexture = colour;
         importer.anisoLevel = 8;
-        importer.SaveAndReimport();
+        if (EditorJsonUtility.ToJson(importer) != before) importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
@@ -166,10 +186,8 @@ public static partial class DriveDemoScene
     static void Water(Transform root)
     {
         using var file = new BinaryReader(File.OpenRead(D100Data + "/water.bytes"));
-        Material m = PaintIn(D100Generated, "Water", new Color(0.035f, 0.075f, 0.085f), 0.90f);
-        m.SetTexture("_BumpMap", Picture("GravelNormal.png", normal: true));          // small waves
-        m.SetFloat("_BumpScale", 0.10f);
-        m.EnableKeyword("_NORMALMAP");
+        AssetDatabase.DeleteAsset(D100Generated + "/Water.mat");
+        shores.Clear();
         for (int n = file.ReadInt32(); n > 0; n--)
         {
             float level = file.ReadSingle();
@@ -186,7 +204,8 @@ public static partial class DriveDemoScene
             for (int k = 0; k < triangles.Count; k += 3)                                // seen from above
                 if (Vector3.Cross(at[triangles[k + 1]] - at[triangles[k]], at[triangles[k + 2]] - at[triangles[k]]).y < 0f)
                     (triangles[k], triangles[k + 1]) = (triangles[k + 1], triangles[k]);
-            SaveMesh("Water " + n, root, m, at, uv, triangles, false);
+            shores.Add((level, System.Array.ConvertAll(at, p => new Vector2(p.x, p.z))));
+            SaveMesh("Water " + n, root, Lake(n, shores[^1].line), at, uv, triangles, false);
         }
     }
 
@@ -209,6 +228,17 @@ public static partial class DriveDemoScene
         m.SetTexture("_Soil", Picture("Field.jpg"));
         m.SetTexture("_Gravel", Picture("Gravel.jpg"));
         EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    /// <summary>Ground with the detail of the terrain, but a colour of its own: on the median the satellite only sees road.</summary>
+    static Material OwnLand(string name, Color colour)
+    {
+        string path = $"{D100Generated}/{name}.mat";
+        AssetDatabase.DeleteAsset(path);
+        var m = new Material(Land());
+        m.SetColor("_Own", colour);
+        AssetDatabase.CreateAsset(m, path);
         return m;
     }
 
@@ -242,11 +272,9 @@ public static partial class DriveDemoScene
         const float wide = 2f * HillRoad.Lane + HillRoad.InnerShoulder + HillRoad.OuterShoulder;
         Material tarmac = Worn("Road", 1, new Color(0.285f, 0.275f, 0.272f), new Vector2(wide, 12f), 0.22f);
         Material verge = Scanned(D100Generated, "Verge", "Gravel.jpg", "GravelNormal.png", 0.05f);
-        Material median = Scanned(D100Generated, "Median", "Meadow.jpg", "MeadowNormal.png", 0.05f);
+        Material median = OwnLand("Median", new Color(0.225f, 0.245f, 0.105f, 0.5f));
         verge.color = new Color(0.86f, 0.82f, 0.76f);
-        median.color = new Color(0.50f, 0.50f, 0.38f);
-        Material sand = Scanned(D100Generated, "Sand", "Gravel.jpg", "GravelNormal.png", 0.05f);
-        sand.color = new Color(1.0f, 0.96f, 0.95f);
+        Material sand = OwnLand("Sand", new Color(0.36f, 0.30f, 0.215f, 1f));
         for (int from = 0, to; from < road.Count - 1; from = to)      // soil and grass between kerbs, sand between rails
         {
             HillRoad.Edge kind = road.EdgeAt(from, 1, false);

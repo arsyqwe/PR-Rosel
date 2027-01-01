@@ -8,6 +8,8 @@ The menu *Rosel* in Unity then builds the scenes from them.
 | Source | Used for | Licence |
 |---|---|---|
 | Poly Haven, sunflowers_puresky | sky, light and reflections | CC0 |
+| Poly Haven, belfast_sunset_puresky | the same for the evening | CC0 |
+| Poly Haven, qwantani_moon_noon_puresky | the same for the night | CC0 |
 | Poly Haven, asphalt_02, asphalt_track (wear, cracks, repairs and paint are drawn by the shader Rosel/Worn, their places are invented), forrest_ground_01, leafy_grass, grass_path_2, gravelly_sand | road, fields, meadow, road edge | CC0 |
 | Poly Haven, roof_tiles, clay_roof_tiles_02, weathered_brown_planks, painted_plaster_wall | roofs and walls of the houses | CC0 |
 | Poly Haven, rock_wall_12, concrete_wall_008 | stone wall (stones made paler, mortar darker), concrete | CC0 |

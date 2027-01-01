@@ -20,11 +20,13 @@ namespace Rosel.VehicleDynamics.DriveDemo
         [Tooltip("Whole models up to here (m)")]
         [SerializeField] float modelRange = 160f;
         [SerializeField] float range = 3000f;
+        [Tooltip("Beyond this a tree throws the shadow of its card, which looks the same from there (m)")]
+        [SerializeField] float shadowRange = 60f;
 
         Vector4[] place;                 // middle of the tree, height
         Matrix4x4[][] trees;             // per kind
         Vector4[][] spheres;
-        readonly Matrix4x4[] near = new Matrix4x4[1000], far = new Matrix4x4[1000];
+        readonly Matrix4x4[] near = new Matrix4x4[1000], between = new Matrix4x4[1000], far = new Matrix4x4[1000];
         readonly Plane[] frustum = new Plane[6];
 
         void Load()
@@ -65,7 +67,18 @@ namespace Rosel.VehicleDynamics.DriveDemo
                 RenderParams With(Material m) => new RenderParams(m) { worldBounds = bounds, receiveShadows = true, shadowCastingMode = ShadowCastingMode.On };
                 RenderParams leaf = With(leaves[k]), trunk = With(wood[k]), card = With(picture);
                 card.shadowCastingMode = ShadowCastingMode.Off;                          // beyond the shadow distance, or small
-                int close = 0, away = 0;
+                RenderParams quietLeaf = leaf, quietTrunk = trunk, shade = card;
+                quietLeaf.shadowCastingMode = quietTrunk.shadowCastingMode = ShadowCastingMode.Off;
+                shade.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                int close = 0, middle = 0, away = 0;
+                void Middle()
+                {
+                    if (middle == 0) return;
+                    Graphics.RenderMeshInstanced(quietLeaf, models[k], 0, between, middle);
+                    Graphics.RenderMeshInstanced(quietTrunk, models[k], 1, between, middle);
+                    Graphics.RenderMeshInstanced(shade, cards[k], 0, between, middle);
+                    middle = 0;
+                }
                 void Models()
                 {
                     if (close == 0) return;
@@ -89,10 +102,12 @@ namespace Rosel.VehicleDynamics.DriveDemo
                     for (int p = 0; p < 4 && seen; p++) seen = frustum[p].GetDistanceToPoint(new Vector3(s.x, s.y, s.z)) > -margin;
                     if (!seen) continue;
                     float reach = modelRange * Mathf.Clamp(s.w / 7f, 0.6f, 1.3f);        // small plants change sooner
-                    if (d2 < reach * reach) { near[close++] = trees[k][i]; if (close == near.Length) Models(); }
+                    if (d2 < reach * reach && d2 > shadowRange * shadowRange) { between[middle++] = trees[k][i]; if (middle == between.Length) Middle(); }
+                    else if (d2 < reach * reach) { near[close++] = trees[k][i]; if (close == near.Length) Models(); }
                     else { far[away++] = trees[k][i]; if (away == far.Length) Pictures(); }
                 }
                 Models();
+                Middle();
                 Pictures();
             }
         }

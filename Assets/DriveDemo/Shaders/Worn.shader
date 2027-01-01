@@ -60,9 +60,13 @@ Shader "Rosel/Worn"
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
 
+            #include "Lamps.hlsl"
             #define LANE 3.5
             #define INNER 1.0
 
@@ -216,6 +220,7 @@ Shader "Rosel/Worn"
                 s.occlusion = 1;
                 s.alpha = 1;
                 half4 c = UniversalFragmentPBR(d, s);
+                if (_Kind > 0.5 && _Kind < 2.5) c.rgb += s.albedo * LampGraze(i.world, i.clip, normalize(i.normal));
                 return half4(MixFog(c.rgb, i.fog), 1);
             }
             ENDHLSL

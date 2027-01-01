@@ -49,6 +49,8 @@ public static partial class DriveDemoScene
         Set(sound.AddComponent<CarSound>(), ("car", car));
 
         DashboardCanvas(car);
+        if (hills != null) Darkness(hills.transform, car);
+        if (hills != null) PlainShadows(hills.transform);
         EditorSceneManager.SaveScene(scene, path);
         AssetDatabase.SaveAssets();
     }

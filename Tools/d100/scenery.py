@@ -14,6 +14,7 @@ import subprocess
 import numpy as np
 
 import observed
+import streets
 import town
 
 BUILDINGS = ("https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Turkey/"
@@ -297,6 +298,7 @@ def build(raw, out, line, half_gap, near, to_plane):
         for tarmac, one_way, p, half in roads:
             f.write(struct.pack("<iii", tarmac, one_way, len(p)) + np.c_[p, half].astype("<f4").tobytes())
         f.write(observed.rails(line).tobytes())
+    streets.write(out / "sideroads.bytes", streets.close(streets.read(out / "sideroads.bytes")[0]), observed.rails(line).tobytes())
     observed.draw_boards(out / "boards.png")
     town.build(out)
     if importlib.util.find_spec("seen"):              # looks taken from Street View; only in the local copy

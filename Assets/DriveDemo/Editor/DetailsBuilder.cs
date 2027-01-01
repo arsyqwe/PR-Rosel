@@ -59,7 +59,7 @@ public static partial class DriveDemoScene
         for (double s = Along(2062f); s < Along(2212f); s += 5.0)             // closed area beside the wall
         {
             if (road.RailOpen((int)(s / road.Spacing), 0f, 1, true)) continue;
-            Paint(white, s, new Vector2(0f, from), new Vector2(0.9f, from), new Vector2(3.3f, to_), new Vector2(2.4f, to_), 0.055f);
+            Paint(white, s, new Vector2(0f, from), new Vector2(0.35f, from), new Vector2(2.75f, to_), new Vector2(2.4f, to_), 0.03f);
         }
 
         // ---- signs: cells of boards.png in pixels from the top left, 2048 x 1536
@@ -172,7 +172,7 @@ public static partial class DriveDemoScene
                     lot.Add(q, uv);
                 }
         }
-        lot.Save("Paved ground", root, Worn("Lot", 2, new Color(0.46f, 0.45f, 0.43f), Vector2.one, 0.1f));
+        lot.Save("Paved ground", root, OwnLand("Lot", new Color(0.40f, 0.36f, 0.29f, 1f)));
     }
 
     /// <summary>Lattice towers and wires of the high voltage lines. Real: place of every tower, voltage. Estimated: height and shape.</summary>
