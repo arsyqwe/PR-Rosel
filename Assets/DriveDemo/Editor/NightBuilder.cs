@@ -156,6 +156,9 @@ public static partial class DriveDemoScene
     static void Mirror(Transform root)
     {
         Renderer[] lakes = root.GetComponentsInChildren<Renderer>().Where(r => r.sharedMaterial != null && r.sharedMaterial.shader.name == "Rosel/Water").ToArray();
+        // In play Unity joins static meshes into one that cannot be read, and LakeMirror reads the outline of the water
+        foreach (Renderer lake in lakes)
+            GameObjectUtility.SetStaticEditorFlags(lake.gameObject, GameObjectUtility.GetStaticEditorFlags(lake.gameObject) & ~StaticEditorFlags.BatchingStatic);
         Set(root.gameObject.AddComponent<LakeMirror>(), ("lakes", lakes));
         // Too small to be missed in the water, or in the middle of the town where no water shows it
         string[] small = { "House frames", "House iron", "House glass", "Parked", "Garden", "Shop", "Awning", "Seen", "Side road", "Barrier" };
