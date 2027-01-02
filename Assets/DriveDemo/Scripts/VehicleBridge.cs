@@ -45,6 +45,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         const double TireWarmth = 22.0;
         double? airTemperature;   // null: the day given in the car file
 
+        public string CarFile => carFile != null ? carFile.text : json;
+
         void Awake()
         {
             if (carFile != null) Initialize(carFile.text, body, wheels, driverAids);
@@ -65,6 +67,16 @@ namespace Rosel.VehicleDynamics.DriveDemo
             for (int i = 0; i < wheels.Length; i++)
                 if (wheels[i] != null) wheelRest[i] = wheels[i].localRotation;
             enabled = true;
+            ResetCar();
+        }
+
+        /// <summary>Puts the car somewhere else; this is its start from now on.</summary>
+        public void StartFrom(Vector3 place, Quaternion heading)
+        {
+            transform.SetPositionAndRotation(place, heading);
+            startPosition = place;
+            startRotation = Quaternion.Euler(0f, heading.eulerAngles.y, 0f);
+            startAhead = startRotation * Vector3.forward;
             ResetCar();
         }
 

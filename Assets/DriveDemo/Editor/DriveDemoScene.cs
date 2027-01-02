@@ -1,10 +1,8 @@
 using System.IO;
 using Rosel.VehicleDynamics.DriveDemo;
-using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.UI;
 
 /// <summary>Builds the drive scenes from code: a race track and an empty test ground, each with a
 /// car model, camera, sound and dashboard. Menu: Rosel. Building again overwrites them.</summary>
@@ -31,6 +29,7 @@ public static partial class DriveDemoScene
 
         world();
         VehicleBridge car = Car();
+        Set(Object.FindFirstObjectByType<Atmosphere>(), ("car", car.transform));
         HillRoad hills = Object.FindFirstObjectByType<HillRoad>();
         if (hills != null) PlaceOnRoad(car.transform, hills);
 
@@ -41,14 +40,8 @@ public static partial class DriveDemoScene
         cam.AddComponent<AudioListener>();
         cam.transform.position = car.transform.position + new Vector3(0f, 2f, -6f);
         cam.transform.LookAt(car.transform.position + Vector3.up * 0.9f);
-        Set(cam.AddComponent<FollowCamera>(), ("target", car.transform));
-
-        var sound = new GameObject("Sound");
-        sound.transform.SetParent(car.transform, false);
-        sound.AddComponent<AudioSource>().playOnAwake = false;
-        Set(sound.AddComponent<CarSound>(), ("car", car));
-
-        DashboardCanvas(car);
+        cam.AddComponent<FollowCamera>();
+        Driver(car);
         if (hills != null) Darkness(hills.transform, car);
         if (hills != null) PlainShadows(hills.transform);
         EditorSceneManager.SaveScene(scene, path);
@@ -149,67 +142,19 @@ public static partial class DriveDemoScene
         return bridge;
     }
 
-    static void DashboardCanvas(VehicleBridge car)
-    {
-        var canvas = new GameObject("Dashboard").AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        var scaler = canvas.gameObject.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1280f, 720f);
-        scaler.matchWidthOrHeight = 0.5f;                      // stays readable in a narrow or flat window
-        TMP_Text speed = Panel(canvas, "Speed", new Vector2(0f, 0f), new Vector2(430f, 122f), 19f);
-        TMP_Text g = Panel(canvas, "G Force", new Vector2(1f, 1f), new Vector2(240f, 66f), 19f);
-        TMP_Text tires = Panel(canvas, "Tires", new Vector2(0f, 1f), new Vector2(360f, 124f), 17f);
-        Panel(canvas, "Keys", new Vector2(1f, 0f), new Vector2(300f, 140f), 15f).text =
-            "W / S<pos=38%>Gaz / fren\nA / D<pos=38%>Direksiyon\nBoşluk<pos=38%>Tam fren\nM, sonra E / Q<pos=38%>Manuel, vites + / -\nR<pos=38%>Geri vites\nBackspace / C<pos=38%>Başa dön / soğuk\nK<pos=38%>Kaynaklar";
-        TMP_Text sources = Panel(canvas, "Credits", new Vector2(0.5f, 0.5f), new Vector2(800f, 400f), 15f);
-        sources.text = CreditText();
-        var plate = (RectTransform)sources.transform.parent;
-        plate.anchoredPosition = Vector2.zero;
-        plate.GetComponent<Image>().color = new Color(0.03f, 0.04f, 0.06f, 0.95f);
-        Set(canvas.gameObject.AddComponent<Credits>(), ("plate", plate.gameObject));
-        plate.gameObject.SetActive(false);
-        Set(canvas.gameObject.AddComponent<Dashboard>(), ("car", car), ("speedText", speed), ("gForceText", g), ("tireText", tires));
-    }
-
     /// <summary>Everybody whose data or pictures are in the scenes; the full list with links is in Tools/*/README.md.</summary>
     static string CreditText()
     {
-        string text = "<size=20><b>Kaynaklar</b></size>\n\n" +
+        string text = "<size=40><b>Kaynaklar</b></size>\n\n" +
             "Map data and Street View imagery © 2026 Google\n" +
             "© OpenStreetMap contributors (ODbL)\n" +
             "Microsoft Global ML Building Footprints (ODbL)\n" +
             "High Resolution Canopy Height Maps, Meta and World Resources Institute (CC BY 4.0)\n" +
             "Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH\n2014-2018, provided under COPERNICUS by the European Union and ESA\n" +
             "Sentinel-2 cloudless 2016 by EOX (s2maps.eu), contains modified Copernicus\nSentinel data (CC BY 4.0)\n" +
-            "Poly Haven: sky, textures and plants (CC0)\n";
+            "Poly Haven: sky, textures and plants (CC0)\nBarlow Condensed: © 2017 The Barlow Project Authors (SIL Open Font License 1.1)\n";
         if (Directory.Exists("Assets/DriveDemo/Art/Car")) text += "Car model: \"Mercedes-AMG C 63 Coupe S (W205)\" by GT Cars: Hyperspeed (CC BY 4.0), changed\n";
         return text + "\nNon-commercial, educational project. No connection with Google or with any car maker.";
-    }
-
-    /// <summary>Text on a dark plate in a corner of the screen.</summary>
-    static TMP_Text Panel(Canvas canvas, string name, Vector2 corner, Vector2 size, float fontSize)
-    {
-        var plate = new GameObject(name + " Panel").AddComponent<Image>();
-        plate.transform.SetParent(canvas.transform, false);
-        plate.color = new Color(0.03f, 0.04f, 0.06f, 0.85f);
-        plate.raycastTarget = false;
-        RectTransform r = plate.rectTransform;
-        r.anchorMin = r.anchorMax = r.pivot = corner;
-        r.sizeDelta = size;
-        r.anchoredPosition = new Vector2(corner.x == 0f ? 14f : -14f, corner.y == 0f ? 14f : -14f);
-
-        var t = new GameObject(name).AddComponent<TextMeshProUGUI>();
-        t.transform.SetParent(plate.transform, false);
-        t.fontSize = fontSize;
-        t.alignment = TextAlignmentOptions.Left;
-        t.textWrappingMode = TextWrappingModes.NoWrap;
-        t.raycastTarget = false;
-        t.rectTransform.anchorMin = Vector2.zero;
-        t.rectTransform.anchorMax = Vector2.one;
-        t.rectTransform.offsetMin = new Vector2(14f, 6f);
-        t.rectTransform.offsetMax = new Vector2(-10f, -6f);
-        return t;
     }
 
     static GameObject Shape(PrimitiveType type, string name, Transform parent, Vector3 at, Vector3 scale, Material m)
@@ -279,6 +224,7 @@ public static partial class DriveDemoScene
         foreach (var (field, value) in values)
         {
             SerializedProperty p = so.FindProperty(field);
+            if (value is Rect r) { p.rectValue = r; continue; }
             if (!(value is Object[] many)) { p.objectReferenceValue = (Object)value; continue; }
             p.arraySize = many.Length;
             for (int i = 0; i < many.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = many[i];

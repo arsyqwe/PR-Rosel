@@ -16,6 +16,7 @@ Shader "Rosel/Land"
         _Gravel("Gravel and yards", 2D) = "gray" {}
         _Tint("Tint", Color) = (1, 1, 1, 1)
         _Own("Colour of its own instead of the land map; alpha 1: bare earth, 0.5: grass, 0: off", Color) = (0, 0, 0, 0)
+        _Cut("Drawn only between these two x (with _CUT)", Vector) = (-1000000, 1000000, 0, 0)
     }
     SubShader
     {
@@ -29,6 +30,7 @@ Shader "Rosel/Land"
         CBUFFER_START(UnityPerMaterial)
             float4 _NearArea, _FarArea;
             half4 _Tint, _Own;
+            float4 _Cut;
         CBUFFER_END
         struct Attributes { float4 position : POSITION; float3 normal : NORMAL; };
         struct Varyings { float4 clip : SV_POSITION; float3 world : TEXCOORD0; half3 normal : TEXCOORD1; half fog : TEXCOORD2; };
@@ -42,6 +44,12 @@ Shader "Rosel/Land"
             o.fog = ComputeFogFactor(o.clip.z);
             return o;
         }
+        void Cut(float x)
+        {
+            #if defined(_CUT)
+                clip(min(x - _Cut.x, _Cut.y - x));
+            #endif
+        }
         ENDHLSL
 
         Pass
@@ -51,6 +59,7 @@ Shader "Rosel/Land"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma shader_feature_local_fragment _CUT
             #pragma target 3.5
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
@@ -79,6 +88,7 @@ Shader "Rosel/Land"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                Cut(i.world.x);
                 float2 p = i.world.xz;
                 float away = distance(i.world, _WorldSpaceCameraPos);
                 // The edges of the parcels waver a little, as on real land
@@ -163,7 +173,8 @@ Shader "Rosel/Land"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            half4 Frag(Varyings i) : SV_Target { return i.clip.z; }
+            #pragma shader_feature_local_fragment _CUT
+            half4 Frag(Varyings i) : SV_Target { Cut(i.world.x); return i.clip.z; }
             ENDHLSL
         }
 
@@ -174,7 +185,8 @@ Shader "Rosel/Land"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            half4 Frag(Varyings i) : SV_Target { return half4(NormalizeNormalPerPixel(i.normal), 0); }
+            #pragma shader_feature_local_fragment _CUT
+            half4 Frag(Varyings i) : SV_Target { Cut(i.world.x); return half4(NormalizeNormalPerPixel(i.normal), 0); }
             ENDHLSL
         }
     }

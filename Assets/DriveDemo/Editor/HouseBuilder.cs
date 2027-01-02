@@ -161,13 +161,14 @@ public static partial class DriveDemoScene
         }
 
         // --- doors and windows
-        int bays = Mathf.Max(1, Mathf.RoundToInt(2f * l / 3.3f)), doorBay = bays / 2;
+        bool flats = second && kind == Home.Block;                         // the blocks of Gerede are large: more windows, none left out
+        int bays = Mathf.Max(1, Mathf.RoundToInt(2f * l / (flats ? 2.7f : 3.3f))), doorBay = bays / 2;
         if (!stable)
             for (int s = 0; s < storeys; s++)
                 for (int side = 0; side < 4; side++)
                 {
                     float reach = side < 2 ? l : w, y = floor + s * storey;
-                    int n = side < 2 ? bays : Mathf.Max(1, Mathf.RoundToInt(2f * w / 4.2f));
+                    int n = side < 2 ? bays : Mathf.Max(1, Mathf.RoundToInt(2f * w / (flats ? 3f : 4.2f)));
                     float wide = side < 2 && !timber ? 0.72f : 0.50f;
                     for (int b = 0; b < n; b++)
                     {
@@ -182,7 +183,7 @@ public static partial class DriveDemoScene
                                 On(to.Plinth, 0, t, 0.85f, low - 0.4f, floor - 0.17f * step - 0.02f, 0.3f * step, 0.3f * step + 0.9f, false);
                             continue;
                         }
-                        if (side > 1 && Chance(0.35f) || side == 1 && Chance(0.2f) || timber && s == 0 && Chance(0.6f)) continue;
+                        if (!flats && side > 1 && Chance(0.35f) || side == 1 && Chance(0.2f) || timber && s == 0 && Chance(0.6f)) continue;
                         if (timber && s == 0) { Window(side, t, 0.32f, y + 1.35f, y + 2.0f, false); continue; }
                         Window(side, t, timber ? 0.45f : wide, y + (timber ? 0.75f : 0.92f), y + 2.18f, true);
                         if (timber && side < 2 && 2f * reach / n > 2.6f) { Window(side, t + 1.15f, 0.45f, y + 0.75f, y + 2.18f, true); }
@@ -340,7 +341,7 @@ public static partial class DriveDemoScene
     {
         if (IsSeen(middle, out Home seen)) return seen;
         float area = 4f * l * w, roll = (float)At(middle + Vector3.one * 3f).NextDouble();
-        if (middle.x < -4700f && middle.x > -6750f)                      // the town of Yeniçağa: no barns, more blocks of flats
+        if (BuiltUp(middle))                                             // a town: no barns, more blocks of flats
             return area < 58f ? Home.Long : area > 260f ? Home.Block : area > 130f ? (roll < 0.6f ? Home.Block : Home.Two) : roll < 0.66f ? Home.Two : roll < 0.90f ? Home.Long : Home.Timber;
         if (area < 58f) return roll < 0.6f ? Home.Stable : Home.Long;
         if (area > 150f && neighbours > 14) return roll < 0.45f ? Home.Block : Home.Two;

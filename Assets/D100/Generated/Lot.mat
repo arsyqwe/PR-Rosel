@@ -131,6 +131,7 @@ Material:
     - _Smoothness3: 0.5
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _Cut: {r: -1000000, g: 1000000, b: 0, a: 0}
     - _FarArea: {r: -13000, g: -9000, b: 26000, a: 18000}
     - _NearArea: {r: -7300, g: -2100, b: 10400, a: 4000}
     - _Own: {r: 0.4, g: 0.36, b: 0.29, a: 1}

@@ -1,6 +1,7 @@
 """Turn open map data into the files the D-100 scene is built from.
 
-    py build_d100.py <raw folder> <output folder>          (add --download to fetch raw files that are missing)
+    py build_d100.py <raw folder> <output folder>          (add --download to fetch raw files that are missing,
+                                                            --gerede for the second piece, see gerede.py)
 
 Road line: (c) OpenStreetMap contributors, ODbL. Height: Copernicus DEM GLO-30 (ESA),
 checked against NASA SRTM.
@@ -18,8 +19,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import gerede
 import landcover
+import observed
 import scenery
+import town
 
 LAT0, LON0 = 40.78, 32.10                       # world origin; x = east, z = north (m)
 KX, KZ = 111320 * math.cos(math.radians(LAT0)), 111050
@@ -27,6 +31,7 @@ NEAR = (-7300.0, -2100.0, 3100.0, 1900.0)       # x0, z0, x1, z1 of the detailed
 FAR = (-13000.0, -9000.0, 13000.0, 9000.0)
 EAST, WEST = (17174115, 77513332), (181651573, 133614408)   # OSM ways of the two carriageways
 X_FROM, X_TO, DS = -7000.0, 2950.0, 5.0
+BASE = None                                     # m above sea level of height 0; None: just below the road
 HEIGHT_SMOOTH = 80.0                            # m; one pixel is 30 m wide and also sees trees and banks beside the road
 
 
@@ -56,7 +61,7 @@ def download(raw):
         w, s, e, n = lonlat((FAR[0] - 2000, FAR[1] - 2000, FAR[2] + 2000, FAR[3] + 2000))
         i0, i1, j0, j1 = int((t.f - n) / t.a), int((t.f - s) / t.a), int((w - t.c) / t.a), int((e - t.c) / t.a)
         np.savez_compressed(raw / "copernicus.npz", height=both[i0:i1, j0:j1], west=t.c + (j0 + 0.5) * t.a, north=t.f - (i0 + 0.5) * t.a, step=t.a)
-    for name, box, size in (("near", NEAR, (4096, 1576)), ("far", FAR, (2048, 1418))):
+    for name, box, size in (("near", NEAR, (4096, math.ceil(4096 * (NEAR[3] - NEAR[1]) / (NEAR[2] - NEAR[0])))), ("far", FAR, (2048, 1418))):
         get("https://tiles.maps.eox.at/wms?service=WMS&version=1.1.1&request=GetMap&layers=s2cloudless&styles=&srs=EPSG:4326"
             f"&bbox={','.join(f'{v:.6f}' for v in lonlat(box))}&width={size[0]}&height={size[1]}&format=image/jpeg", name + ".jpg")
 
@@ -115,6 +120,8 @@ def main():
     raw, out = Path(sys.argv[1]), Path(sys.argv[2])
     raw.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
+    if "--gerede" in sys.argv:                        # the second piece, a scene of its own
+        gerede.apply(globals(), scenery, observed, town)
     if "--download" in sys.argv:
         download(raw)
     dem = Height(raw)
@@ -148,7 +155,7 @@ def main():
     keep = (line[:, 0] > X_FROM) & (line[:, 0] < X_TO)
     line, half_gap, bend, height, raw_height = (a[keep] for a in (line, half_gap, bend, height, raw_height))
     assert half_gap.min() > 5.0, "carriageways overlap"
-    base = math.floor(height.min() / 50) * 50.0
+    base = math.floor(height.min() / 50) * 50.0 if BASE is None else BASE
     grade = np.gradient(height, DS)
     # Estimated: 2% away from the middle on straights, up to 6% towards the inside in bends (design speed 90 km/h)
     bank = np.clip(0.4 * (90 / 3.6) ** 2 / 9.81 * bend, -0.06, 0.06)

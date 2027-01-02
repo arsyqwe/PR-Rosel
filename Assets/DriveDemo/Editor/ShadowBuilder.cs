@@ -134,7 +134,7 @@ public static partial class DriveDemoScene
             r.sharedMaterial = plain;
             r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             r.lightProbeUsage = LightProbeUsage.Off;
-            o.isStatic = true;
+            GameObjectUtility.SetStaticEditorFlags(o, (StaticEditorFlags)~0 & ~StaticEditorFlags.BatchingStatic);      // Unity cannot join corners stored this small
             after += s.Triangles.Count / 3;
         }
         Debug.Log($"Shadows: {casters} objects, {before / 1000} k triangles -> {parent.childCount} shapes, {after / 1000} k triangles: " + string.Join(", ", share.OrderByDescending(k => k.Value).Take(12).Select(k => $"{k.Key} {k.Value / 1000}")));

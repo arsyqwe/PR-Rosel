@@ -8,6 +8,7 @@ public static partial class DriveDemoScene
 {
     static void Details(Transform root, HillRoad road)
     {
+        if (second) { PowerLines(root, road); return; }
         Faces3 white = new Faces3(), yellow = new Faces3(), boards = new Faces3(), steel = new Faces3();
         double Along(float x) => StationAt(road, x) * road.Spacing;
         // Point on the eastbound carriageway: metres along, metres right of the line between the lanes

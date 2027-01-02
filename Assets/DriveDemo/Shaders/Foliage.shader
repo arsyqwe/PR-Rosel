@@ -56,7 +56,7 @@ Shader "Rosel/Foliage"
         struct Varyings
         {
             float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; half3 normal : TEXCOORD2;
-            half3 shadeAndFog : TEXCOORD3; half tone : TEXCOORD4; half4 crown : TEXCOORD5; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO
+            half3 shadeAndFog : TEXCOORD3; half tone : TEXCOORD4; half4 crown : TEXCOORD5; half4 light : TEXCOORD6; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO
         };
 
         float3 Place(Attributes v, out half shade)
@@ -94,6 +94,7 @@ Shader "Rosel/Foliage"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
             AlphaToMask On
+            Stencil { Ref 1 Pass Replace }                         // see Atmosphere.shader
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -101,12 +102,17 @@ Shader "Rosel/Foliage"
             #pragma instancing_options procedural:FromPool
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _SHADOWS_SOFT
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
-            #pragma multi_compile_fragment _ _LIGHT_COOKIES
+            #pragma multi_compile _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile _ _LIGHT_COOKIES
             #include "Lamps.hlsl"
+            #ifdef UNITY_PROCEDURAL_INSTANCING_ENABLED
+                #define LIT_AT_CORNERS 1                           // tufts of the pool are many, small and not close: their light is worked out at the corners
+            #else
+                #define LIT_AT_CORNERS 0
+            #endif
 
             Varyings Vert(Attributes v)
             {
@@ -128,6 +134,13 @@ Shader "Rosel/Foliage"
                 float alone = frac(sin(dot(floor(root * 10), float2(39.35, 11.13))) * 43758.5453), group = 0.5 + 0.25 * (sin(root.x * 0.43 + 2 * sin(root.y * 0.17)) + sin(root.y * 0.51 + 1.7 * sin(root.x * 0.21)));
                 o.shadeAndFog.z = _Dry > 0 ? smoothstep(1 - _Dry, 1.25 - _Dry, 0.55 * alone + 0.55 * group) : 0;
                 o.tone = _Baked > 1.5 || _Crown * (1 - _Baked) > 0.5 ? frac(sin(dot(floor(root * 7), float2(27.17, 61.7))) * 24634.6345) : _Baked > 0 ? frac(v.baked.x * 37.7) : 0.5;   // from yellowish to bluish green
+                #if LIT_AT_CORNERS
+                    float2 seen = clamp(o.clip.xy / max(o.clip.w, 0.01), -0.999, 0.999);
+                    #if UNITY_UV_STARTS_AT_TOP
+                        seen.y = -seen.y;
+                    #endif
+                    o.light = half4(LampLight(o.world, float4((0.5 + 0.5 * seen) * _ScaledScreenParams.xy, 0, 1), o.normal, 0.6), GetMainLight(TransformWorldToShadowCoord(o.world)).shadowAttenuation);
+                #endif
                 return o;
             }
             half4 Frag(Varyings i) : SV_Target
@@ -135,7 +148,7 @@ Shader "Rosel/Foliage"
                 half4 c = Sample(i.uv);
                 c.a *= FacingCard(i.world);
                 c.a = saturate((c.a - _Cutoff) / max(fwidth(c.a), 0.001) + 0.5);
-                clip(c.a - 0.05);
+                [branch] if (c.a < 0.05) { discard; return 0; }    // most of a card is empty: no light is worked out there
                 half3 albedo = c.rgb * i.shadeAndFog.x * lerp(half3(1.22, 1.06, 0.80), half3(0.78, 0.94, 1.02), i.tone);
                 if (_LandArea.z > 0)                              // far grass melts into the ground below it
                 {
@@ -145,20 +158,28 @@ Shader "Rosel/Foliage"
                 }
                 albedo = lerp(albedo, dot(albedo, half3(0.3, 0.6, 0.1)) * half3(1.12, 0.95, 0.52), 0.75 * i.shadeAndFog.z * saturate(1.3 - distance(i.world, _WorldSpaceCameraPos) / 45));    // far away single straws are lost among the green
                 if (_Baked > 1.5 || _Crown > 0) albedo = lerp(dot(albedo, half3(0.3, 0.6, 0.1)), albedo, 0.78) * 1.12;      // a camera sees leaves paler than the scan
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
-                half3 n = normalize(i.normal), view = GetWorldSpaceNormalizeViewDir(i.world);
+                half3 n = normalize(i.normal);
+                #if LIT_AT_CORNERS
+                    Light sun = GetMainLight();
+                    sun.shadowAttenuation = i.light.a;
+                    half3 lamps = i.light.rgb;
+                #else
+                    Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
+                    half3 lamps = LampLight(i.world, i.clip, n, 0.6);
+                #endif
+                half3 view = GetWorldSpaceNormalizeViewDir(i.world);
                 half facing = saturate(dot(n, sun.direction) * 0.6 + 0.4);
-                half through = _Through * pow(saturate(dot(-view, sun.direction)), 4) * 1.5;
+                half through = _Through * (0.28 * saturate(0.5 + 0.5 * dot(-view, sun.direction)) + 1.5 * pow(saturate(dot(-view, sun.direction)), 4));
                 half3 sky = lerp(unity_AmbientEquator.rgb, unity_AmbientSky.rgb, 0.5 + 0.5 * n.y);
                 if (_LandArea.z <= 0 && (_Baked > 1.5 || _Crown > 0.5))          // a tree: a sunny and a shady side, dark inside, light at the rim
                 {
                     half side = dot(normalize(i.crown.xyz), sun.direction), rim = smoothstep(0.25, 1.0, i.crown.w);
                     facing = saturate(0.30 * facing + 0.70 * saturate(0.62 * side + 0.38)) * lerp(0.45, 1.12, rim);
-                    sky *= lerp(0.55, 1.0, rim) * (0.80 + 0.25 * i.crown.y);
+                    sky *= lerp(0.72, 1.1, rim) * (0.80 + 0.25 * i.crown.y);
                     albedo *= lerp(half3(0.92, 0.98, 1.0), half3(1.12, 1.06, 0.82), saturate(side) * rim);
                 }
                 if (_Crown > 0) facing *= 0.86;                                  // the leaves of a picture do not shade each other
-                half3 light = sky + sun.color * sun.shadowAttenuation * (facing + through) + LampLight(i.world, i.clip, n, 0.6);
+                half3 light = sky + sun.color * sun.shadowAttenuation * (facing + through) + lamps;
                 return half4(MixFog(albedo * light, i.shadeAndFog.y), c.a);
             }
             ENDHLSL

@@ -3,6 +3,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Rosel.VehicleDynamics.DriveDemo;
 
 /// <summary>Sky, sun, camera effects and photo-based materials (Assets/DriveDemo/Art, made by Tools/art from CC0 scans).</summary>
 public static partial class DriveDemoScene
@@ -26,8 +27,8 @@ public static partial class DriveDemoScene
 
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(1f, 0.975f, 0.935f);
-        sun.intensity = 3.3f;                                   // about five times the light of the sky on level ground, as on a clear day
+        sun.color = new Color(1f, 0.935f, 0.83f);
+        sun.intensity = 4.2f;                                   // about five times the light of the sky on level ground, as on a clear day
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 1f;
         sun.transform.rotation = Quaternion.LookRotation(-toSun);
@@ -35,21 +36,25 @@ public static partial class DriveDemoScene
         RenderSettings.skybox = box;
         RenderSettings.ambientMode = AmbientMode.Trilight;
         Color Softer(Color c) => Color.Lerp(c, Color.white * c.grayscale, 0.55f);      // light bounced off dry land is less blue than the sky
-        RenderSettings.ambientSkyColor = Softer(above) * 1.1f;
+        RenderSettings.ambientSkyColor = Softer(above) * 1.12f;
         RenderSettings.ambientEquatorColor = Softer(level) * 0.95f;
-        RenderSettings.ambientGroundColor = new Color(0.24f, 0.23f, 0.16f);
+        RenderSettings.ambientGroundColor = new Color(0.27f, 0.25f, 0.18f);
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
         RenderSettings.customReflectionTexture = SkyCube("SkyAndGround.hdr", readable: false);
         RenderSettings.fog = true;                              // haze: takes on the colour of the sky low down
         RenderSettings.fogMode = FogMode.Exponential;
         RenderSettings.fogColor = Color.Lerp(level, above, 0.35f);
-        RenderSettings.fogDensity = 2.3f / view;
+        RenderSettings.fogDensity = 3.6f / view;
         Debug.Log($"Sky: sun {Mathf.Asin(toSun.y) * Mathf.Rad2Deg:0} deg high at {Mathf.Atan2(toSun.x, toSun.z) * Mathf.Rad2Deg:0} deg from north, light from above {above}, from the side {level}");
 
         var volume = new GameObject("Camera effects").AddComponent<Volume>();
         volume.isGlobal = true;
         volume.priority = 1f;
         volume.sharedProfile = Effects();
+        string airPath = Generated + "/Atmosphere.mat";
+        var air = AssetDatabase.LoadAssetAtPath<Material>(airPath);
+        if (air == null) AssetDatabase.CreateAsset(air = new Material(Shader.Find("Rosel/Atmosphere")), airPath);
+        Set(volume.gameObject.AddComponent<Atmosphere>(), ("material", air));
     }
 
     static Cubemap SkyCube(string file, bool readable)
@@ -115,16 +120,19 @@ public static partial class DriveDemoScene
             AssetDatabase.AddObjectToAsset(c, profile);
             return c;
         }
-        Add<Tonemapping>().mode.Override(TonemappingMode.Neutral);
+        Add<Tonemapping>().mode.Override(TonemappingMode.ACES);
         var bloom = Add<Bloom>();
-        bloom.threshold.Override(1.2f);
-        bloom.intensity.Override(0.25f);
-        bloom.scatter.Override(0.6f);
+        bloom.threshold.Override(1.0f);
+        bloom.intensity.Override(0.32f);
+        bloom.scatter.Override(0.68f);
         var colour = Add<ColorAdjustments>();
-        colour.postExposure.Override(0f);
-        colour.contrast.Override(14f);
-        colour.saturation.Override(6f);
-        Add<Vignette>().intensity.Override(0.18f);
+        colour.postExposure.Override(0.45f);
+        colour.contrast.Override(4f);
+        colour.saturation.Override(-4f);
+        var tones = Add<SplitToning>();                         // cool shadows, warm light
+        tones.shadows.Override(new Color(0.44f, 0.50f, 0.56f));
+        tones.highlights.Override(new Color(0.56f, 0.51f, 0.44f));
+        Add<Vignette>().intensity.Override(0.24f);
         EditorUtility.SetDirty(profile);
         return profile;
     }

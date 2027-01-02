@@ -112,7 +112,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         /// <summary>A barrier across a closed road. Out: the way back to the open road.</summary>
         public struct Barrier { public Vector2 At, Out; public float Half; }
         /// <summary>Here the car stays near the open roads; the rest of the town is only to be seen.</summary>
-        public static readonly Rect Town = new Rect(-6750f, -1500f, 2050f, 1100f);
+        public Rect Town => town;
+        [SerializeField] Rect town = new Rect(-6750f, -1500f, 2050f, 1100f);      // Yeniçağa
         const double BesideMain = 15.0, BesideOpen = 5.0;         // m the car may leave the main road or an open side road in the town, a judgement
         readonly List<Barrier> barriers = new List<Barrier>();
         readonly Dictionary<(int, int), List<Barrier>> barriersNear = new Dictionary<(int, int), List<Barrier>>();     // by cells of 20 m

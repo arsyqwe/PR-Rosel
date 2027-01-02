@@ -15,8 +15,8 @@ import numpy as np
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 SKY = "sunflowers_puresky"
 UNITY_NORTH = 180                                   # degrees from the left edge of the picture to north
-LATER = dict(Evening=("belfast_sunset_puresky", 285), Night=("qwantani_moon_noon_puresky", 150))      # name: sky, way to its brightest spot in degrees from north
-SKY_TURN = 212                                      # degrees clockwise
+LATER = dict(Dawn=("belfast_sunset_puresky", 98), Night=("qwantani_moon_noon_puresky", 150))      # name: sky, way to its brightest spot in degrees from north
+SKY_TURN = 94                                       # degrees clockwise
 LANE, INNER, OUTER = 3.5, 1.0, 2.0                  # m, as in HillRoad.cs
 rng = np.random.default_rng(4)
 
@@ -258,7 +258,7 @@ def sky():
     files = json.loads(fetch(f"https://api.polyhaven.com/files/{SKY}", SKY + ".json").read_text())
     path = fetch(files["hdri"]["8k"]["hdr"]["url"], SKY + "_8k.hdr")
     whole = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
-    # Turned so that the sun stands in the west-south-west: behind a driver heading for Gerede
+    # Turned so that the sun stands in the south-east, as in the morning: ahead of a driver heading for Gerede, to the right
     whole = np.roll(whole, round(SKY_TURN / 360 * whole.shape[1]), axis=1)
     g = whole.mean(axis=2, keepdims=True)
     whole = np.maximum(g + 1.35 * (whole - g), 0).astype(np.float32)        # a deeper blue, as a camera shows it
@@ -271,7 +271,7 @@ def sky():
 
 
 def skies():
-    """Skies of the evening and the night, their sun or moon turned to where it belongs, and what surfaces mirror of them."""
+    """Skies of the early morning and the night, their sun or moon turned to where it belongs, and what surfaces mirror of them."""
     for name, (asset, way) in LATER.items():
         files = json.loads(fetch(f"https://api.polyhaven.com/files/{asset}", asset + ".json").read_text())
         whole = cv2.imread(str(fetch(files["hdri"]["4k"]["hdr"]["url"], asset + "_4k.hdr")), cv2.IMREAD_UNCHANGED).astype(np.float32)

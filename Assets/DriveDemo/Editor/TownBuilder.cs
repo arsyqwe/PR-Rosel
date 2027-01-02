@@ -11,7 +11,10 @@ public static partial class DriveDemoScene
 {
     struct Standing { public Vector3 Middle, U, V; public float L, W; public bool Shop, Timber; }
 
-    static readonly Rect TownArea = HillRoad.Town;
+    static Rect TownArea;
+    /// <summary>How far from the D-100 a town is furnished, in parts of what Yeniçağa needs.</summary>
+    static float Deep => second ? 3.2f : 1f;
+    static bool BuiltUp(Vector3 p) => second ? p.x > 6700f && p.z > 300f && p.z < 3000f : p.x < -4700f && p.x > -6750f;
     static readonly List<Standing> standing = new List<Standing>();
     static readonly Dictionary<Vector2Int, List<(Vector3 middle, Vector3 u, float l, float w)>> plots = new Dictionary<Vector2Int, List<(Vector3, Vector3, float, float)>>();
     static readonly Dictionary<Vector3, int> named = new Dictionary<Vector3, int>();       // building -> its sign
@@ -42,7 +45,7 @@ public static partial class DriveDemoScene
         }
         using var file = new BinaryReader(File.OpenRead(D100Data + "/places.bytes"));
         signRows = file.ReadInt32();
-        int count = file.ReadInt32();
+        int count = FirstKind = file.ReadInt32();
         signKinds = file.ReadInt32();
         for (int k = 0; k < count; k++)
         {
@@ -108,7 +111,7 @@ public static partial class DriveDemoScene
     {
         if (named.ContainsKey(middle)) return true;
         if (kind != Home.Two && kind != Home.Block || toStreet.magnitude - w > (facesMain ? 45f : 17f)) return false;
-        bool centre = middle.x > -6050f && middle.x < -5420f && middle.z > -1180f && middle.z < -780f;
+        bool centre = second ? middle.x > 7900f && middle.x < 8650f && middle.z > 2150f && middle.z < 2560f : middle.x > -6050f && middle.x < -5420f && middle.z > -1180f && middle.z < -780f;
         return At(middle + Vector3.one * 9f).NextDouble() < (centre ? 0.80 : facesMain ? 0.60 : 0.22);
     }
 
@@ -153,7 +156,7 @@ public static partial class DriveDemoScene
         }
     }
 
-    static int FirstKind => 15;                                   // signs 0..14 belong to real places
+    static int FirstKind;                                         // the signs before it belong to real places
 
     // ---- everything between the houses ---------------------------------------------------------------------------------
 
@@ -187,7 +190,7 @@ public static partial class DriveDemoScene
         }
 
         // --- footways: beside the D-100 where the houses stand close, and along the streets
-        int from = StationAt(road, -6450f), until = StationAt(road, -5060f);
+        int from = StationAt(road, -6450f), until = second ? from : StationAt(road, -5060f);      // in Gerede the D-100 passes behind the houses
         foreach (int side in new[] { -1, 1 })
             for (float i = from; i < until; i += 0.5f)
             {
@@ -225,7 +228,7 @@ public static partial class DriveDemoScene
         foreach (HillRoad.SideRoad s in road.SideRoads)
         {
             number++;
-            if (!s.Tarmac || s.OneWay) continue;
+            if (!s.Tarmac || s.OneWay && !second) continue;             // the main streets of Gerede have two carriageways
             var random = new System.Random(number * 31 + 7);
             int n = s.At.Length;
             Vector2 Ahead(int i) => (s.At[Mathf.Min(i + 1, n - 1)] - s.At[Mathf.Max(i - 1, 0)]).normalized;
@@ -239,7 +242,7 @@ public static partial class DriveDemoScene
                 }
                 for (int i = 0; i + 1 < n; i++)
                 {
-                    if (!TownArea.Contains(s.At[i]) || FromMain(s.At[i]) > 300f || !Clear(i, s.Half[i] + 1.4f, 1.0f) || !Clear(i + 1, s.Half[i + 1] + 1.4f, 1.0f)) continue;
+                    if (!TownArea.Contains(s.At[i]) || FromMain(s.At[i]) > 300f * Deep || ToDriven(road, On(i, 0f), out _) > 60f || !Clear(i, s.Half[i] + 1.4f, 1.0f) || !Clear(i + 1, s.Half[i + 1] + 1.4f, 1.0f)) continue;
                     Vector3 up = Vector3.up * 0.16f, a = On(i, side * s.Half[i]) + up, b = On(i + 1, side * s.Half[i + 1]) + up;
                     Vector3 c = On(i + 1, side * (s.Half[i + 1] + 1.6f)) + up, d = On(i, side * (s.Half[i] + 1.6f)) + up;
                     Flat(paving, a, b, c, d, 1.6f);
@@ -255,7 +258,7 @@ public static partial class DriveDemoScene
                 if (i % 22 != 6) continue;
                 float off = hang * (s.Half[i] + 1.35f);
                 Vector3 foot = On(i, off);
-                if (!InTown(foot) || FromMain(s.At[i]) > 420f || FromMain(new Vector2(foot.x, foot.z)) < 4f || road.ToSideRoad(foot.x, foot.z, out _) < 1.0 || Closest(foot, out _) < 0.5f) { last = null; continue; }
+                if (!InTown(foot) || FromMain(s.At[i]) > 420f * Deep || ToDriven(road, foot, out _) > 60f || FromMain(new Vector2(foot.x, foot.z)) < 4f || road.ToSideRoad(foot.x, foot.z, out _) < 1.0 || Closest(foot, out _) < 0.5f) { last = null; continue; }
                 Vector2 a = Ahead(i);
                 Vector3 inward = new Vector3(a.y, 0f, -a.x) * -hang, along = new Vector3(a.x, 0f, a.y), head = foot + Vector3.up * 8.4f;
                 bool lit = false;
@@ -282,7 +285,7 @@ public static partial class DriveDemoScene
                 float side = random.Next(2) == 0 ? 1f : -1f;
                 Vector3 at = On(i, side * (s.Half[i] - 0.55f));
                 float main = FromMain(s.At[i]);
-                if (!InTown(at) || main > 260f || main < 14f || random.NextDouble() > (main < 200f ? 0.42 : 0.25) || Closest(at, out _) < 1.3f) continue;
+                if (!InTown(at) || main > 260f * Deep || ToDriven(road, at, out _) > 40f || main < 14f || random.NextDouble() > (second ? 0.2 : main < 200f ? 0.42 : 0.25) || Closest(at, out _) < 1.3f) continue;
                 bool crossing = false;
                 foreach (int k in new[] { -5, 5 }) { Vector3 q = On(Mathf.Clamp(i + k, 0, n - 1), side * (s.Half[i] + 1.6f)); crossing |= road.ToSideRoad(q.x, q.z, out _) < 0.8; }
                 if (crossing) continue;
@@ -296,7 +299,7 @@ public static partial class DriveDemoScene
         int walls = 0;
         foreach (Standing b in standing)
         {
-            if (ToAnyRoad(road, b.Middle) < -1f) continue;
+            if (ToAnyRoad(road, b.Middle) < -1f || ToDriven(road, b.Middle, out _) > 70f) continue;
             var random = At(b.Middle + Vector3.one * 11f);
             float R(float x, float y) => x + (y - x) * (float)random.NextDouble();
             Vector3 P(float x, float y) => b.Middle + b.U * x + b.V * y;
@@ -430,7 +433,7 @@ public static partial class DriveDemoScene
     {
         if (bodies == null)
         {
-            using var r = new BinaryReader(File.OpenRead(D100Data + "/parked.bytes"));
+            using var r = new BinaryReader(File.OpenRead("Assets/D100/Data/parked.bytes"));
             bodies = new (Vector3[], int[])[r.ReadInt32()][];
             for (int k = 0; k < bodies.Length; k++)
             {

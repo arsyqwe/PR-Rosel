@@ -14,12 +14,17 @@ namespace Rosel.VehicleDynamics.DriveDemo
     [RequireComponent(typeof(VehicleBridge))]
     public sealed class DriverInput : MonoBehaviour
     {
-        const float PedalRate = 5f;   // full strokes per second, keys only
+        const float BrakeRate = 5f;   // full strokes per second, keys only
 
         [Tooltip("Keys: how fast the wheel turns in (full strokes per second)")]
         [SerializeField, Range(1f, 20f)] float steerRate = 5f;
         [Tooltip("Keys: how fast it comes back to straight, also when changing direction")]
         [SerializeField, Range(1f, 20f)] float returnRate = 10f;
+
+        [Tooltip("Keys: how fast the throttle opens while the key is held (full strokes per second); short presses hold it part open")]
+        [SerializeField, Range(0.5f, 5f)] float throttleRate = 1f;
+        [Tooltip("Keys: seconds in which it closes to about a third; faster from wide open than from a little, so that the rhythm of short presses sets how far it is open")]
+        [SerializeField, Range(0.05f, 1f)] float liftTime = 0.2f;
 
         VehicleBridge bridge;
         float steer, throttle, brake;
@@ -29,7 +34,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         void Update()
         {
             VehicleSimulation sim = bridge.Simulation;
-            if (sim == null) return;
+            if (sim == null || Time.timeScale == 0f) return;             // the menu is open
             Keyboard k = Keyboard.current;
             if (Pressed(k, Key.Backspace) || Pressed(k, Key.C))
             {
@@ -43,8 +48,9 @@ namespace Rosel.VehicleDynamics.DriveDemo
             float keySteer = Axis(k, Key.D, Key.RightArrow) - Axis(k, Key.A, Key.LeftArrow);
             bool turningBack = steer * keySteer < 0f || keySteer == 0f;
             steer = Mathf.MoveTowards(steer, turningBack ? 0f : keySteer, (turningBack ? returnRate : steerRate) * Time.deltaTime);
-            throttle = Mathf.MoveTowards(throttle, Axis(k, Key.W, Key.UpArrow), PedalRate * Time.deltaTime);
-            brake = Mathf.MoveTowards(brake, Axis(k, Key.S, Key.DownArrow), PedalRate * Time.deltaTime);
+            float keyGas = Axis(k, Key.W, Key.UpArrow);
+            throttle = Mathf.MoveTowards(throttle, keyGas, (keyGas > 0f ? throttleRate : Mathf.Max(0.5f, throttle / liftTime)) * Time.deltaTime);
+            brake = Mathf.MoveTowards(brake, Axis(k, Key.S, Key.DownArrow), BrakeRate * Time.deltaTime);
 
             double speed = sim.State[FourWheelModel.VX];
             float s = steer, gas = throttle, stop = brake * LastMetres(speed);

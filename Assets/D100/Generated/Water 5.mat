@@ -1,45 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!21 &2100000
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: Water 5
-  m_Shader: {fileID: 4800000, guid: ade1da6193c9e8d4a991efba4b686cee, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs:
-    - _Shore:
-        m_Texture: {fileID: 1314777437500415662}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _Waves:
-        m_Texture: {fileID: 2800000, guid: 764f2c6a8fa689b41a8bf2c01957a6ce, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    m_Ints: []
-    m_Floats: []
-    m_Colors:
-    - _Area: {r: -2529.817, g: -2662.857, b: 239.69019, a: 99.54541}
-    - _Deep: {r: 0.02, g: 0.049999982, b: 0.054999977, a: 1}
-    - _Shallow: {r: 0.13499996, g: 0.12499998, b: 0.07499998, a: 1}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
---- !u!28 &1314777437500415662
+--- !u!28 &-2713201300396168913
 Texture2D:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -85,3 +46,42 @@ Texture2D:
     offset: 0
     size: 0
     path: 
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Water 5
+  m_Shader: {fileID: 4800000, guid: ade1da6193c9e8d4a991efba4b686cee, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Shore:
+        m_Texture: {fileID: -2713201300396168913}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Waves:
+        m_Texture: {fileID: 2800000, guid: 764f2c6a8fa689b41a8bf2c01957a6ce, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats: []
+    m_Colors:
+    - _Area: {r: -2529.817, g: -2662.857, b: 239.69019, a: 99.54541}
+    - _Deep: {r: 0.02, g: 0.049999982, b: 0.054999977, a: 1}
+    - _Shallow: {r: 0.13499996, g: 0.12499998, b: 0.07499998, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

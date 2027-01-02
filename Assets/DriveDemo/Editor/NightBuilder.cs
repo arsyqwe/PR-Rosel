@@ -86,7 +86,7 @@ public static partial class DriveDemoScene
         Set(details, ("rear", tails));
         Renderer[] windows = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.sharedMaterial != null && r.sharedMaterial.name == "GlassCurtain").ToArray();
         var night = root.gameObject.AddComponent<Night>();
-        night.looks = new[] { Now(sun), Later("Evening", 0.62f, 0.40f, new Color(1f, 0.58f, 0.32f), 1.5f, 6f, 0.8f), Later("Night", 0.85f, 0.50f, new Color(0.66f, 0.78f, 1f), 0.42f, 20f, 1f) };
+        night.looks = new[] { Now(sun), Later("Dawn", 0.46f, 0.50f, new Color(1f, 0.58f, 0.32f), 1.5f, 6f, 0.8f), Later("Night", 0.85f, 0.50f, new Color(0.66f, 0.78f, 1f), 0.42f, 20f, 1f) };
         Set(night, ("sun", sun), ("lamps", Stored("Lamps", bytes)), ("roadGlow", road), ("streetGlow", street), ("windows", windows), ("headlights", beams), ("car", details));
         Debug.Log($"Night: {shining.Count / 4} lamps, {windows.Length} groups of windows");
     }
@@ -116,7 +116,7 @@ public static partial class DriveDemoScene
         return new Night.Look
         {
             sky = box, mirrored = SkyCube($"SkyAndGround{name}.hdr", readable: false), sunlight = -(flat * Mathf.Cos(high) + Vector3.up * Mathf.Sin(high)), sun = sun, strength = strength,
-            above = Soft(above), side = Soft(level), ground = Soft(level) * 0.35f, haze = Color.Lerp(Soft(level), Soft(above), 0.7f) * (name == "Evening" ? 0.62f : 0.9f)          /* away from the glow the sky low down is darker than its mean */, thick = RenderSettings.fogDensity * 1.15f, mirror = 0.5f * (much + shown), dim = missing, lamps = lamps
+            above = Soft(above), side = Soft(level), ground = Soft(level) * 0.35f, haze = Color.Lerp(Soft(level), Soft(above), 0.7f) * (name == "Dawn" ? 0.62f : 0.9f)          /* away from the glow the sky low down is darker than its mean */, thick = RenderSettings.fogDensity * 1.15f, mirror = 0.5f * (much + shown), dim = missing, lamps = lamps
         };
     }
 

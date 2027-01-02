@@ -9,10 +9,12 @@ using UnityEngine;
 /// Noted by eye from street level pictures: rails, walls, kerbs, lamps, boards, planting (Tools/d100/observed.py). Estimated: lane and shoulder widths, markings, banking.</summary>
 public static partial class DriveDemoScene
 {
-    const string D100Data = "Assets/D100/Data", D100Generated = "Assets/D100/Generated";
+    // Which piece of the road is being built: the values of the first one, changed by BuildGerede
+    static string D100Data = "Assets/D100/Data", D100Generated = "Assets/D100/Generated";
+    static bool second;
     public const string D100Path = "Assets/D100/D100.unity";
-    const float StartX = -6900f;                                  // west of Yeniçağa, towards the town
-    static readonly Rect Near = new Rect(-7300f, -2100f, 10400f, 4000f), FarArea = new Rect(-13000f, -9000f, 26000f, 18000f);
+    static float StartX = -6900f;                                 // west of Yeniçağa, towards the town
+    static Rect Near = new Rect(-7300f, -2100f, 10400f, 4000f), FarArea = new Rect(-13000f, -9000f, 26000f, 18000f);
 
     [MenuItem("Rosel/Build D-100 Scene")]
     public static void BuildD100()
@@ -34,6 +36,8 @@ public static partial class DriveDemoScene
         var road = new GameObject("D-100").AddComponent<HillRoad>();
         Set(road, ("data", AssetDatabase.LoadAssetAtPath<TextAsset>(D100Data + "/d100.bytes")),
             ("joining", AssetDatabase.LoadAssetAtPath<TextAsset>(D100Data + "/sideroads.bytes")));
+        if (second) Set(road, ("town", GeredeTown));
+        TownArea = road.Town;
         Transform root = road.transform;
         shining.Clear();
 

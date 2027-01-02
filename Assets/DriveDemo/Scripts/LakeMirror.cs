@@ -20,13 +20,15 @@ namespace Rosel.VehicleDynamics.DriveDemo
         readonly Plane[] frustum = new Plane[6];
         readonly List<Vector3> shown = new List<Vector3>();    // places of the water within reach
         Vector3[] water;
-        HillRoad hills;
+        GroundSurface hills;
         Vector3 before = Vector3.positiveInfinity;
         int next, left;
         float strength;
         bool jumped;
         Camera mirror;
         RenderTexture picture;
+
+        void OnEnable() => MiniMap.Water = lakes;
 
         void LateUpdate()
         {
@@ -35,6 +37,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
 
         void OnDisable()
         {
+            MiniMap.Water = null;
             Shader.SetGlobalVector(Level, Vector4.zero);
             if (mirror != null) mirror.enabled = false;
         }
@@ -49,7 +52,8 @@ namespace Rosel.VehicleDynamics.DriveDemo
         {
             if (water == null)
             {
-                hills = FindFirstObjectByType<HillRoad>();
+                hills = FindFirstObjectByType<JoinedRoad>();
+                if (hills == null) hills = FindFirstObjectByType<HillRoad>();
                 var places = new List<Vector3>();
                 var random = new System.Random(5);
                 foreach (Renderer l in lakes)

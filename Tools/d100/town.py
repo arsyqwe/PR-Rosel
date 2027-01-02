@@ -23,13 +23,14 @@ ROWS = 20                                              # two signs beside each o
 
 def build(out):
     from PIL import Image, ImageDraw, ImageFont
-    sheet = Image.new("RGB", (2048, 2048), (90, 90, 90))
+    tall = 2048 if ROWS <= 24 else 4096
+    sheet = Image.new("RGB", (2048, tall), (90, 90, 90))
     draw = ImageDraw.Draw(sheet)
-    high = 2048 / ROWS
+    high = tall / ROWS
     for i, (text, back, ink) in enumerate([p[2:] for p in PLACES] + KINDS):
         x, y = 1024 * (i % 2), high * (i // 2)
         draw.rectangle((x, y, x + 1023, y + high - 1), fill=back)
-        size = 74
+        size = min(74, int(0.73 * high))
         while ImageFont.truetype("arialbd.ttf", size).getlength(text) > 940:
             size -= 3
         draw.text((x + 512, y + high / 2), text, font=ImageFont.truetype("arialbd.ttf", size), fill=ink, anchor="mm")

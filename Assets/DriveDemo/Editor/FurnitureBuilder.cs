@@ -217,105 +217,108 @@ public static partial class DriveDemoScene
             }
         }
 
-        // Board bridge before the crossroads
+        if (!second)
         {
-            int i = StationAt(road, -2930f);
-            const float left = HillRoad.InnerRail - 0.5f, end = HillRoad.OuterRail + 1f;
-            (Vector3 a, Vector3 ahead, Vector3 right) = Spot(i, 1, left);
-            Vector3 b = Spot(i, 1, end).foot;
-            float low = Mathf.Max(a.y, b.y) + 5.6f;
-            foreach (Vector3 foot in new[] { a, b })
+            // Board bridge before the crossroads
+            {
+                int i = StationAt(road, -2930f);
+                const float left = HillRoad.InnerRail - 0.5f, end = HillRoad.OuterRail + 1f;
+                (Vector3 a, Vector3 ahead, Vector3 right) = Spot(i, 1, left);
+                Vector3 b = Spot(i, 1, end).foot;
+                float low = Mathf.Max(a.y, b.y) + 5.6f;
+                foreach (Vector3 foot in new[] { a, b })
+                    foreach (float s in new[] { 0f, 0.7f })
+                        Bar(steel, foot + ahead * s - Vector3.up, new Vector3(foot.x, low + 2.3f, foot.z) + ahead * s, 0.10f, 0.10f);
+                Vector3 Up(Vector3 p, float y) => new Vector3(p.x, y, p.z);
+                int bays = 8;
                 foreach (float s in new[] { 0f, 0.7f })
-                    Bar(steel, foot + ahead * s - Vector3.up, new Vector3(foot.x, low + 2.3f, foot.z) + ahead * s, 0.10f, 0.10f);
-            Vector3 Up(Vector3 p, float y) => new Vector3(p.x, y, p.z);
-            int bays = 8;
-            foreach (float s in new[] { 0f, 0.7f })
-                for (int k = 0; k < bays; k++)
-                {
-                    Vector3 p = Vector3.Lerp(a, b, (float)k / bays) + ahead * s, q = Vector3.Lerp(a, b, (k + 1f) / bays) + ahead * s;
-                    Bar(steel, Up(p, low + 0.9f), Up(q, low + 0.9f), 0.05f, 0.05f);
-                    Bar(steel, Up(p, low + 2.2f), Up(q, low + 2.2f), 0.05f, 0.05f);
-                    Bar(steel, Up(p, low + (k % 2 == 0 ? 0.9f : 2.2f)), Up(q, low + (k % 2 == 0 ? 2.2f : 0.9f)), 0.03f, 0.03f);
-                }
-            const float h = 2.35f, w = h * 1792f / 512f;
-            Plate(Up(a, low + h / 2f) + right * (w / 2f + 0.3f) - ahead * 0.15f, right, w, h, new Rect(0f, 0f, 1792f, 512f));
-        }
+                    for (int k = 0; k < bays; k++)
+                    {
+                        Vector3 p = Vector3.Lerp(a, b, (float)k / bays) + ahead * s, q = Vector3.Lerp(a, b, (k + 1f) / bays) + ahead * s;
+                        Bar(steel, Up(p, low + 0.9f), Up(q, low + 0.9f), 0.05f, 0.05f);
+                        Bar(steel, Up(p, low + 2.2f), Up(q, low + 2.2f), 0.05f, 0.05f);
+                        Bar(steel, Up(p, low + (k % 2 == 0 ? 0.9f : 2.2f)), Up(q, low + (k % 2 == 0 ? 2.2f : 0.9f)), 0.03f, 0.03f);
+                    }
+                const float h = 2.35f, w = h * 1792f / 512f;
+                Plate(Up(a, low + h / 2f) + right * (w / 2f + 0.3f) - ahead * 0.15f, right, w, h, new Rect(0f, 0f, 1792f, 512f));
+            }
 
-        // Dörtdivan board on its arm, arrows for the nose of the side road
-        {
-            int want = StationAt(road, -2792f), i = want;           // the free spot nearest to where it stands, slip roads are only mapped roughly
-            float off = HillRoad.OuterRail + 1f, best = 1000f;
-            for (int k = -16; k <= 16; k++)
-                for (float o = HillRoad.OuterRail + 1f; o < 16f; o += 1f)
-                {
-                    float cost = Mathf.Abs(k) * 5f + 4f * o;
-                    if (cost < best && Free(Spot(want + k, 1, o).foot, 0.7f)) (best, i, off) = (cost, want + k, o);
-                }
-            (Vector3 foot, Vector3 ahead, Vector3 right) = Spot(i, 1, off);
-            Bar(steel, foot - Vector3.up, foot + Vector3.up * 7.4f, 0.14f, 0.11f);
-            Bar(steel, foot + Vector3.up * 7.2f, foot + Vector3.up * 7.2f - right * 3.6f, 0.09f, 0.07f);
-            Plate(foot + Vector3.up * 6.6f - right * 2.4f - ahead * 0.15f, right, 3.0f, 2.4f, new Rect(0f, 512f, 640f, 512f));
-            Plate(foot + Vector3.up * 1.1f - ahead * 0.35f - right * 0.2f, right, 0.9f, 1.2f, new Rect(1664f, 512f, 384f, 512f));
-        }
-
-        Triangle(StationAt(road, -3140f), 1, HillRoad.OuterRail + 1f, 1152f);
-        Triangle(StationAt(road, -3150f), 1, HillRoad.InnerRail - 0.9f, 1152f);
-        foreach (float x in new[] { -2380f, 1330f })
-        {
-            int i = StationAt(road, x);
-            Triangle(i, 1, HillRoad.OuterRail + 0.8f, 640f);
-            Triangle(i, 1, HillRoad.InnerRail - 0.6f, 640f);
-        }
-
-        // Traffic lights at the crossroads with the D750: a head on both sides of each carriageway, green for the main road
-        foreach (int side in new[] { 1, -1 })
-            foreach (float off in new[] { HillRoad.InnerRail - 0.6f, HillRoad.OuterRail + 0.7f })
+            // Dörtdivan board on its arm, arrows for the nose of the side road
             {
-                int i = FreeNear(StationAt(road, side > 0 ? -2850f : -2745f), side, off, 1f);
-                (Vector3 foot, Vector3 ahead, Vector3 right) = Spot(i, side, off);
+                int want = StationAt(road, -2792f), i = want;           // the free spot nearest to where it stands, slip roads are only mapped roughly
+                float off = HillRoad.OuterRail + 1f, best = 1000f;
+                for (int k = -16; k <= 16; k++)
+                    for (float o = HillRoad.OuterRail + 1f; o < 16f; o += 1f)
+                    {
+                        float cost = Mathf.Abs(k) * 5f + 4f * o;
+                        if (cost < best && Free(Spot(want + k, 1, o).foot, 0.7f)) (best, i, off) = (cost, want + k, o);
+                    }
+                (Vector3 foot, Vector3 ahead, Vector3 right) = Spot(i, 1, off);
+                Bar(steel, foot - Vector3.up, foot + Vector3.up * 7.4f, 0.14f, 0.11f);
+                Bar(steel, foot + Vector3.up * 7.2f, foot + Vector3.up * 7.2f - right * 3.6f, 0.09f, 0.07f);
+                Plate(foot + Vector3.up * 6.6f - right * 2.4f - ahead * 0.15f, right, 3.0f, 2.4f, new Rect(0f, 512f, 640f, 512f));
+                Plate(foot + Vector3.up * 1.1f - ahead * 0.35f - right * 0.2f, right, 0.9f, 1.2f, new Rect(1664f, 512f, 384f, 512f));
+            }
+
+            Triangle(StationAt(road, -3140f), 1, HillRoad.OuterRail + 1f, 1152f);
+            Triangle(StationAt(road, -3150f), 1, HillRoad.InnerRail - 0.9f, 1152f);
+            foreach (float x in new[] { -2380f, 1330f })
+            {
+                int i = StationAt(road, x);
+                Triangle(i, 1, HillRoad.OuterRail + 0.8f, 640f);
+                Triangle(i, 1, HillRoad.InnerRail - 0.6f, 640f);
+            }
+
+            // Traffic lights at the crossroads with the D750: a head on both sides of each carriageway, green for the main road
+            foreach (int side in new[] { 1, -1 })
+                foreach (float off in new[] { HillRoad.InnerRail - 0.6f, HillRoad.OuterRail + 0.7f })
+                {
+                    int i = FreeNear(StationAt(road, side > 0 ? -2850f : -2745f), side, off, 1f);
+                    (Vector3 foot, Vector3 ahead, Vector3 right) = Spot(i, side, off);
+                    float y = foot.y;
+                    Bar(steel, foot - Vector3.up, foot + Vector3.up * 3.6f, 0.06f, 0.06f);
+                    Vector3 box = foot - ahead * 0.22f;
+                    black.Box(box, right, ahead, 0.17f, 0.13f, y + 2.4f, y + 3.5f, 1f);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Vector3 c = box - ahead * 0.14f;
+                        c.y = y + 2.6f + 0.35f * k;
+                        var ring = new Vector3[12];
+                        for (int j = 0; j < 12; j++) ring[j] = c + (right * Mathf.Cos(-j * Mathf.PI / 6f) + Vector3.up * Mathf.Sin(-j * Mathf.PI / 6f)) * 0.115f;
+                        (k == 0 ? green : lens).Add(ring, new Vector2[12]);
+                        black.Box(c - ahead * 0.09f, right, ahead, 0.13f, 0.09f, c.y + 0.12f, c.y + 0.14f, 1f);
+                    }
+                }
+
+            // Rumble bars before the crossroads
+            foreach (float x in new[] { -3145f, -2985f })
+            {
+                int first = StationAt(road, x);
+                for (int k = 0; k < 6; k++)
+                {
+                    float t = k * 1.5f / (float)road.Spacing;
+                    int i = first + (int)t;
+                    Vector3 On(float along, float off) => Vector3.Lerp(road.Beside(i, road.HalfGap(i) + off), road.Beside(i + 1, road.HalfGap(i + 1) + off), along) + Vector3.up * 0.012f;
+                    float u = t - (int)t, v = u + 0.09f;
+                    for (int part = 0; part < 4; part++)
+                    {
+                        float p = Mathf.Lerp(-3.4f, 3.4f, part / 4f), q = Mathf.Lerp(-3.4f, 3.4f, (part + 1) / 4f);
+                        paint.Add(new[] { On(u, p), On(v, p), On(v, q), On(u, q) }, new Vector2[4]);
+                    }
+                }
+            }
+
+            // Shelters at the stops
+            foreach ((float x, float off) in new[] { (-3480f, 9f), (-852f, 8.6f), (2290f, 8.0f) })
+            {
+                int i = FreeNear(StationAt(road, x), 1, off, 2.6f);
+                (Vector3 foot, Vector3 ahead, Vector3 right) = Spot(i, 1, off);
                 float y = foot.y;
-                Bar(steel, foot - Vector3.up, foot + Vector3.up * 3.6f, 0.06f, 0.06f);
-                Vector3 box = foot - ahead * 0.22f;
-                black.Box(box, right, ahead, 0.17f, 0.13f, y + 2.4f, y + 3.5f, 1f);
-                for (int k = 0; k < 3; k++)
-                {
-                    Vector3 c = box - ahead * 0.14f;
-                    c.y = y + 2.6f + 0.35f * k;
-                    var ring = new Vector3[12];
-                    for (int j = 0; j < 12; j++) ring[j] = c + (right * Mathf.Cos(-j * Mathf.PI / 6f) + Vector3.up * Mathf.Sin(-j * Mathf.PI / 6f)) * 0.115f;
-                    (k == 0 ? green : lens).Add(ring, new Vector2[12]);
-                    black.Box(c - ahead * 0.09f, right, ahead, 0.13f, 0.09f, c.y + 0.12f, c.y + 0.14f, 1f);
-                }
+                wood.Box(foot + right * 0.8f, ahead, right, 2.1f, 0.05f, y - 0.6f, y + 2.2f, 1f);
+                foreach (float s in new[] { -2.1f, 2.1f }) wood.Box(foot + ahead * s, ahead, right, 0.05f, 0.8f, y - 0.6f, y + 2.2f, 1f);
+                wood.Box(foot + right * 0.5f, ahead, right, 1.9f, 0.2f, y + 0.42f, y + 0.48f, 1f);
+                black.Box(foot, ahead, right, 2.4f, 1.1f, y + 2.2f, y + 2.32f, 1f);
             }
-
-        // Rumble bars before the crossroads
-        foreach (float x in new[] { -3145f, -2985f })
-        {
-            int first = StationAt(road, x);
-            for (int k = 0; k < 6; k++)
-            {
-                float t = k * 1.5f / (float)road.Spacing;
-                int i = first + (int)t;
-                Vector3 On(float along, float off) => Vector3.Lerp(road.Beside(i, road.HalfGap(i) + off), road.Beside(i + 1, road.HalfGap(i + 1) + off), along) + Vector3.up * 0.012f;
-                float u = t - (int)t, v = u + 0.09f;
-                for (int part = 0; part < 4; part++)
-                {
-                    float p = Mathf.Lerp(-3.4f, 3.4f, part / 4f), q = Mathf.Lerp(-3.4f, 3.4f, (part + 1) / 4f);
-                    paint.Add(new[] { On(u, p), On(v, p), On(v, q), On(u, q) }, new Vector2[4]);
-                }
-            }
-        }
-
-        // Shelters at the stops
-        foreach ((float x, float off) in new[] { (-3480f, 9f), (-852f, 8.6f), (2290f, 8.0f) })
-        {
-            int i = FreeNear(StationAt(road, x), 1, off, 2.6f);
-            (Vector3 foot, Vector3 ahead, Vector3 right) = Spot(i, 1, off);
-            float y = foot.y;
-            wood.Box(foot + right * 0.8f, ahead, right, 2.1f, 0.05f, y - 0.6f, y + 2.2f, 1f);
-            foreach (float s in new[] { -2.1f, 2.1f }) wood.Box(foot + ahead * s, ahead, right, 0.05f, 0.8f, y - 0.6f, y + 2.2f, 1f);
-            wood.Box(foot + right * 0.5f, ahead, right, 1.9f, 0.2f, y + 0.42f, y + 0.48f, 1f);
-            black.Box(foot, ahead, right, 2.4f, 1.1f, y + 2.2f, y + 2.32f, 1f);
         }
 
         // Marker posts where no rail stands
@@ -330,6 +333,7 @@ public static partial class DriveDemoScene
             }
 
         // Power line on concrete poles beside the westbound lane, at the junction (seen); its spacing is an estimate
+        if (!second)
         {
             Vector3[] before = null;
             for (float x = 1960f; x < 2620f; x += 48f)
@@ -378,5 +382,6 @@ public static partial class DriveDemoScene
         signs.mainTexture = Drawn("boards.png", false);
         boards.Save("Boards", root, signs);
         Details(root, road);
+        if (second) GeredeThings(root, road);
     }
 }

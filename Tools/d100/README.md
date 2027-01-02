@@ -4,7 +4,7 @@
 fetches the data and writes the input files; the menu *Rosel > Build D-100 Scene* in Unity builds the scene from them.
 
 Map data and Street View imagery © 2026 Google. Street View was only looked at, for the notes in `observed.py` and some colours; no picture from it is in this
-repository. The project is non-commercial and educational. The key K shows all sources in the running scene.
+repository. The project is non-commercial and educational. The key K shows all sources in the running scene, and so does the menu (Esc).
 
 | Source | Used for | Licence |
 |---|---|---|
@@ -83,5 +83,24 @@ road (`streets.py`, `HillRoad`). The barriers do not exist in the real town. Ope
 and the way to the lake. The map also has a road along the lake; it is left out because somebody who knows the place says that it is not there. Only 75 m on
 either side of the way to the lake stay, an estimate.
 
-The lake mirrors the scene: `LakeMirror` draws it once more from below the water, within 240 m of the shore. Key N goes from evening to night to day (`Night`). The headlights throw a low beam for driving on the right; its shape is an estimate, not measured. Colour,
+The lake mirrors the scene: `LakeMirror` draws it once more from below the water, within 240 m of the shore. Key N goes from day to early morning to night (`Night`). The headlights throw a low beam for driving on the right; its shape is an estimate, not measured. Colour,
 brightness and range of street lamps and headlights, the moon and the lit windows are estimates set by eye; only the 56 nearest lamps give real light.
+
+## Second piece: to Gerede, and one map out of both
+
+`py build_d100.py <raw folder> ../../Assets/Gerede/Data --gerede --download`, then *Rosel > Build Gerede Scene* (about 7 minutes). 6.5 km of the D-100 from the
+crossing where the first piece ends to the roundabout of Gerede, with the town, as a scene of its own in the same coordinates. The built files
+(`Assets/Gerede/Generated`, `Gerede.unity`, 1.7 GB) are not in git. The values that differ from the first piece stand in `gerede.py`; sources and licences as above.
+
+*Rosel > Join Yeniçağa and Gerede* (about 2 minutes, after both scenes are built) makes `Assets/Whole/Whole.unity`, also not in git: everything west of
+x = 2600 m from the first piece, everything east of it from the second. Both follow the same data there; their roads differ by 4 mm in height.
+It uses the built files of both pieces, so build it again after either of them. In the game, G takes the car to Gerede and back to Yeniçağa.
+
+Real: road line, height, forests (canopy height), lake, streets, which of them are main streets, 10,000 footprints (OpenStreetMap, and Microsoft's where
+OpenStreetMap has none), the works of the leather industry, mosques, power lines, and the names of twenty shops and offices.
+Noted by eye from a screen recording of street level pictures, up to the first crossroads of the town (x = 7150): guard rails, kerbs, lamps, planting,
+boards, the beam with cameras, sports centre, hostel. Estimated: everything else, above all storeys and looks of the houses, shop fronts, kerbs and planting
+east of that crossroads.
+
+Only the main streets can be driven; barriers close the rest. Buildings more than 130 m from a road that can be driven are plain.
+Simplified: the cross street below the bridge of the D-100 at x = 8608 ends at the slope on both sides.

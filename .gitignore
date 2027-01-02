@@ -501,3 +501,13 @@ $RECYCLE.BIN/
 !/car_twin/csharp/RoselVehicleDynamics/Samples~/
 # Unity links scenes to scripts and materials through the .meta files
 !/Assets/**/*.meta
+
+# built by Rosel > Build Gerede Scene
+/Assets/Gerede/Generated/
+/Assets/Gerede/Generated.meta
+/Assets/Gerede/Gerede.unity
+/Assets/Gerede/Gerede.unity.meta
+
+# built by Rosel > Join Yeniçağa and Gerede
+/Assets/Whole/
+/Assets/Whole.meta

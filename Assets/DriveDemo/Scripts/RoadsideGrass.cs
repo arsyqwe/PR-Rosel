@@ -26,6 +26,9 @@ namespace Rosel.VehicleDynamics.DriveDemo
         [SerializeField, HideInInspector] int bareColumns;
         [SerializeField, HideInInspector] byte[] bareBits;       // one bit per square metre: paved, no grass
 
+        [Tooltip("Only between these stations, where this road is a part of a longer one")]
+        [SerializeField] int first = 0, last = int.MaxValue;
+
         public void KeepBare(Vector2 from, int columns, byte[] bits) => (bareFrom, bareColumns, bareBits) = (from, columns, bits);
 
         public bool Bare(Vector2 p)
@@ -56,6 +59,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
             Vector3 eye = view.transform.position;
             road.Locate(eye.x, eye.z, out int here, out _, out _);
             int reach = Mathf.CeilToInt(range / (float)road.Spacing);
+            if ((road.Middle(here) - new Vector2(eye.x, eye.z)).sqrMagnitude > 4f * range * range) return;     // another part of the road is near
             var how = new RenderParams(material)
             {
                 worldBounds = new Bounds(eye, Vector3.one * 2f * range), receiveShadows = true,
@@ -64,7 +68,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
             Vector3 look = view.transform.forward;
             GeometryUtility.CalculateFrustumPlanes(view, frustum);
             Plane left = frustum[0], right = frustum[1];
-            for (int i = Mathf.Max(0, here - reach); i < Mathf.Min(road.Count - 1, here + reach); i++)
+            for (int i = Mathf.Max(first, here - reach); i < Mathf.Min(Mathf.Min(last, road.Count - 1), here + reach); i++)
             {
                 Vector2 middle = road.Middle(i);
                 // A station is up to 45 m wide on each side: leave it out only when all of it lies behind the camera
@@ -104,7 +108,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
                 close[k].Clear();
             }
             how.material = stone;
-            for (int i = Mathf.Max(0, here - 9); stones.Length > 0 && i < Mathf.Min(road.Count - 1, here + 9); i++)
+            for (int i = Mathf.Max(first, here - 9); stones.Length > 0 && i < Mathf.Min(Mathf.Min(last, road.Count - 1), here + 9); i++)
             {
                 if (!strewn.TryGetValue(i, out Matrix4x4[] s)) strewn[i] = s = Strew(i);
                 Graphics.RenderMeshInstanced(how, stones[i % stones.Length], 0, s);

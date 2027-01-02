@@ -6,12 +6,12 @@ using UnityEngine.Rendering;
 
 namespace Rosel.VehicleDynamics.DriveDemo
 {
-    /// <summary>Day, evening and night (key N goes from one to the next). In the evening and at night street lamps, windows and the lights of
+    /// <summary>Day, early morning and night (key N goes from one to the next). Early in the morning and at night street lamps, windows and the lights of
     /// the car are on. Only the lamps nearest to the camera are real lights, the others are bright spots. Brightness, colour and range are estimates.</summary>
     [DefaultExecutionOrder(150)]                               // after the chase camera
     public sealed class Night : MonoBehaviour
     {
-        public enum Hour { Day, Evening, Night }
+        public enum Hour { Day, Dawn, Night }
 
         /// <summary>Sky and light of one time of day.</summary>
         [Serializable]
@@ -29,7 +29,7 @@ namespace Rosel.VehicleDynamics.DriveDemo
         }
 
         public Look[] looks = new Look[3];
-        [SerializeField] Hour start = Hour.Evening;
+        [SerializeField] Hour start = Hour.Day;
         [SerializeField] Light sun;
         [Tooltip("Per lamp: place (3), kind (0: road, 1: street), single precision")]
         [SerializeField] TextAsset lamps;

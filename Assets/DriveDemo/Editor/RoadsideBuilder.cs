@@ -241,6 +241,7 @@ public static partial class DriveDemoScene
             standsOn.Add((new Vector2(middle.x, middle.z), new Vector2(u.x, u.z), l, w));
             bool done = false;
             SeenHouse(road, middle, u, l, w, low, floor, kind, full, ref done);
+            done |= second && KnownHouse(road, middle, u, l, w, low, floor);
             if (done) continue;
             var place = new Vector2Int(Mathf.FloorToInt(middle.x / 500f), Mathf.FloorToInt(middle.z / 500f));
             if ((kind == Barn || kind == Shed) && 4f * l * w >= 900f && Near.Contains(new Vector2(middle.x, middle.z)))
@@ -251,10 +252,11 @@ public static partial class DriveDemoScene
                 Hall(store, middle, l >= w ? u : v, l >= w ? v : -u, Mathf.Max(l, w), Mathf.Min(l, w), low, floor, tall, new Vector3(way.x, 0f, way.y), p => ToAnyRoad(road, p));
                 continue;
             }
-            if (kind != Mosque && 4f * l * w < 900f && Near.Contains(new Vector2(middle.x, middle.z)))
+            if (kind != Mosque && (4f * l * w < 900f || kind == Flats) && Near.Contains(new Vector2(middle.x, middle.z)))
             {
                 road.Locate(middle.x, middle.z, out int station, out _, out double off);
-                if (System.Math.Abs(off) < 650.0)
+                Vector3 near = default;
+                if (second ? ToDriven(road, middle, out near) < 130f : System.Math.Abs(off) < 650.0)
                 {
                     int neighbours = 0;
                     var close = new List<(Vector3 middle, float l, float w, Vector3 u)>();
@@ -278,7 +280,7 @@ public static partial class DriveDemoScene
                     }
                     var key = new Vector2Int(Mathf.FloorToInt(middle.x / 500f), Mathf.FloorToInt(middle.z / 500f));
                     if (!full.TryGetValue(key, out HouseParts parts)) full[key] = parts = new HouseParts();
-                    Dwelling(parts, kind == Barn && 4f * l * w > 420f && !(middle.x < -4700f && middle.x > -6750f) ? Home.Stable : KindOf(middle, l, w, neighbours), middle, u, v, l, w, low, floor, road.Middle(station) is var m ? new Vector3(m.x, 0f, m.y) - middle : default, Free, InTown(middle) ? ToStreet(road, middle) : default);
+                    Dwelling(parts, kind == Flats ? Home.Block : kind == Barn && 4f * l * w > 420f && !BuiltUp(middle) ? Home.Stable : KindOf(middle, l, w, neighbours), middle, u, v, l, w, low, floor, second ? near : road.Middle(station) is var m ? new Vector3(m.x, 0f, m.y) - middle : default, Free, InTown(middle) ? ToStreet(road, middle) : default);
                     modelled++;
                     continue;
                 }
@@ -624,7 +626,7 @@ public static partial class DriveDemoScene
             steel.Box(back, right, ahead, w, 0.02f, y, y + 2f * h, 1f);
             foreach (float x in new[] { -0.6f, 0.6f }) steel.Box(back + ahead * 0.06f + right * (x * w), right, ahead, 0.05f, 0.05f, foot.y - 2f, y + 2f * h, 1f);
         }
-        const string path = D100Data + "/signs.png";
+        string path = D100Data + "/signs.png";
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         importer.maxTextureSize = 4096;
         importer.anisoLevel = 16;

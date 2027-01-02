@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _Shore:
-        m_Texture: {fileID: 2874128224149770815}
+        m_Texture: {fileID: 6467700863459772404}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Waves:
@@ -39,7 +39,7 @@ Material:
     - _Shallow: {r: 0.13499996, g: 0.12499998, b: 0.07499998, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!28 &2874128224149770815
+--- !u!28 &6467700863459772404
 Texture2D:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
